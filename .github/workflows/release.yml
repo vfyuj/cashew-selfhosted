@@ -25,15 +25,14 @@ permissions:
   contents: write
   packages: write
 
-env:
-  IMAGE_NAME: ghcr.io/${{ github.repository }}
-
 jobs:
   verify-version:
     name: Tag matches pubspec version
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.check.outputs.version }}
+      # GHCR refuses uppercase, and this fork's owner is BUR4KBEY; expressions have no lowercase.
+      image: ${{ steps.check.outputs.image }}
     steps:
       - uses: actions/checkout@v4
       - id: check
@@ -51,6 +50,7 @@ jobs:
             exit 1
           fi
           echo "version=$tag" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
   apk:
     name: Signed release APK
@@ -185,6 +185,8 @@ jobs:
           - platform: linux/arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    env:
+      IMAGE_NAME: ${{ needs.verify-version.outputs.image }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -226,6 +228,8 @@ jobs:
     name: Assemble multi-arch tag
     needs: [verify-version, image]
     runs-on: ubuntu-latest
+    env:
+      IMAGE_NAME: ${{ needs.verify-version.outputs.image }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -252,6 +256,8 @@ jobs:
     name: GitHub Release
     needs: [verify-version, apk, merge]
     runs-on: ubuntu-latest
+    env:
+      IMAGE_NAME: ${{ needs.verify-version.outputs.image }}
     steps:
       - uses: actions/download-artifact@v4
         with:
