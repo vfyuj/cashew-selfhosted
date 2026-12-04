@@ -17,7 +17,7 @@ A git tag `v<version>`, matching `version:` in `app/pubspec.yaml` with the `+bui
 | Artifact | Where |
 |---|---|
 | `cashew-selfhosted-<version>.apk`, signed with the release key | GitHub Release asset |
-| `ghcr.io/vfyuj/cashew-selfhosted:<version>` and `:latest`, linux/amd64 + linux/arm64 | GHCR |
+| `ghcr.io/bur4kbey/cashew-selfhosted:<version>` and `:latest`, linux/amd64 + linux/arm64 (upstream's were `ghcr.io/vfyuj/…`) | GHCR |
 
 Nothing else publishes. Pushes to `main` still only run `ci.yml` and `build-apk.yml`, which is deliberate: publishing is a decision, not a side effect of merging.
 
@@ -35,6 +35,16 @@ ObtainX (an Obtainium fork) sees the version it installed and orders the `N` as 
 release; ObtainX caches "Unverified Build" for a version that appears without one. versionCode stays
 the pubspec build number. The signing key lives with the owner, outside the repo, and must sign
 every future release or Android refuses the update.
+
+As in the Substreamer fork, releases come from the `release` branch, never from `main` or a PR
+branch: `main` collects merged PRs, and merging it into `release` is the decision to ship.
+`verify-version` refuses a `-fork` tag whose commit is not on `release`. The deploy templates
+the README downloads are read from `release` too, so they match the published image.
+
+```bash
+git switch release && git merge --ff-only main && git push origin release
+git tag v1.4.4-2-fork && git push origin v1.4.4-2-fork
+```
 
 ## The release-build fix
 

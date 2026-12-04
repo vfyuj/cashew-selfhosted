@@ -9,7 +9,7 @@ This step can't be done from this dev environment — it requires access to your
 On the home server (wherever Nextcloud/Immich already run):
 
 ```
-git clone https://github.com/vfyuj/cashew-selfhosted.git
+git clone -b release https://github.com/BUR4KBEY/cashew-selfhosted.git
 cd cashew-selfhosted
 docker compose up --build -d
 ```

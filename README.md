@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vfyuj/cashew-selfhosted/releases/latest">Releases</a> ·
+  <a href="https://github.com/BUR4KBEY/cashew-selfhosted/releases/latest">Releases</a> ·
   <a href="DEPLOYMENT.md">Deployment runbook</a> ·
   <a href="docs/">How it works</a> ·
   <a href="specs/">Design specs</a>
@@ -152,8 +152,8 @@ mkdir -p cashew && cd cashew
 Download the two templates:
 
 ```bash
-curl -O https://raw.githubusercontent.com/vfyuj/cashew-selfhosted/main/deploy/docker-compose.yml
-curl -O https://raw.githubusercontent.com/vfyuj/cashew-selfhosted/main/deploy/.env.example
+curl -O https://raw.githubusercontent.com/BUR4KBEY/cashew-selfhosted/release/deploy/docker-compose.yml
+curl -O https://raw.githubusercontent.com/BUR4KBEY/cashew-selfhosted/release/deploy/.env.example
 ```
 
 Copy the example to `.env`. The defaults work as they are, so you can edit it now or leave it —

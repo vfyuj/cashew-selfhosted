@@ -4,7 +4,7 @@
 services:
   app:
     # One container serves both the API and the web UI on the same port.
-    image: ghcr.io/vfyuj/cashew-selfhosted:${CASHEW_VERSION:-latest}
+    image: ghcr.io/bur4kbey/cashew-selfhosted:${CASHEW_VERSION:-latest}
     container_name: cashew-selfhosted
 
     ports:

@@ -13,6 +13,8 @@ name: Release
 # This fork's own releases add `-<N>-fork` (git tag v1.4.4-1-fork): upstream's
 # `v<version>` tags already exist here, and ObtainX orders the N as a build
 # number. Shipped as the APK's versionName so ObtainX sees the tag it installed.
+# Like the Substreamer fork, they are cut from the `release` branch only: merge
+# main into release, tag the release commit. Enforced below.
 on:
   push:
     tags: ["v*"]
@@ -35,6 +37,8 @@ jobs:
       image: ${{ steps.check.outputs.image }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - id: check
         run: |
           set -euo pipefail
@@ -47,6 +51,10 @@ jobs:
           echo "pubspec=$pubspec tag=$GITHUB_REF_NAME"
           if [ "$version" != "$base" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match app/pubspec.yaml ($pubspec). Tag the commit whose version you meant to ship."
+            exit 1
+          fi
+          if [ "$base" != "$tag" ] && ! git merge-base --is-ancestor "$GITHUB_SHA" origin/release; then
+            echo "::error::$GITHUB_REF_NAME is not on the release branch. Merge into release and tag that commit."
             exit 1
           fi
           echo "version=$tag" >> "$GITHUB_OUTPUT"
@@ -273,8 +281,8 @@ jobs:
             Self-hosted deployment — in an empty folder:
 
             ```
-            curl -O https://raw.githubusercontent.com/${{ github.repository }}/main/deploy/docker-compose.yml
-            curl -O https://raw.githubusercontent.com/${{ github.repository }}/main/deploy/.env.example
+            curl -O https://raw.githubusercontent.com/${{ github.repository }}/release/deploy/docker-compose.yml
+            curl -O https://raw.githubusercontent.com/${{ github.repository }}/release/deploy/.env.example
             cp .env.example .env
             docker compose up -d
             ```
