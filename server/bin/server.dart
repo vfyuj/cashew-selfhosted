@@ -34,7 +34,8 @@ Future<void> main(List<String> args) async {
   final apiHandler = buildApiRouter(authService, db, dataDir, appVersion: appVersion).call;
   final rootHandler = webDir == null
       ? apiHandler
-      : Cascade().add(apiHandler).add(buildWebHandler(webDir)).handler;
+      // 404 only: Cascade's default also falls through on 405, which would turn /mcp's 405 into index.html.
+      : Cascade(statusCodes: const [404]).add(apiHandler).add(buildWebHandler(webDir)).handler;
 
   // On by default: the operator is more likely to need "what did the server
   // see?" than to need the last few megabytes of SD card. Kept affordable by
