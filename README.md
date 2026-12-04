@@ -115,6 +115,15 @@ Backups go to your own server by default, or to Nextcloud/WebDAV if you'd rather
 - Automatic transactions parsed from Android notifications, using templates you define
 - App links, for creating pre-filled transactions from other apps
 
+### 🤖 AI agents
+
+Let an AI agent read and update your budget over the Model Context Protocol. Create a token under
+**Account → Agent access** (read-only or read & write), then add `https://<your-server>/mcp` to the
+agent's MCP settings with that token as a Bearer token. It can list wallets and categories, search
+transactions, summarise spending, and add, edit or delete transactions — and whatever it changes
+shows up on your phones within seconds, like a change from another device. Set `TZ` in `.env` to
+your time zone so "on the 4th" means your 4th. Details: [docs/server/mcp.md](docs/server/mcp.md).
+
 ## Installing
 
 ### Requirements
