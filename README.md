@@ -192,8 +192,12 @@ If you'd rather build from source than pull a published image, clone the reposit
 
 ### Android
 
-Download the `.apk` from the [latest release](https://github.com/vfyuj/cashew-selfhosted/releases/latest).
+Download the `.apk` from the [latest release](https://github.com/BUR4KBEY/cashew-selfhosted/releases/latest).
 You'll need to allow installation from unknown sources. It is not on Google Play.
+
+To get updates automatically, add `https://github.com/BUR4KBEY/cashew-selfhosted` to
+[Obtainium](https://github.com/ImranR98/Obtainium) or ObtainX. Each release APK carries a GitHub build
+provenance attestation, so ObtainX shows it as verified.
 
 ### iOS and desktop
 

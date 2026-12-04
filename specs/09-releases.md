@@ -25,6 +25,17 @@ Nothing else publishes. Pushes to `main` still only run `ci.yml` and `build-apk.
 git tag v1.0.0-beta.22 && git push origin v1.0.0-beta.22
 ```
 
+### This fork's releases (BUR4KBEY), for ObtainX
+
+Upstream's `v<version>` tags are already in this fork, so its own releases are tagged
+`v<version>-<N>-fork` (`git tag v1.4.4-1-fork`); `verify-version` strips the suffix before comparing.
+The full tag becomes the APK's versionName (`--build-name`), the asset name and the image tag, so
+ObtainX (an Obtainium fork) sees the version it installed and orders the `N` as a build number. The
+`apk` job attests the APK's build provenance with `actions/attest` before `publish` creates the
+release; ObtainX caches "Unverified Build" for a version that appears without one. versionCode stays
+the pubspec build number. The signing key lives with the owner, outside the repo, and must sign
+every future release or Android refuses the update.
+
 ## The release-build fix
 
 `flutter build apk --release` used to fail outright while debug builds passed. The cause, and the reason it took a toolchain upgrade rather than a flag:
