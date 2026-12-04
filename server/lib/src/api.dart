@@ -15,6 +15,7 @@ import 'package:server/src/rates/rate_admin_routes.dart';
 import 'package:server/src/rates/rate_routes.dart';
 import 'package:server/src/sync/sync_routes.dart';
 import 'package:server/src/sync/sync_stream_routes.dart';
+import 'package:server/src/mcp/mcp_handler.dart';
 
 /// The complete API surface, independent of how it is served.
 ///
@@ -106,6 +107,14 @@ Router buildApiRouter(AuthService authService, Database db, String dataDir,
   // Kept after the /sync mount, matching the order this shipped in.
   // See specs/04-stage-2-instant-sync.md.
   router.get('/sync-stream', buildSyncStreamHandler(authService));
+
+  // AI agents (specs/10-mcp-server.md). Authenticates itself with an API token,
+  // which nothing else accepts. GET and DELETE are answered explicitly because
+  // anything unmatched falls through to the SPA, and an older MCP client's GET
+  // would otherwise get index.html with a 200.
+  router.post('/mcp', buildMcpHandler(authService, db, serverVersion: appVersion));
+  router.get('/mcp', (Request request) => Response(405, headers: {'allow': 'POST'}));
+  router.delete('/mcp', (Request request) => Response(405, headers: {'allow': 'POST'}));
 
   return router;
 }
