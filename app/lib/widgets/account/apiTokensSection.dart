@@ -256,7 +256,15 @@ Future<void> _showNewApiToken(
           child: SelectableText(
             token,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontFamily: "monospace", fontSize: 15),
+            // Colour and decoration set explicitly: the popup has no Material
+            // ancestor, so without them Flutter's red, underlined fallback
+            // style shows through.
+            style: TextStyle(
+              fontFamily: "monospace",
+              fontSize: 15,
+              color: getColor(context, "black"),
+              decoration: TextDecoration.none,
+            ),
           ),
         ),
         const SizedBox(height: 8),
