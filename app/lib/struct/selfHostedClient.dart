@@ -207,6 +207,40 @@ class CreatedUser {
   CreatedUser(this.user, this.temporaryPassword);
 }
 
+/// A long-lived credential an AI agent uses to reach this account's data over
+/// `/mcp`. See specs/10-mcp-server.md, "Auth: per-user API tokens".
+class ApiToken {
+  final int id;
+  final String name;
+  final bool canWrite;
+  final DateTime createdAt;
+  final DateTime? lastUsedAt;
+
+  /// The raw `cmcp_…` secret. Only set on the record returned by creation --
+  /// the server stores a hash and never sends it again.
+  final String? token;
+
+  ApiToken({
+    required this.id,
+    required this.name,
+    required this.canWrite,
+    required this.createdAt,
+    this.lastUsedAt,
+    this.token,
+  });
+
+  factory ApiToken.fromJson(Map<String, dynamic> json) => ApiToken(
+        id: json['id'] as int,
+        name: json['name'] as String? ?? "",
+        canWrite: json['canWrite'] == true,
+        createdAt: DateTime.parse(json['createdAt'] as String),
+        lastUsedAt: json['lastUsedAt'] == null
+            ? null
+            : DateTime.parse(json['lastUsedAt'] as String),
+        token: json['token'] as String?,
+      );
+}
+
 /// Why a server call didn't succeed, so callers can show a specific message
 /// instead of a generic failure. Nothing in this file throws for these --
 /// see the local-first note on [selfHostedLogin].
@@ -911,6 +945,43 @@ class SelfHostedClient {
             .timeout(const Duration(seconds: 20));
         _throwUnlessOk(response);
       });
+
+  Future<List<ApiToken>> listApiTokens() => _withRefreshRetry(() async {
+        final response = await _httpClient
+            .get(Uri.parse('${session.serverUrl}/auth/me/tokens'),
+                headers: _authHeader)
+            .timeout(const Duration(seconds: 20));
+        _throwUnlessOk(response);
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        return (body['tokens'] as List<dynamic>)
+            .map((e) => ApiToken.fromJson(e as Map<String, dynamic>))
+            .toList();
+      });
+
+  /// The returned record is the only one that carries [ApiToken.token].
+  Future<ApiToken> createApiToken({
+    required String name,
+    required bool canWrite,
+  }) =>
+      _withRefreshRetry(() async {
+        final response = await _httpClient
+            .post(
+              Uri.parse('${session.serverUrl}/auth/me/tokens'),
+              headers: _jsonHeaders,
+              body: jsonEncode({'name': name, 'canWrite': canWrite}),
+            )
+            .timeout(const Duration(seconds: 20));
+        _throwUnlessOk(response);
+        return ApiToken.fromJson(jsonDecode(response.body));
+      });
+
+  Future<void> deleteApiToken(int id) => _withRefreshRetry(() async {
+        final response = await _httpClient
+            .delete(Uri.parse('${session.serverUrl}/auth/me/tokens/$id'),
+                headers: _authHeader)
+            .timeout(const Duration(seconds: 20));
+        _throwUnlessOk(response);
+      });
 }
 
 /// True when [url] points at the signed-in server's own attachment namespace,
@@ -1120,6 +1191,20 @@ Future<(ServerCallResult, String?)> selfHostedResetUserPassword(int userId) =>
 
 Future<ServerCallResult> selfHostedDeleteUser(int userId) async {
   final (result, _) = await _guarded((client) => client.deleteUser(userId));
+  return result;
+}
+
+Future<(ServerCallResult, List<ApiToken>?)> selfHostedListApiTokens() =>
+    _guarded((client) => client.listApiTokens());
+
+Future<(ServerCallResult, ApiToken?)> selfHostedCreateApiToken({
+  required String name,
+  required bool canWrite,
+}) =>
+    _guarded((client) => client.createApiToken(name: name, canWrite: canWrite));
+
+Future<ServerCallResult> selfHostedDeleteApiToken(int id) async {
+  final (result, _) = await _guarded((client) => client.deleteApiToken(id));
   return result;
 }
 
