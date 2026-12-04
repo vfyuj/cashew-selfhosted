@@ -6,6 +6,7 @@ import 'package:cashew_selfhosted/struct/selfHostedClient.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/widgets/account/accountProfileSection.dart';
 import 'package:cashew_selfhosted/widgets/account/adminUsersSection.dart';
+import 'package:cashew_selfhosted/widgets/account/apiTokensSection.dart';
 import 'package:cashew_selfhosted/widgets/account/serverCredentialsForm.dart';
 import 'package:cashew_selfhosted/widgets/accountAndBackup.dart';
 import 'package:cashew_selfhosted/widgets/textInput.dart';
@@ -121,6 +122,7 @@ class AccountsPageState extends State<AccountsPage> {
                     children: [
                       AccountProfileSection(onSignOut: _signOut),
                       const AdminUsersSection(),
+                      const ApiTokensSection(),
                       SizedBox(height: 10),
                       SettingsHeader(title: "backups".tr()),
                       SizedBox(height: 10),
