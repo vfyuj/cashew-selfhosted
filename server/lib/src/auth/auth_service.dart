@@ -90,6 +90,42 @@ class Session {
   Session(this.token, this.expiresAt);
 }
 
+/// An agent credential for `/mcp` (specs/10-mcp-server.md). Never carries the
+/// raw token: that exists only in the response that created it.
+class ApiToken {
+  final int id;
+  final String name;
+  final bool canWrite;
+  final DateTime createdAt;
+  final DateTime? lastUsedAt;
+
+  ApiToken({
+    required this.id,
+    required this.name,
+    required this.canWrite,
+    required this.createdAt,
+    this.lastUsedAt,
+  });
+
+  factory ApiToken._fromRow(Row row) => ApiToken(
+        id: row['id'] as int,
+        name: row['name'] as String,
+        canWrite: row['can_write'] == 1,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
+        lastUsedAt: row['last_used_at'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(row['last_used_at'] as int),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'canWrite': canWrite,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+        'lastUsedAt': lastUsedAt?.toUtc().toIso8601String(),
+      };
+}
+
 class InvalidCredentialsException implements Exception {}
 
 class InvalidSessionException implements Exception {}
@@ -350,11 +386,13 @@ class AuthService {
     return Session(token, expiresAt);
   }
 
-  /// Signs every device out of an account. Used after a password change or an
-  /// admin-initiated reset -- a changed password that left old sessions alive
-  /// would not actually revoke access.
+  /// Signs every device and agent out of an account. Used after a password
+  /// change or an admin-initiated reset -- a changed password that left old
+  /// sessions or API tokens alive would not actually revoke access, and a
+  /// token minted by whoever had the old password would outlive it.
   void revokeAllSessions(int userId) {
     db.execute('DELETE FROM sessions WHERE user_id = ?', [userId]);
+    db.execute('DELETE FROM api_tokens WHERE user_id = ?', [userId]);
   }
 
   /// Drops sessions that expired without ever being presented again, and
@@ -473,6 +511,54 @@ class AuthService {
 
   void logout(String token) {
     db.execute('DELETE FROM sessions WHERE token_hash = ?', [_hashToken(token)]);
+  }
+
+  /// Prefix on every API token, so a leaked one is recognisable on sight and
+  /// can never be mistaken for (or accepted as) a session token.
+  static const apiTokenPrefix = 'cmcp_';
+
+  /// Creates a long-lived agent token for [userId]. Returns the record and the
+  /// raw token, which is not stored and cannot be shown again.
+  (ApiToken, String) createApiToken(int userId, String name, {required bool canWrite}) {
+    final raw = '$apiTokenPrefix${_generateToken().replaceAll('=', '')}';
+    final now = DateTime.now().millisecondsSinceEpoch;
+    db.execute(
+      'INSERT INTO api_tokens (user_id, name, token_hash, can_write, created_at) VALUES (?, ?, ?, ?, ?)',
+      [userId, name, _hashToken(raw), canWrite ? 1 : 0, now],
+    );
+    return (ApiToken._fromRow(db.select('SELECT * FROM api_tokens WHERE id = ?', [db.lastInsertRowId]).first), raw);
+  }
+
+  List<ApiToken> listApiTokens(int userId) => db
+      .select('SELECT * FROM api_tokens WHERE user_id = ? ORDER BY id DESC', [userId])
+      .map(ApiToken._fromRow)
+      .toList();
+
+  /// Deletes one of [userId]'s own tokens. False if it does not exist or
+  /// belongs to somebody else -- the two are indistinguishable on purpose.
+  bool revokeApiToken(int userId, int tokenId) {
+    db.execute('DELETE FROM api_tokens WHERE id = ? AND user_id = ?', [tokenId, userId]);
+    return db.updatedRows > 0;
+  }
+
+  /// Resolves an API token to its owner and the token record, or throws
+  /// [InvalidSessionException]. The owner's dataset is resolved per request
+  /// by [findUserById], the same join sessions use -- never assumed from the
+  /// user id.
+  (AuthUser, ApiToken) authenticateApiToken(String raw) {
+    if (!raw.startsWith(apiTokenPrefix)) throw InvalidSessionException();
+    final rows = db.select('SELECT * FROM api_tokens WHERE token_hash = ?', [_hashToken(raw)]);
+    if (rows.isEmpty) throw InvalidSessionException();
+    final token = ApiToken._fromRow(rows.first);
+    final user = findUserById(rows.first['user_id'] as int);
+    if (user == null) throw InvalidSessionException();
+    // At most one write a minute per token: an agent makes several calls per
+    // question, and "last used" only needs to answer "is this still in use?".
+    final now = DateTime.now();
+    if (token.lastUsedAt == null || now.difference(token.lastUsedAt!) > const Duration(minutes: 1)) {
+      db.execute('UPDATE api_tokens SET last_used_at = ? WHERE id = ?', [now.millisecondsSinceEpoch, token.id]);
+    }
+    return (user, token);
   }
 
   /// Updates display name and/or email. Omitted fields are left alone.

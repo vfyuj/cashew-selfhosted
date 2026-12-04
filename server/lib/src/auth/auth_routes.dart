@@ -217,5 +217,33 @@ Router buildAccountRouter(AuthService authService) {
     }
   });
 
+  // API tokens for AI agents (specs/10-mcp-server.md). Only ever the caller's
+  // own. Behind requireAuth, which accepts session tokens only, so an agent's
+  // API token cannot mint or revoke tokens.
+  router.get('/me/tokens', (Request request) {
+    final tokens = authService.listApiTokens(currentUser(request).id);
+    return _json({'tokens': [for (final t in tokens) t.toJson()]});
+  });
+
+  router.post('/me/tokens', (Request request) async {
+    final body = await _readJson(request);
+    if (body == null) return _error(400, 'expected a JSON object body');
+    final name = _trimmedString(body['name']);
+    final canWrite = body['canWrite'];
+    if (name == null || name.length > 100 || canWrite is! bool) {
+      return _error(400, 'name (1-100 characters) and canWrite (boolean) are required');
+    }
+    final (token, raw) = authService.createApiToken(currentUser(request).id, name, canWrite: canWrite);
+    return _json({...token.toJson(), 'token': raw}, status: 201);
+  });
+
+  router.delete('/me/tokens/<id>', (Request request, String id) {
+    final tokenId = int.tryParse(id);
+    if (tokenId == null || !authService.revokeApiToken(currentUser(request).id, tokenId)) {
+      return _error(404, 'token not found');
+    }
+    return Response(204);
+  });
+
   return router;
 }
