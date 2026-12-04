@@ -4,7 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 /// Bump this whenever a migration is appended to [_migrations].
-const currentSchemaVersion = 5;
+const currentSchemaVersion = 6;
 
 /// Ordered schema migrations, indexed by the version they upgrade *to*.
 ///
@@ -24,6 +24,7 @@ final Map<int, void Function(Database db)> _migrations = {
   3: _migrateToV3,
   4: _migrateToV4,
   5: _migrateToV5,
+  6: _migrateToV6,
 };
 
 /// Everything that existed before schema versioning was introduced, including
@@ -260,6 +261,25 @@ void _migrateToV5(Database db) {
       updated_at INTEGER NOT NULL
     );
   ''');
+}
+
+/// Long-lived credentials for AI agents talking to `/mcp`
+/// (specs/10-mcp-server.md). Separate from `sessions` because those slide and
+/// expire, and are accepted everywhere; these never expire, are accepted only
+/// on `/mcp`, and can be read-only. Stored hashed, like sessions.
+void _migrateToV6(Database db) {
+  db.execute('''
+    CREATE TABLE IF NOT EXISTS api_tokens (
+      id           INTEGER PRIMARY KEY,
+      user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name         TEXT    NOT NULL,
+      token_hash   TEXT    NOT NULL UNIQUE,
+      can_write    INTEGER NOT NULL,
+      created_at   INTEGER NOT NULL,
+      last_used_at INTEGER
+    );
+  ''');
+  db.execute('CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id)');
 }
 
 /// Applies every migration newer than the database's recorded version.
