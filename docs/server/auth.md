@@ -21,6 +21,23 @@ as `Authorization: Bearer <token>`.
 Changing a password revokes every session for that account and returns a fresh one, so the device
 making the change stays signed in while the others are genuinely signed out.
 
+## API tokens
+
+Agent credentials for `/mcp` ([mcp.md](mcp.md)), in `api_tokens`. Same generator and the same
+sha256-at-rest as sessions, with three differences: they **never expire** (an agent cannot run a
+refresh cycle), they can be **read-only** (`can_write = 0`), and they are accepted **only** by
+`/mcp`. `requireAuth` looks in `sessions` alone, so an API token gets `401` everywhere else —
+including `/auth/me/tokens`, so an agent cannot mint or revoke tokens.
+
+- Raw form `cmcp_<43 chars>`: recognisable on sight if it leaks, and never mistaken for a session.
+- Owned by a user and created, listed and revoked by that user only (`/auth/me/tokens`). The app's
+  account page drives these.
+- The owner's dataset is resolved per request by `findUserById`, the same join a session uses; a
+  token never carries a dataset of its own.
+- `revokeAllSessions` deletes them too: a password change or admin reset signs agents out along
+  with devices, so a token minted with a stolen password does not outlive it.
+- `last_used_at` is written at most once a minute per token.
+
 ## Passwords
 
 bcrypt, run on a worker isolate — hashing on the event loop made one login freeze every other

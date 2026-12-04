@@ -18,6 +18,7 @@ criteria. Do not read the set.
 | [07-versioning.md](07-versioning.md) | Anything about version numbers, the pre-commit bump, or `/health`. |
 | [08-release-notes-style.md](08-release-notes-style.md) | Writing a changelog section. Editorial guidance, not mechanics. |
 | [09-releases.md](09-releases.md) | Cutting a release: tags, signing, the GHCR image, the AGP 8 upgrade that unblocked release builds. |
+| [10-mcp-server.md](10-mcp-server.md) | The MCP endpoint for AI agents: API tokens, how agent writes go through the push code, the payload contract with the app, and what the feed does not hold. |
 
 Stage 3 (public-fork readiness) is intentionally unwritten — it depends on decisions made while
 executing the earlier stages.
