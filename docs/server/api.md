@@ -5,7 +5,9 @@ Current state, read from `server/lib/src/`. Every route the server answers is li
 
 **Auth** — `none`: open. `session`: `Authorization: Bearer <sessionToken>`, resolved by `requireAuth`
 (`auth/auth_middleware.dart`), which rejects with `401`. `admin`: additionally `requireAdmin`, which
-re-reads the role from the session on every request and rejects with `403`.
+re-reads the role from the session on every request and rejects with `403`. `api token`:
+`Authorization: Bearer cmcp_…`, an agent credential accepted by `/mcp` and nothing else — see
+[mcp.md](mcp.md).
 
 **Scope** — which data the request reaches. `user`: the caller's own. `dataset`: the household's,
 shared by every member. `instance`: the whole deployment, the same answer for everyone. The split is
@@ -15,6 +17,9 @@ deliberate, not drift; see [storage.md](storage.md).
 |---|---|---|---|
 | `GET /health` | none | — | `{"status":"ok","version":"1.0.0-beta.N"}`. Version read from the served web build — how a redeploy is confirmed. |
 | `GET /sync-stream` | first message | dataset | WebSocket wake-up. See below. |
+| `POST /mcp` | api token | dataset | Model Context Protocol for AI agents, one JSON-RPC message per POST. See [mcp.md](mcp.md). |
+| `GET /mcp` | none | — | `405`. No server-to-client stream; answered explicitly so it does not fall through to the web UI. |
+| `DELETE /mcp` | none | — | `405`. There are no sessions to end. |
 | `GET /auth/setup-state` | none | — | `{"needsSetup": <instance has zero users>}`. |
 | `POST /auth/setup` | none | — | Creates the first account, which becomes administrator. `409` once any account exists. Rate-limited. |
 | `POST /auth/login` | none | — | `{email, password}` → session. `401` on bad credentials. Rate-limited. |
@@ -22,7 +27,10 @@ deliberate, not drift; see [storage.md](storage.md).
 | `POST /auth/logout` | token in body | — | `{sessionToken}` → `200`. Always `200`, even for an unknown token. |
 | `GET /auth/me` | session | user | The caller's own account JSON. |
 | `PATCH /auth/me` | session | user | `{name?, email?}`. `400` if neither, `409` if the email is taken. |
-| `POST /auth/me/password` | session | user | `{currentPassword, newPassword}` → a fresh session. Signs out every other device. `422` (not `401`) if the current password is wrong. |
+| `POST /auth/me/password` | session | user | `{currentPassword, newPassword}` → a fresh session. Signs out every other device and revokes every API token. `422` (not `401`) if the current password is wrong. |
+| `GET /auth/me/tokens` | session | user | `{tokens: [{id, name, canWrite, createdAt, lastUsedAt}]}`, the caller's own API tokens, newest first. |
+| `POST /auth/me/tokens` | session | user | `{name, canWrite}` → `201`, the record plus `token`, the raw value — shown this once only. |
+| `DELETE /auth/me/tokens/<id>` | session | user | Revokes one of the caller's tokens → `204`; `404` if it is not theirs. |
 | `POST /sync/push` | session | dataset | Row-level changes up. See below. |
 | `GET /sync/pull` | session | dataset | Row-level changes down. See below. |
 | `POST /sync/reset` | session | dataset | Drops the dataset's change feed. See below. |
@@ -39,7 +47,7 @@ deliberate, not drift; see [storage.md](storage.md).
 | `DELETE /rates/overrides/<currency>` | admin | instance | Falls that currency back to the fetched value. |
 | `GET /admin/users` | admin | instance | `{users: [...]}`. |
 | `POST /admin/users` | admin | instance | `{email, name?, isAdmin?, shareHousehold?}` → `201 {user, temporaryPassword}`. `409` if the email is taken. |
-| `POST /admin/users/<id>/password` | admin | instance | Issues a new temporary password and signs that account's devices out. |
+| `POST /admin/users/<id>/password` | admin | instance | Issues a new temporary password and signs that account's devices out, revoking its API tokens too. |
 | `PATCH /admin/users/<id>` | admin | instance | `{isAdmin: bool}`. `409` on removing the last administrator. |
 | `DELETE /admin/users/<id>` | admin | instance | `409` on self, or on the last administrator. Also deletes stored files — see below. |
 

@@ -22,6 +22,7 @@ belongs to another page, this one links it.
 | [server/storage.md](server/storage.md) | Files on disk: the two namespaces, and why backups are scoped differently from attachments. |
 | [server/database.md](server/database.md) | The server's own SQLite — tables and migrations. Not the app's database. |
 | [server/rates.md](server/rates.md) | Currency rates: why the server holds them, and why they are instance-wide rather than per household. |
+| [server/mcp.md](server/mcp.md) | AI agents over MCP: how they read the feed and write through the push code, the default rows the feed lacks, and the payload contract with the app. |
 
 ## App
 
