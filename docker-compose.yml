@@ -9,6 +9,8 @@ services:
     environment:
       - PORT=8080
       - DATA_DIR=/data
+      # The household's zone: an AI agent's "2026-12-04" means midnight here. Set TZ in .env.
+      - TZ=${TZ:-UTC}
       - LOG_REQUESTS=true
       # Assumes the Nginx Proxy Manager setup in DEPLOYMENT.md; set false if this port is ever exposed directly.
       - TRUST_PROXY_HEADER=true

@@ -67,9 +67,11 @@ RUN dart compile exe bin/create_user.dart -o bin/create_user
 
 FROM debian:bookworm-slim
 # curl is here for the container healthcheck in docker-compose.yml (and is
-# handy for poking /health from inside the container when debugging).
+# handy for poking /health from inside the container when debugging). tzdata
+# makes TZ mean something: without it every zone silently falls back to UTC,
+# and the MCP endpoint reads a bare date as midnight in that zone.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libsqlite3-dev ca-certificates curl \
+    && apt-get install -y --no-install-recommends libsqlite3-dev ca-certificates curl tzdata \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=server-build /server/bin/server /app/bin/server
 COPY --from=server-build /server/bin/create_user /app/bin/create_user
