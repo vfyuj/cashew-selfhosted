@@ -23,6 +23,94 @@ int _nextSeq(Database db, int datasetId) {
   return seq;
 }
 
+/// Applies [changes] to [datasetId]'s feed under last-write-wins, then wakes
+/// the dataset's devices if anything changed. The one write path into
+/// `sync_records`: `/sync/push` and the MCP endpoint (specs/10-mcp-server.md)
+/// both call it, so neither can skip the seq, the clamp or the wake-up.
+///
+/// Synchronous on purpose: a caller that reads the feed and then calls this
+/// without an `await` in between gets the read and the write as one atomic
+/// step, for the same reason [_nextSeq] is race-free.
+({int appliedCount, int conflictCount}) applyChanges(
+  Database db,
+  int datasetId,
+  String deviceId,
+  List<Map<String, dynamic>> changes,
+  DateTime serverTime,
+) {
+  final maxAllowed = serverTime.add(const Duration(minutes: 2)).millisecondsSinceEpoch;
+
+  int conflictCount = 0;
+  // Counts changes that actually altered stored state. A push where every
+  // change was a no-op (the common case -- devices re-scan by timestamp and
+  // routinely re-send rows the server already has) must NOT wake every other
+  // device: doing so let one device stuck in a failing cycle re-push
+  // constantly and drive the whole fleet into a permanent ~1Hz sync storm.
+  int appliedCount = 0;
+
+  db.execute('BEGIN');
+  try {
+    for (final change in changes) {
+      final table = change['table'] as String;
+      final pk = change['pk'] as String;
+      final deleted = change['deleted'] as bool? ?? false;
+      // Clamp a clock-skewed future timestamp down to server time so a
+      // fast client clock can't win every future conflict forever.
+      final rawModifiedAt = change['modifiedAt'] as int;
+      final modifiedAt = rawModifiedAt > maxAllowed ? serverTime.millisecondsSinceEpoch : rawModifiedAt;
+      final payloadJson = deleted ? null : jsonEncode(change['payload']);
+
+      final existing = db.select(
+        'SELECT modified_at, payload FROM sync_records WHERE dataset_id = ? AND table_name = ? AND pk = ?',
+        [datasetId, table, pk],
+      );
+
+      if (existing.isEmpty) {
+        final seq = _nextSeq(db, datasetId);
+        db.execute(
+          'INSERT INTO sync_records (dataset_id, table_name, pk, seq, deleted, modified_at, device_id, payload) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [datasetId, table, pk, seq, deleted ? 1 : 0, modifiedAt, deviceId, payloadJson],
+        );
+        appliedCount++;
+        continue;
+      }
+
+      final storedModifiedAt = existing.first['modified_at'] as int;
+      final storedPayload = existing.first['payload'] as String?;
+
+      if (modifiedAt > storedModifiedAt) {
+        final seq = _nextSeq(db, datasetId);
+        db.execute(
+          'UPDATE sync_records SET seq = ?, deleted = ?, modified_at = ?, device_id = ?, payload = ? '
+          'WHERE dataset_id = ? AND table_name = ? AND pk = ?',
+          [seq, deleted ? 1 : 0, modifiedAt, deviceId, payloadJson, datasetId, table, pk],
+        );
+        appliedCount++;
+      } else if (modifiedAt == storedModifiedAt) {
+        // Same instant as what's stored: either a retry of an already-applied
+        // push (lost ack) or an echo of a row this device just pulled from a
+        // peer -- in both cases the content matches, so it's a safe no-op.
+        // Only a genuine same-millisecond collision between two different
+        // edits (vanishingly rare) has different content, and that's a real
+        // conflict worth surfacing.
+        if (payloadJson != storedPayload) conflictCount++;
+      } else {
+        // Older than what's already stored -- a real conflict: this edit
+        // loses to one that was already accepted from another device.
+        conflictCount++;
+      }
+    }
+    db.execute('COMMIT');
+  } catch (_) {
+    db.execute('ROLLBACK');
+    rethrow;
+  }
+
+  if (appliedCount > 0) syncHub.notify(datasetId);
+  return (appliedCount: appliedCount, conflictCount: conflictCount);
+}
+
 /// Stage 1's snapshot-diff transport (still mounted for backward
 /// compatibility -- see the Migration section of specs/04-stage-2-instant-sync.md)
 /// the row-level change feed.
@@ -36,76 +124,7 @@ Router buildSyncRouter(Database db) {
     final deviceId = (body['deviceId'] as String?) ?? '';
     final changes = (body['changes'] as List).cast<Map<String, dynamic>>();
     final serverTime = DateTime.now();
-    final maxAllowed = serverTime.add(const Duration(minutes: 2)).millisecondsSinceEpoch;
-
-    int conflictCount = 0;
-    // Counts changes that actually altered stored state. A push where every
-    // change was a no-op (the common case -- devices re-scan by timestamp and
-    // routinely re-send rows the server already has) must NOT wake every other
-    // device: doing so let one device stuck in a failing cycle re-push
-    // constantly and drive the whole fleet into a permanent ~1Hz sync storm.
-    int appliedCount = 0;
-
-    db.execute('BEGIN');
-    try {
-      for (final change in changes) {
-        final table = change['table'] as String;
-        final pk = change['pk'] as String;
-        final deleted = change['deleted'] as bool? ?? false;
-        // Clamp a clock-skewed future timestamp down to server time so a
-        // fast client clock can't win every future conflict forever.
-        final rawModifiedAt = change['modifiedAt'] as int;
-        final modifiedAt = rawModifiedAt > maxAllowed ? serverTime.millisecondsSinceEpoch : rawModifiedAt;
-        final payloadJson = deleted ? null : jsonEncode(change['payload']);
-
-        final existing = db.select(
-          'SELECT modified_at, payload FROM sync_records WHERE dataset_id = ? AND table_name = ? AND pk = ?',
-          [datasetId, table, pk],
-        );
-
-        if (existing.isEmpty) {
-          final seq = _nextSeq(db, datasetId);
-          db.execute(
-            'INSERT INTO sync_records (dataset_id, table_name, pk, seq, deleted, modified_at, device_id, payload) '
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [datasetId, table, pk, seq, deleted ? 1 : 0, modifiedAt, deviceId, payloadJson],
-          );
-          appliedCount++;
-          continue;
-        }
-
-        final storedModifiedAt = existing.first['modified_at'] as int;
-        final storedPayload = existing.first['payload'] as String?;
-
-        if (modifiedAt > storedModifiedAt) {
-          final seq = _nextSeq(db, datasetId);
-          db.execute(
-            'UPDATE sync_records SET seq = ?, deleted = ?, modified_at = ?, device_id = ?, payload = ? '
-            'WHERE dataset_id = ? AND table_name = ? AND pk = ?',
-            [seq, deleted ? 1 : 0, modifiedAt, deviceId, payloadJson, datasetId, table, pk],
-          );
-          appliedCount++;
-        } else if (modifiedAt == storedModifiedAt) {
-          // Same instant as what's stored: either a retry of an already-applied
-          // push (lost ack) or an echo of a row this device just pulled from a
-          // peer -- in both cases the content matches, so it's a safe no-op.
-          // Only a genuine same-millisecond collision between two different
-          // edits (vanishingly rare) has different content, and that's a real
-          // conflict worth surfacing.
-          if (payloadJson != storedPayload) conflictCount++;
-        } else {
-          // Older than what's already stored -- a real conflict: this edit
-          // loses to one that was already accepted from another device.
-          conflictCount++;
-        }
-      }
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
-    }
-
-    if (appliedCount > 0) syncHub.notify(datasetId);
+    final conflictCount = applyChanges(db, datasetId, deviceId, changes, serverTime).conflictCount;
 
     return Response.ok(
       jsonEncode({'serverTime': serverTime.millisecondsSinceEpoch, 'conflictCount': conflictCount}),
