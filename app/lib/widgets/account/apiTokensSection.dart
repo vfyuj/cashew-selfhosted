@@ -69,7 +69,7 @@ class _ApiTokensSectionState extends State<ApiTokensSection> {
       popupWithKeyboard: true,
       PopupFramework(
         title: "create-api-token".tr(),
-        child: _CreateApiTokenForm(mcpUrl: _mcpUrl, onCreated: _load),
+        child: CreateApiTokenForm(mcpUrl: _mcpUrl, onCreated: _load),
       ),
     );
   }
@@ -295,16 +295,18 @@ Future<void> _showNewApiToken(
   );
 }
 
-class _CreateApiTokenForm extends StatefulWidget {
-  const _CreateApiTokenForm({required this.mcpUrl, required this.onCreated});
+@visibleForTesting
+class CreateApiTokenForm extends StatefulWidget {
+  const CreateApiTokenForm(
+      {required this.mcpUrl, required this.onCreated, super.key});
   final String mcpUrl;
   final Future<void> Function() onCreated;
 
   @override
-  State<_CreateApiTokenForm> createState() => _CreateApiTokenFormState();
+  State<CreateApiTokenForm> createState() => _CreateApiTokenFormState();
 }
 
-class _CreateApiTokenFormState extends State<_CreateApiTokenForm>
+class _CreateApiTokenFormState extends State<CreateApiTokenForm>
     with AccountFormState {
   final TextEditingController nameController = TextEditingController();
 
@@ -362,7 +364,12 @@ class _CreateApiTokenFormState extends State<_CreateApiTokenForm>
           title: "api-token-read-only".tr(),
           description: "api-token-read-only-description".tr(),
           initialValue: readOnly,
-          onSwitched: (value) => readOnly = value,
+          // A block body on purpose: the switch reads a returned `false` as a
+          // veto, which is what `=> readOnly = value` returns when switching
+          // off -- the switch then stays on while a read-write token is sent.
+          onSwitched: (value) {
+            setState(() => readOnly = value);
+          },
           enableBorderRadius: true,
           isOutlined: true,
         ),
