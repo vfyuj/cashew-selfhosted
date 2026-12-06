@@ -143,7 +143,7 @@ void main() {
 
       final tools = ((await rpc(raw, 'tools/list'))['result']['tools'] as List).map((t) => t['name']);
       expect(tools, containsAll(['list_wallets', 'query_transactions']));
-      expect(tools, isNot(contains('add_transaction')));
+      expect(tools, isNot(anyOf(contains('add_transaction'), contains('transfer'), contains('set_envelope'))));
 
       final error = await toolError(raw, 'add_transaction',
           {'name': 'x', 'amount': 1, 'categoryPk': '1', 'walletPk': '0'});
@@ -312,6 +312,169 @@ void main() {
     });
   });
 
+  group('money between wallets, plans and edits', () {
+    late String owner;
+    late String token;
+    setUp(() async {
+      owner = await api.setupAdmin();
+      token = await apiToken(owner);
+    });
+
+    Map<String, dynamic> payloadOf(String key) => feed(datasetOf(owner))[key]!['payload'] as Map<String, dynamic>;
+    Future<num> balanceOf(Object? walletPk) async =>
+        ((await call(token, 'list_wallets'))['wallets'] as List).firstWhere((w) => w['pk'] == walletPk)['balance'] as num;
+
+    test('a new wallet gets its balance through a correction', () async {
+      final card = await call(token, 'add_wallet', {'name': 'Card', 'currency': 'try'});
+      final first = await call(token, 'correct_wallet_balance',
+          {'walletPk': card['pk'], 'newBalance': -1500.25, 'date': '2026-11-20T10:15:07'});
+      expect(first['difference'], -1500.25);
+      expect(await balanceOf(card['pk']), -1500.25);
+
+      final row = payloadOf('Transaction/${first['pk']}');
+      expect(row, allOf(containsPair('categoryFk', '0'), containsPair('income', false), containsPair('paid', true)));
+      expect(row['skipPaid'], isFalse);
+      expect(row['note'], 'Updated Total Balance\nCard: -1500.25 TRY');
+      expect(row['dateCreated'], DateTime(2026, 11, 20, 10, 15, 30).millisecondsSinceEpoch,
+          reason: 'createOrUpdateTransaction files a negative correction at second 30');
+      expect(payloadOf('TransactionCategory/0')['name'], 'Balance Correction',
+          reason: 'category "0" travels with the first correction');
+      final categorySeq = feed(datasetOf(owner))['TransactionCategory/0']!['seq'];
+
+      await call(token, 'correct_wallet_balance', {'walletPk': card['pk'], 'difference': 500.25});
+      expect(await balanceOf(card['pk']), -1000.0);
+      expect(feed(datasetOf(owner))['TransactionCategory/0']!['seq'], categorySeq, reason: 'pushed once, not every time');
+
+      expect(await toolError(token, 'correct_wallet_balance', {'walletPk': card['pk'], 'newBalance': -1000}),
+          contains('already'));
+      expect(await toolError(token, 'correct_wallet_balance', {'walletPk': card['pk'], 'newBalance': 1, 'difference': 1}),
+          contains('exactly one'));
+      expect(await toolError(token, 'update_transaction', {'pk': first['pk'], 'amount': 1}), contains('update_transfer'));
+    });
+
+    test('a transfer is the app\'s pair, and is edited and deleted as one', () async {
+      final bank = await call(token, 'add_wallet', {'name': 'Bank', 'currency': 'try'});
+      final card = await call(token, 'add_wallet', {'name': 'Card', 'currency': 'try'});
+      final dollars = await call(token, 'add_wallet', {'name': 'Dollars', 'currency': 'usd'});
+      final sent = await call(token, 'transfer',
+          {'fromWalletPk': bank['pk'], 'toWalletPk': card['pk'], 'amount': 750, 'date': '2026-11-25T09:00'});
+
+      final out = payloadOf('Transaction/${sent['pk']}');
+      final into = payloadOf('Transaction/${sent['pairedPk']}');
+      expect(out['pairedTransactionFk'], sent['pairedPk']);
+      expect(into['pairedTransactionFk'], isNull);
+      expect([out['amount'], out['income'], out['walletFk'], out['name']], [-750.0, false, bank['pk'], 'Bank Transfer Out']);
+      expect([into['amount'], into['income'], into['walletFk'], into['name']], [750.0, true, card['pk'], 'Card Transfer In']);
+      expect(out['dateCreated'], DateTime(2026, 11, 25, 9, 0, 30).millisecondsSinceEpoch);
+      expect(into['dateCreated'], DateTime(2026, 11, 25, 9, 0, 31).millisecondsSinceEpoch,
+          reason: 'the app pairs an unlinked side by the second next to it');
+      expect(await balanceOf(bank['pk']), -750.0);
+      expect(await balanceOf(card['pk']), 750.0);
+
+      // Either side names the transfer; name stays on the side given.
+      await call(token, 'update_transfer', {'pk': sent['pairedPk'], 'amount': 800, 'name': 'Card payment'});
+      expect(payloadOf('Transaction/${sent['pk']}'), allOf(containsPair('amount', -800.0), containsPair('name', 'Bank Transfer Out')));
+      expect(payloadOf('Transaction/${sent['pairedPk']}'), allOf(containsPair('amount', 800.0), containsPair('name', 'Card payment')));
+
+      await call(token, 'delete_transfer', {'pk': sent['pk']});
+      final rows = feed(datasetOf(owner));
+      expect(rows['Transaction/${sent['pk']}']!['deleted'], isTrue);
+      expect(rows['Transaction/${sent['pairedPk']}']!['deleted'], isTrue);
+
+      // A scheduled card payment counts once it is paid.
+      final scheduled = await call(token, 'transfer',
+          {'fromWalletPk': bank['pk'], 'toWalletPk': card['pk'], 'amount': 100, 'upcoming': true});
+      expect(payloadOf('Transaction/${scheduled['pk']}'), allOf(containsPair('type', 0), containsPair('paid', false)));
+      expect(await balanceOf(card['pk']), 0);
+      await call(token, 'update_transfer', {'pk': scheduled['pk'], 'paid': true});
+      expect(await balanceOf(card['pk']), 100.0);
+
+      expect(await toolError(token, 'transfer', {'fromWalletPk': bank['pk'], 'toWalletPk': dollars['pk'], 'amount': 1}),
+          contains('different currencies'));
+      expect(await toolError(token, 'transfer', {'fromWalletPk': bank['pk'], 'toWalletPk': '0', 'amount': 1}),
+          contains('unknown'));
+    });
+
+    test('a transfer saved without a pairing is found by the second next to it', () async {
+      Map<String, dynamic> side(String pk, double amount, int second) => {
+            'transactionPk': pk,
+            'pairedTransactionFk': null,
+            'amount': amount,
+            'categoryFk': '0',
+            'walletFk': '0',
+            'dateCreated': DateTime(2026, 10, 1, 12, 0, second).millisecondsSinceEpoch,
+            'income': amount > 0,
+            'type': null,
+            'paid': true,
+          };
+      await api.push(owner, table: 'Transaction', pk: 'out', modifiedAt: 1000, payload: side('out', -5, 30));
+      await api.push(owner, table: 'Transaction', pk: 'in', modifiedAt: 1000, payload: side('in', 5, 31));
+      await api.push(owner, table: 'Transaction', pk: 'fix', modifiedAt: 1000, payload: side('fix', 9, 50));
+
+      expect((await call(token, 'delete_transfer', {'pk': 'in'}))['pairedPk'], 'out');
+      expect(await toolError(token, 'update_transfer', {'pk': 'fix', 'amount': 1}), contains('balance correction'));
+      final deleted = await call(token, 'delete_transfer', {'pk': 'fix'});
+      expect(deleted, isNot(contains('pairedPk')), reason: 'a balance correction has no other side');
+    });
+
+    test('envelopes and budgets', () async {
+      final food = await call(token, 'add_category', {'name': 'Food', 'income': false});
+      final market = await call(token, 'add_category', {'name': 'Market', 'mainCategoryPk': food['pk']});
+      final envelope = await call(token, 'set_envelope', {'categoryPk': food['pk'], 'month': '2026-12', 'amount': 4000, 'walletPk': '0'});
+      expect(envelope['pk'], '${food['pk']}:2026-12');
+      expect(payloadOf('CategoryEnvelope/${envelope['pk']}')['periodStart'], DateTime(2026, 12).millisecondsSinceEpoch);
+      await call(token, 'set_envelope', {'categoryPk': food['pk'], 'month': '2026-12', 'amount': 4500, 'walletPk': '0'});
+      final plan = await call(token, 'list_budgets', {'month': '2027-02'});
+      expect((plan['envelopes'] as List).single, containsPair('amount', 4500.0));
+      expect(await toolError(token, 'set_envelope', {'categoryPk': market['pk'], 'month': '2026-12', 'amount': 1, 'walletPk': '0'}),
+          contains('subcategory'));
+
+      final budget = await call(token, 'add_budget', {'name': 'Groceries', 'amount': 6000, 'walletPk': '0', 'categoryPks': [food['pk']]});
+      await call(token, 'update_budget', {'pk': budget['pk'], 'amount': 6500, 'reoccurrence': 'weekly', 'periodLength': 2});
+      final listed = ((await call(token, 'list_budgets'))['budgets'] as List).single as Map;
+      expect(listed, allOf(containsPair('amount', 6500.0), containsPair('reoccurrence', 'weekly'), containsPair('periodLength', 2)));
+      expect(listed['categoryPks'], [food['pk']]);
+      expect(await toolError(token, 'add_budget', {'name': 'Trip', 'amount': 1, 'walletPk': '0', 'reoccurrence': 'custom'}),
+          contains('endDate'));
+    });
+
+    test('wallets and categories can be renamed and recoloured', () async {
+      final card = await call(token, 'add_wallet', {'name': 'Card', 'currency': 'try'});
+      await call(token, 'update_wallet', {'pk': card['pk'], 'name': 'Bonus card', 'decimals': 0});
+      expect(payloadOf('TransactionWallet/${card['pk']}'),
+          allOf(containsPair('name', 'Bonus card'), containsPair('decimals', 0), containsPair('currency', 'try')));
+      expect(await toolError(token, 'update_wallet', {'pk': '0', 'name': 'Bank'}), contains('currency is unknown'));
+
+      final food = await call(token, 'add_category', {'name': 'Food', 'income': false, 'colour': '0xff4caf50'});
+      final market = await call(token, 'add_category', {'name': 'Market', 'mainCategoryPk': food['pk']});
+      await call(token, 'update_category', {'pk': food['pk'], 'colour': '0xfff44336', 'name': 'Eating'});
+      expect(payloadOf('TransactionCategory/${food['pk']}')['name'], 'Eating');
+      expect(payloadOf('TransactionCategory/${market['pk']}')['colour'], '0xfff44336',
+          reason: 'subcategories follow their main category\'s colour');
+      expect(await toolError(token, 'update_category', {'pk': market['pk'], 'colour': '0xff000000'}), contains('main category'));
+      expect(await toolError(token, 'update_category', {'pk': '0', 'name': 'x'}), contains('transfers'));
+    });
+
+    test('a repeating transaction', () async {
+      final added = await call(token, 'add_transaction', {
+        'name': 'Allowance',
+        'amount': 200,
+        'categoryPk': '11',
+        'walletPk': '0',
+        'date': '2026-12-11',
+        'type': 'repetitive',
+        'reoccurrence': 'weekly',
+      });
+      final row = payloadOf('Transaction/${added['pk']}');
+      // TransactionSpecialType.repetitive, BudgetReoccurence.weekly.
+      expect([row['type'], row['reoccurrence'], row['periodLength'], row['paid'], row['skipPaid']], [2, 2, 1, false, false]);
+      expect(
+          await toolError(token, 'add_transaction',
+              {'name': 'x', 'amount': 1, 'categoryPk': '1', 'walletPk': '0', 'reoccurrence': 'weekly'}),
+          contains('need type'));
+    });
+  });
+
   group('payload contract with the app', () {
     test('the app\'s own payloads are readable here', () async {
       final owner = await api.setupAdmin();
@@ -377,6 +540,23 @@ void main() {
       await call(token, 'add_transaction', {'name': 'Salary', 'amount': 1, 'categoryPk': '11', 'walletPk': '0'});
       final gone = await call(token, 'add_transaction', {'name': 'Oops', 'amount': 1, 'categoryPk': '1', 'walletPk': '0'});
       await call(token, 'delete_transaction', {'pk': gone['pk']});
+      // Money between wallets, edits, plans: every table and row shape the
+      // newer tools write.
+      final bank = await call(token, 'add_wallet', {'name': 'Bank', 'currency': 'try'});
+      await call(token, 'correct_wallet_balance', {'walletPk': card['pk'], 'newBalance': -1200});
+      await call(token, 'transfer', {'fromWalletPk': bank['pk'], 'toWalletPk': card['pk'], 'amount': 300, 'upcoming': true});
+      await call(token, 'update_wallet', {'pk': card['pk'], 'name': 'Credit card'});
+      await call(token, 'update_category', {'pk': food['pk'], 'colour': '0xfff44336'});
+      await call(token, 'add_transaction', {
+        'name': 'Allowance',
+        'amount': 200,
+        'categoryPk': '11',
+        'walletPk': bank['pk'],
+        'type': 'repetitive',
+        'reoccurrence': 'weekly',
+      });
+      await call(token, 'set_envelope', {'categoryPk': food['pk'], 'month': '2026-12', 'amount': 4000, 'walletPk': card['pk']});
+      await call(token, 'add_budget', {'name': 'Food', 'amount': 6000, 'walletPk': card['pk'], 'categoryPks': [food['pk']]});
 
       // Exactly what a device pulls.
       final changes = [

@@ -225,6 +225,8 @@ const seededRowsJson = r\'\'\'${const JsonEncoder.withIndent('  ').convert({
         UpdateLogType.Transaction => Transaction.fromJson(payload),
         UpdateLogType.TransactionCategory => TransactionCategory.fromJson(payload),
         UpdateLogType.TransactionWallet => TransactionWallet.fromJson(payload),
+        UpdateLogType.Budget => Budget.fromJson(payload),
+        UpdateLogType.CategoryEnvelope => CategoryEnvelope.fromJson(payload),
         final other => fail('the MCP does not write $other'),
       };
       expect(jsonEncode(item.toJson()), jsonEncode(payload),
@@ -249,6 +251,11 @@ const seededRowsJson = r\'\'\'${const JsonEncoder.withIndent('  ').convert({
         'TransactionCategory/${c.categoryPk}': c.toJson(),
       for (final TransactionWallet w in await db.getAllNewWallets(oldestPushCursor))
         'TransactionWallet/${w.walletPk}': w.toJson(),
+      for (final Budget b in await db.getAllNewBudgets(oldestPushCursor))
+        'Budget/${b.budgetPk}': b.toJson(),
+      for (final CategoryEnvelope e
+          in await db.getAllNewCategoryEnvelopes(oldestPushCursor))
+        'CategoryEnvelope/${e.envelopePk}': e.toJson(),
     };
     final Set<String> deleted = {
       for (final Map<String, dynamic> c in changes)
