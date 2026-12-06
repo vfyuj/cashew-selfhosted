@@ -127,7 +127,8 @@ jobs:
       - run: flutter pub get
         working-directory: app
 
-      - run: flutter build apk --release --build-name="${{ needs.verify-version.outputs.version }}"
+      # cronetHttpNoPlay: bundle Cronet instead of pulling it from Google Play Services.
+      - run: flutter build apk --release --build-name="${{ needs.verify-version.outputs.version }}" --dart-define=cronetHttpNoPlay=true
         working-directory: app
 
       # Proves the signing config was actually picked up. A debug-signed APK

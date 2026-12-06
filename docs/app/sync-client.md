@@ -4,6 +4,13 @@ Files: `app/lib/struct/liveSyncClient.dart` (the cycle), `struct/selfHostedClien
 (HTTP/session layer), `struct/syncLog.dart` (the merge's input type). Server half:
 [../server/sync.md](../server/sync.md).
 
+**On Android, HTTP goes through Cronet** (`struct/httpClientNative.dart`), so TLS is checked against
+Android's trust store as `res/xml/network_security_config.xml` configures it: system CAs plus any
+the user installed. A server behind a private CA works once that CA is installed on the phone. The
+live-sync WebSocket still uses `dart:io`, which trusts neither user CAs nor that file, so against such a
+server it never connects and the 45 s poll carries sync. APKs are built with
+`--dart-define=cronetHttpNoPlay=true`; without it Cronet comes from Google Play Services.
+
 **There is one sync mechanism.** Stage 1's whole-database exchange (`syncClient.dart`, a
 `sync-<clientID>.sqlite` per device plus a "manage synced devices" screen) lived alongside this one
 for a while and was removed in August 2026: both hand-listed every syncable table, and the two lists

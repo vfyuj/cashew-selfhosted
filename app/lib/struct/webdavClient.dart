@@ -1,8 +1,14 @@
 import 'dart:convert';
 
+import 'package:cashew_selfhosted/struct/httpClient.dart'
+    if (dart.library.io) 'package:cashew_selfhosted/struct/httpClientNative.dart';
 import 'package:cashew_selfhosted/struct/selfHostedClient.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+
+// Its own long-lived client, so a WebDAV server behind a private CA is
+// reached the same way as the sync server (see httpClientNative.dart).
+final http.Client _webdavHttpClient = createHttpClient();
 
 /// Optional WebDAV backup target (e.g. Nextcloud), configured entirely
 /// client-side per specs/03-stage-1-kill-google.md. This talks directly to
@@ -67,8 +73,9 @@ class WebDavClient implements BackupTransport {
     request.headers.addAll(_authHeader);
     if (headers != null) request.headers.addAll(headers);
     if (body != null) request.bodyBytes = body;
-    final streamed =
-        await request.send().timeout(const Duration(seconds: 60));
+    final streamed = await _webdavHttpClient
+        .send(request)
+        .timeout(const Duration(seconds: 60));
     return http.Response.fromStream(streamed);
   }
 

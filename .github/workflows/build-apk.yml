@@ -41,7 +41,8 @@ jobs:
       # back to the Android debug key and produce something indistinguishable
       # from this at twice the build time. The signed artifact people actually
       # install comes from release.yml, on a tag.
-      - run: flutter build apk --debug
+      # cronetHttpNoPlay: bundle Cronet instead of pulling it from Google Play Services.
+      - run: flutter build apk --debug --dart-define=cronetHttpNoPlay=true
       - uses: actions/upload-artifact@v4
         with:
           name: cashew-selfhosted-${{ github.sha }}

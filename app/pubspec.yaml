@@ -19,7 +19,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In iOS, build-name is used as CFBundleShortVersionString -- note that a
 # pre-release suffix is not valid there for App Store submission. Irrelevant
 # while this fork only ships web and sideloaded APKs.
-version: 1.4.4+87
+version: 1.4.4+88
 
 environment:
   sdk: ">= 3.0.0"
@@ -134,6 +134,7 @@ dependencies:
   expandable_page_view: ^1.0.17
   flutter_staggered_grid_view: ^0.7.0
   flutter_colorpicker: ^1.1.0
+  cronet_http: ^1.10.2
   
 # flutter pub run flutter_launcher_icons:main
 flutter_icons:
