@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Read by Cronet (app/lib/struct/httpClientNative.dart). A self-hosted server
+     often sits behind a private CA installed on the phone, hence "user".
+     Cleartext stays allowed: http:// on a LAN worked under dart:io, which never
+     consulted this policy. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

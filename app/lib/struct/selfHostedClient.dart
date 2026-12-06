@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
+import 'package:cashew_selfhosted/struct/httpClient.dart'
+    if (dart.library.io) 'package:cashew_selfhosted/struct/httpClientNative.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:http/http.dart' as http;
 
@@ -16,8 +18,9 @@ import 'package:http/http.dart' as http;
 /// connection.
 ///
 /// Never closed: it lives as long as the process. On web this is a
-/// `BrowserClient` and the browser owns the connection pool anyway.
-final http.Client _httpClient = http.Client();
+/// `BrowserClient` and the browser owns the connection pool anyway; on
+/// Android it is Cronet (see httpClientNative.dart).
+final http.Client _httpClient = createHttpClient();
 
 /// Replaced Google Drive's appDataFolder + Firebase Auth for this fork's
 /// self-hosted server (see specs/03-stage-1-kill-google.md). A file here is
