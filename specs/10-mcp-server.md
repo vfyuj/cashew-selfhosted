@@ -6,10 +6,12 @@ browser the same way a change from another device does: through the change feed 
 wake-up. Read `04-stage-2-instant-sync.md` and `docs/server/sync.md` first; this spec adds a
 second writer to that feed and changes nothing about how devices sync.
 
-## Status (last updated 2026-12-04)
+## Status (last updated 2026-12-06)
 
 Implemented 2026-12-04 on `feat/mcp-server-budget-access`. Agent checks pass; the owner's acceptance
-pass is outstanding.
+pass is outstanding. Extended 2026-12-06 (issue #5) with the tools an agent needs to set up a
+household on its own: balances, transfers, envelopes, budgets, wallet and category edits, repeating
+transactions — see "Transfers, corrections and plans".
 
 ### Server (`/server`)
 - [x] `/sync/push`'s write loop lifted into one function that both `/sync/push` and the MCP call
@@ -29,6 +31,9 @@ pass is outstanding.
 
 ### Not done
 - [ ] Owner acceptance pass — see "Acceptance criteria". Needs a real agent and a real phone.
+- [ ] Owner acceptance pass for issue #5: an agent sets up a new wallet with its balance, pays a card
+  from a bank wallet with `transfer`, and sets a monthly envelope, with no step in the app; a
+  connected phone shows each within seconds.
 
 ## What the server actually holds (checked in code)
 
@@ -263,7 +268,7 @@ The sync client's table list is `_collectLocalChanges` in `liveSyncClient.dart`,
 `AppSettings` row 0 excluded inside `getAllNewAppSettings` and the other `AppSetting` rows being one
 member's view preferences. The MCP does not mirror that list. It has its own, smaller **allow-list
 of tables it has tools for** — reads `Transaction`, `TransactionCategory`, `TransactionWallet`,
-`Budget`, `CategoryEnvelope`; writes `Transaction`, `TransactionCategory`, `TransactionWallet` —
+`Budget`, `CategoryEnvelope`; writes the same five —
 and there is no generic "write this payload" tool, so `AppSetting`, `ScannerTemplate`,
 `TransactionAssociatedTitle`, `Objective` and `CategoryBudgetLimit` are unreachable by
 construction. The table-name strings are pinned to the app's enums by the contract fixtures.
@@ -278,9 +283,59 @@ Not exposed: deleting categories or wallets. In the app those cascade — `delet
 category's transactions, titles, limits and envelopes, unassigns subcategories and reorders siblings
 — and reproducing that server-side is a second implementation of app logic.
 
-Edit and delete refuse transactions in category `"0"` or with a `pairedTransactionFk`: those are
-transfers and balance corrections, created in pairs by `addWalletPage.dart`, and changing one side
-leaves the other wrong.
+`update_transaction` and `delete_transaction` refuse transactions in category `"0"` or with a
+`pairedTransactionFk`: those are transfers and balance corrections, created in pairs by
+`addWalletPage.dart`, and changing one side leaves the other wrong. They have their own tools that
+change both sides together (next section).
+
+## Transfers, corrections and plans (issue #5)
+
+Every one is built field for field from the app function named, through the same `applyChanges`.
+
+- **Category `"0"` travels with the first row filed in it.** `initializeBalanceCorrectionCategory`
+  creates it on a device the first time one is needed, so the feed may not have it. When it is
+  absent (or tombstoned), the first correction or transfer pushes it — English name "Balance
+  Correction", `0xff607d8b`, `charts.png`, `order` = number of categories — the same way seeded
+  categories travel (DECISION 3). Once in the feed it is never re-pushed.
+- **Second 30 / 31.** `createOrUpdateTransaction` moves a category `"0"` row to second 30 of its
+  minute when negative and 31 when positive. A device applying a pulled row does not run that, so the
+  MCP writes the row already moved. It is what keeps a transfer's two sides within the one-second
+  window `getCloselyRelatedBalanceCorrectionTransaction` falls back on.
+- **`correct_wallet_balance`** — `correctWalletBalance`/`createCorrectionTransaction`: one category
+  `"0"` row for the difference, no pairing, `paid: true`, `skipPaid: false`, note
+  `"Updated Total Balance\n<wallet>: <new total> <CURRENCY>"`. Takes `newBalance` *or* a signed
+  `difference`, because the balance it subtracts from is only as fresh as what devices have pushed;
+  the agent can work from a number it already checked.
+- **`transfer`** — `TransferBalancePopup.transferBalance`: the receiving side at `date + 1s`, then the
+  paying side with `pairedTransactionFk` = the receiving pk. Same-currency only: the app converts
+  with each device's own rates (`getAmountRatioWalletTransferTo/From`), which the server does not
+  have. The default wallet `"0"` before a device has pushed it has no known currency, so it is
+  refused too. `upcoming: true` makes both sides `upcoming` and unpaid; `markUpcomingAsPaid` marks
+  each overdue upcoming row on its own and `markAsPaid` follows the pairing, so a scheduled pair is
+  paid as a pair.
+- **`update_transfer` / `delete_transfer`** take either side's pk and find the other the way
+  `getCloselyRelatedBalanceCorrectionTransaction` does: the pairing in either direction, then a
+  category `"0"` row of the opposite direction and same type within a second (transfers older app
+  versions saved unpaired). Amount, date and `paid` change both sides, name and note only the side
+  given — `updateCloselyRelatedBalanceTransfer`. A row with no other side is a balance correction:
+  `delete_transfer` deletes it alone, `update_transfer` refuses it.
+- **`set_envelope`** — `newCategoryEnvelope`: row `"<categoryPk>:<yyyy-MM>"`, `periodStart` the
+  month's first day at local midnight, `walletFk` the wallet whose currency the amount is in
+  (required, as the app requires it). Main categories only, never `"0"` (`isEnvelopeEligible`).
+- **`add_budget` / `update_budget`** — `createBudget()` in `addBudgetPage.dart`: pinned,
+  `budgetTransactionFilters: [defaultBudgetTransactionFilters]`, starting on the first of the month,
+  `order` = number of budgets. `limitBudgetPeriod`'s caps are refused rather than clamped, and a
+  `custom` budget needs an `endDate`.
+- **`update_wallet`** changes name and decimals, never currency. The seed-only default wallet is
+  refused: its currency is `null` here, and writing the row would erase the device's.
+- **`update_category`** changes name, colour and icon. A new colour on a main category is pushed to
+  its subcategories too (`createOrUpdateCategory`); a subcategory has no colour of its own. Choosing
+  an icon clears the emoji, as the category page does.
+- **`list_wallets`** adds `balance`: the sum of paid rows per wallet, transfers and corrections
+  included — `watchTotalOfWalletNoConversion` — rounded to the wallet's decimals.
+- **`add_transaction`** takes `type: "subscription" | "repetitive"` with `periodLength`,
+  `reoccurrence` and `endDate`, saved unpaid like the app's own (`createTransaction()`); the app
+  creates the next occurrence when one is paid. `upcoming` stays for the instalment recipe.
 
 ## Tools
 
@@ -291,19 +346,29 @@ out are signed as stored, with the wallet's currency.
 
 | Tool | Token | Does |
 |---|---|---|
-| `list_wallets` | read | pk, name, currency, decimals, source |
+| `list_wallets` | read | pk, name, currency, decimals, balance (sum of paid rows), source |
 | `list_categories` | read | pk, name, income, mainCategoryPk, colour, iconName, source; category `"0"` flagged as transfers/corrections |
 | `list_budgets` | read | upstream budgets (non-archived unless asked), and for a given month each category's envelope plan, resolved by carrying the nearest earlier month forward as `struct/categoryEnvelopes.dart` does |
 | `query_transactions` | read | `from`, `to`, `walletPk`, `categoryPk` (matches category or subcategory), `text` (name/note, case-insensitive), `direction`, `includeUnpaid`; newest first; `limit` default 100, max 500 |
 | `spending_summary` | read | totals for `[from, to)` grouped by category or wallet, **per currency** (no conversion); paid rows only; category `"0"` excluded |
-| `add_transaction` | write | `name`, `amount` (> 0), `direction` (defaults to the category's `income`), `categoryPk`, `subCategoryPk?`, `walletPk`, `date?` (now), `note?`, `upcoming?` → pk |
+| `add_transaction` | write | `name`, `amount` (> 0), `direction` (defaults to the category's `income`), `categoryPk`, `subCategoryPk?`, `walletPk`, `date?` (now), `note?`, `upcoming?`, or `type` (`subscription`/`repetitive`) with `periodLength?`, `reoccurrence?`, `endDate?` → pk |
 | `update_transaction` | write | `pk` plus any field of `add_transaction` |
 | `delete_transaction` | write | `pk` |
 | `add_category` | write | `name`, `income`, `mainCategoryPk?`, `colour?`, `iconName?` → pk |
 | `add_wallet` | write | `name`, `currency` (ISO 4217), `decimals?` → pk |
+| `update_wallet` | write | `pk`, `name?`, `decimals?` |
+| `update_category` | write | `pk`, `name?`, `colour?` (main categories; carried to subcategories), `iconName?` |
+| `correct_wallet_balance` | write | `walletPk`, `newBalance` or `difference`, `date?`, `title?` → pk, difference, balance |
+| `transfer` | write | `fromWalletPk`, `toWalletPk` (same currency), `amount`, `date?`, `title?`, `upcoming?` → pk (paying side), pairedPk |
+| `update_transfer` | write | `pk` of either side, `amount?`, `date?`, `paid?` (both sides), `name?`, `note?` (that side) |
+| `delete_transfer` | write | `pk` of either side of a transfer, or of a balance correction |
+| `set_envelope` | write | `categoryPk` (main), `month` (`YYYY-MM`), `amount` (≥ 0), `walletPk` → pk |
+| `add_budget` | write | `name`, `amount`, `walletPk`, `reoccurrence?`, `periodLength?`, `startDate?`, `endDate?` (custom), `categoryPks?`, `walletPks?` → pk |
+| `update_budget` | write | `pk` plus any field of `add_budget` |
 
 Read-only tokens do not see write tools in `tools/list`, and calling one is refused before any
-database access. Tool annotations: reads `readOnlyHint`, `delete_transaction` `destructiveHint`.
+database access. Tool annotations: reads `readOnlyHint`, `delete_transaction` and `delete_transfer`
+`destructiveHint`.
 
 No SQL tool. There is no relational view to point it at (the state is JSON blobs keyed by dataset),
 and a query over `sync_records` would need its own sandbox to stay inside one dataset. The typed
@@ -334,8 +399,8 @@ it without reading this file.
 
 ## Non-goals
 
-- Deleting categories or wallets; editing transfers or balance corrections; objectives, scanner
-  templates, titles, category limits, per-user view settings.
+- Deleting categories or wallets; transfers between currencies; objectives, scanner templates,
+  titles, category limits, per-user view settings.
 - Currency conversion in summaries.
 - Any change to the app's tables, the sync client or `processSyncLogs`. The token screen is the
   only app code.

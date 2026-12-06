@@ -62,14 +62,27 @@ byte-identical and survives `deleteWanderingTransactions`). Regenerate both with
 
 ## Tools
 
-Reads: `list_wallets`, `list_categories`, `list_budgets` (with each category's envelope plan for a
-month, carried forward like `struct/categoryEnvelopes.dart`), `query_transactions`,
-`spending_summary` (paid only, transfers excluded, per currency — nothing is converted). Writes:
-`add_transaction` (`upcoming: true` for a future unpaid one), `update_transaction`,
-`delete_transaction` (the same tombstone the app records), `add_category`, `add_wallet`.
+Reads: `list_wallets` (with each wallet's balance: the sum of its paid rows, transfers and corrections
+included), `list_categories`, `list_budgets` (with each category's envelope plan for a month, carried
+forward like `struct/categoryEnvelopes.dart`), `query_transactions`, `spending_summary` (paid only,
+transfers excluded, per currency — nothing is converted). Writes: `add_transaction` (`upcoming: true`
+for a future unpaid one, `type: subscription | repetitive` for a repeating one),
+`update_transaction`, `delete_transaction` (the same tombstone the app records), `add_category`,
+`update_category` (a main category's colour carries to its subcategories), `add_wallet`,
+`update_wallet` (not currency, not the never-synced default wallet), `set_envelope`, `add_budget`,
+`update_budget`.
+
+Transfers and balance corrections — category `"0"` rows — have their own tools, because the app
+creates them in pairs and `update_transaction`/`delete_transaction` refuse them:
+`correct_wallet_balance` (one row for the difference), `transfer` (the receiving side a second after
+the paying side, which points at it with `pairedTransactionFk`; same currency only, since only
+devices have exchange rates), and `update_transfer`/`delete_transfer`, which find the other side by
+the pairing or, for rows older app versions saved unpaired, by the second next to it. Each row is
+written at second 30 (negative) or 31 (positive) of its minute, as `createOrUpdateTransaction` files
+it. Category `"0"` itself is pushed, in English, with the first such row if the feed lacks it.
 
 Not exposed: deleting categories or wallets (the app cascades those through transactions, limits
-and envelopes), anything touching category `"0"` or a paired row (transfers and balance corrections),
+and envelopes), transfers between currencies,
 and every other table — `AppSettings` (row 0 is device-local, other rows are one member's view
 preferences), objectives, titles, scanner templates, category limits. There is no generic "write a
 payload" tool, so those tables are unreachable by construction.
