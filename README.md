@@ -199,6 +199,10 @@ To get updates automatically, add `https://github.com/BUR4KBEY/cashew-selfhosted
 [Obtainium](https://github.com/ImranR98/Obtainium) or ObtainX. Each release APK carries a GitHub build
 provenance attestation, so ObtainX shows it as verified.
 
+If your server's HTTPS certificate comes from your own CA, install that CA on the phone
+(**Settings → Security → Encryption & credentials → Install a certificate → CA certificate**) and the
+app trusts it, like the phone's browser does.
+
 ### iOS and desktop
 
 No native iOS build — open your server's URL in Safari and **Add to Home Screen**. It's a PWA and
