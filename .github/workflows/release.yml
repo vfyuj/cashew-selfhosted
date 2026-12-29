@@ -246,6 +246,12 @@ jobs:
           # 1.0.0 is not. See specs/07-versioning.md.
           prerelease: ${{ contains(needs.verify-version.outputs.version, '-beta.') }}
           body: |
+            **Upgrading from a pre-2.0 client?** Export the complete SQLite file
+            from every old device before installing this version. Freeze edits,
+            keep the previous server image and data directory, and reconcile
+            the exports on a copy. Follow the
+            [migration and cutover guide](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/server/ledger.md#moving-an-existing-household).
+
             Self-hosted deployment — in an empty folder:
 
             ```

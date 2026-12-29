@@ -44,7 +44,7 @@ Not in here — these are for the person running the server, and they live at th
 - [`DEPLOYMENT.md`](../DEPLOYMENT.md) — deploying on a home server, upgrading, administrator bootstrap.
 - [`RUNNING_LOCALLY.md`](../RUNNING_LOCALLY.md) — building and running the app locally to test a change.
 - [`README.md`](../README.md) — what the fork is, and how someone installs it.
-- [2.0.0 release draft](releases/v2.0.0.md) — the upgrade warning, visible changes and operator checklist.
+- [2.0.0 release notes](releases/v2.0.0.md) — the upgrade warning, visible changes and operator checklist.
 
 ## Adding a page
 
