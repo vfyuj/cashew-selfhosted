@@ -7,7 +7,7 @@ import 'package:cashew_selfhosted/pages/addTransactionPage.dart';
 import 'package:cashew_selfhosted/pages/editCategoriesPage.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
-import 'package:cashew_selfhosted/widgets/accountAndBackup.dart';
+import 'package:cashew_selfhosted/struct/liveSyncClient.dart';
 import 'package:cashew_selfhosted/widgets/button.dart';
 import 'package:cashew_selfhosted/widgets/categoryIcon.dart';
 import 'package:cashew_selfhosted/widgets/globalSnackbar.dart';
@@ -41,7 +41,7 @@ Future initNotificationScanning() async {
 
   bool status = await requestReadNotificationPermission();
 
-  if (status == true) {
+  if (status == true && ledgerState.value == ConnectionStateLedger.ready) {
     notificationListenerSubscription =
         NotificationListenerService.notificationsStream.listen(onNotification);
   }
@@ -56,6 +56,7 @@ Future<bool> requestReadNotificationPermission() async {
 }
 
 onNotification(ServiceNotificationEvent event) async {
+  if (ledgerState.value != ConnectionStateLedger.ready) return;
   String messageString = getNotificationMessage(event);
   recentCapturedNotifications.insert(0, messageString);
   recentCapturedNotifications.take(50);
@@ -79,6 +80,14 @@ class _InitializeNotificationServiceState
     Future.delayed(Duration.zero, () async {
       initNotificationScanning();
     });
+  }
+
+  @override
+  void dispose() {
+    notificationListenerSubscription?.cancel();
+    notificationListenerSubscription = null;
+    recentCapturedNotifications.clear();
+    super.dispose();
   }
 
   @override

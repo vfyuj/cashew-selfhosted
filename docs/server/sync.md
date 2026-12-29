@@ -1,3 +1,5 @@
+> **Historical reference.** The [online ledger](../server/ledger.md) supersedes the local-first, sync, settings and backup rules below. Use the current runbook for upgrades.
+
 # Sync: the change feed
 
 Files: `server/lib/src/sync/` (`sync_routes.dart`, `sync_stream_routes.dart`, `sync_hub.dart`).

@@ -1,10 +1,11 @@
 # Home server deployment (Stage 0, task 5)
+> **Existing installations** must [export and reconcile](docs/server/ledger.md) before upgrading.
 
 This step can't be done from this dev environment — it requires access to your actual home server, router/DNS, and Nginx Proxy Manager (NPM) instance. Follow this runbook there.
 
 ## 1. Get the container running on the host
 
-`docker compose` here builds and runs **one** container — see `docker-compose.yml` and `/Dockerfile`: a Dart server that serves both the API (`/auth`, `/sync`, `/backup`, `/health`) and the compiled Flutter web UI (everything else) on port 8080. One container, one port — the browser only ever talks to one origin, so there's no CORS and nothing to split by path at the proxy.
+`docker compose` here builds and runs **one** container — see `docker-compose.yml` and `/Dockerfile`: a Dart server that serves both the API (`/auth`, `/ledger`, `/me/preferences`, `/health`) and the compiled Flutter web UI (everything else) on port 8080. One container, one port — the browser only ever talks to one origin, so there's no CORS and nothing to split by path at the proxy.
 
 On the home server (wherever Nextcloud/Immich already run):
 
@@ -77,19 +78,8 @@ docker compose exec app /app/bin/create_user your@email.tld
 
 It creates the account if the email is new, or issues a fresh temporary password if it already exists, and prints it either way. `--admin` grants administrator; the very first account created always gets it automatically.
 
-## 3. After upgrading past 1.3.x: the old `sync/` folder
+## 3. Upgrades and recovery
 
-Devices used to sync by trading whole SQLite files, one per device, kept under `sync/<datasetId>/` in
-the data directory. That mechanism was removed — sync is a row-level change feed now
-(`specs/04-stage-2-instant-sync.md`), and nothing reads or writes those files any more.
-
-They are not deleted for you, because deleting data on upgrade is not a thing this project does
-quietly. Once every device has updated and you have confirmed sync works, the folder can go:
-
-```bash
-docker compose exec app sh -c 'du -sh /data/sync && rm -rf /data/sync'
-```
-
-Leaving it costs only disk. Deleting your local database is a different matter, so note what this
-does *not* touch: `backup/`, `attachments/` and `db.sqlite` are all untouched, and your devices' own
-data was never in here in the first place.
+Follow the [online ledger runbook](docs/server/ledger.md) before updating any old device or
+production volume. Keep old files and a copy of the old server image until reconciliation.
+Configure `TZ`, test a restore, and use `LEDGER_READ_ONLY=true` for acceptance.

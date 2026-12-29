@@ -1,4 +1,16 @@
-# Settings, and what follows a person between devices
+# Current personal settings
+
+The signed-in app loads an allowlisted profile from `GET /ledger`. Each field has its own version under `GET /me/preferences`. An edit sends its expected version to `PATCH /me/preferences`; a stale edit is rejected and needs a refresh. The values belong to the user and dataset, so the same person sees their choices on another device while another member keeps their own layout.
+
+The allowlist covers language, theme, accent, home sections, chart choices, hidden and selected accounts, account order, and the home greeting. The greeting defaults to the server account name. An edited nickname stays in the personal profile across restarts and account switches. Device settings such as the server address and session token are not profile fields. The three automatic payment switches belong to the household ledger and require a financial command.
+
+The field list is in [`perUserViewSettings.dart`](../../app/lib/struct/perUserViewSettings.dart), with matching validation in [`preferences.dart`](../../server/lib/src/ledger/preferences.dart). The [online ledger guide](../server/ledger.md) covers connection and migration behavior; [personal views](../../specs/06-shared-household-data.md) explains the ownership decision.
+
+---
+
+> **Historical reference.** The rules below describe the previous local-first implementation and its `AppSettings` rows. They are retained for migration work.
+
+## Previous settings and sync
 
 File: `app/lib/struct/perUserViewSettings.dart`.
 

@@ -127,14 +127,14 @@ The abstract rules above assume infrastructure Immich has and this fork doesn't 
 | Platform-scoped entries | Already supported: a line containing `(A)` shows only on Android, `(i)` only on iOS, per the existing parser in `getChangelogPointsWidgets` |
 | A separate "content version" for in-app highlight batches, distinct from the build number | Doesn't exist. `getMajorChanges()` is keyed by the same version string as the plain changelog, so a highlight batch and a changelog section always ship together, not on independent schedules |
 | Blog mirror of release notes | Doesn't exist — no public blog for this fork |
-| Dedicated migration guide page for breaking changes | Doesn't exist yet. Until Stage 4 or a similarly disruptive change actually ships a breaking change, "link to a migration guide" means: write the detail in the relevant `specs/*.md` file and link that section from the changelog line, rather than inlining it |
+| Migration guide for the online ledger | Tell users to export every device before updating. Link to [moving an existing household](../docs/server/ledger.md#moving-an-existing-household). Keep reconciliation and rollback steps in that guide. |
 
 **What to actually do, in order, for each release:**
 
 1. Look at what shipped since the last version with a changelog section (Rule 2). If it's routine — bug fixes, refactors, dependency bumps — write one plain sentence, or add no section at all.
 2. If there's a real story, draft each highlight using the feature-entry template above. Keep it to what a user would notice unprompted.
 3. Compress anything worth surfacing as a `getMajorChanges()` card down to title + one sentence + optional location hint, per Rule 4 — only once `getMajorChanges()` actually gets populated for a release; it's fine to ship changelog-only entries indefinitely if nothing merits a card.
-4. If anything breaks or is removed, say so in the same section as what's new (Rule 7), not buried — this fork doesn't have a separate migration-guide page yet, so link to the relevant spec file instead.
+4. Flag breaking changes alongside the affected feature. For the online transition, link directly to the [migration instructions](../docs/server/ledger.md#moving-an-existing-household).
 5. Write in first person plural, outcomes over mechanisms (Rule 5). This is already how `07-versioning.md` and existing changelog entries in `showChangelog.dart` read — keep it that way.
 
 ## Non-goals (for now)

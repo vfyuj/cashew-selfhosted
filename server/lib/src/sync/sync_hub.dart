@@ -41,3 +41,4 @@ class SyncHub {
 /// Single process-wide instance, shared between the push handler
 /// (sync_routes.dart) and the stream endpoint (sync_stream_routes.dart).
 final syncHub = SyncHub();
+final profileHub = SyncHub();

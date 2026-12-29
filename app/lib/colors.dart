@@ -393,10 +393,10 @@ ColorScheme getColorScheme(Brightness brightness) {
     return ColorScheme.fromSeed(
       seedColor: getSettingConstants(appStateSettings)["accentColor"],
       brightness: Brightness.light,
-      background: appStateSettings["materialYou"]
-          ? lightenPastel(getSettingConstants(appStateSettings)["accentColor"],
-              amount: 0.91)
-          : Colors.white,
+      // Material 3 uses surface for Scaffold. Older Cashew widgets use
+      // background. Keep both white, independently of the accent.
+      surface: Colors.white,
+      background: Colors.white,
     );
   } else {
     return ColorScheme.fromSeed(
@@ -433,10 +433,9 @@ ColorScheme getGrayScaleColorScheme(Brightness brightness) {
       onError: Colors.white,
       errorContainer: Colors.red[100],
       onErrorContainer: Colors.black,
-      surface: Colors.grey[200]!,
+      surface: Colors.white,
       onSurface: Colors.black,
-      background:
-          appStateSettings["materialYou"] ? Colors.blueGrey[50]! : Colors.white,
+      background: Colors.white,
       onBackground: Colors.black,
       surfaceVariant: Colors.grey[100]!,
       onSurfaceVariant: Colors.black,
@@ -568,15 +567,16 @@ class CustomColorTheme extends StatelessWidget {
     ColorScheme colorScheme = ColorScheme.fromSeed(
       seedColor: accentColor!,
       brightness: determineBrightnessTheme(context),
+      surface: Theme.of(context).brightness == Brightness.light
+          ? Colors.white
+          : null,
       background: determineBrightnessTheme(context) == Brightness.dark
           ? (appStateSettings["forceFullDarkBackground"] == true
               ? Colors.black
               : appStateSettings["materialYou"]
                   ? darkenPastel(accentColor!, amount: 0.92)
                   : Colors.black)
-          : appStateSettings["materialYou"]
-              ? lightenPastel(accentColor!, amount: 0.91)
-              : Colors.white,
+          : Colors.white,
     );
     return Theme(
       data: generateThemeDataWithExtension(
@@ -622,6 +622,8 @@ ThemeData getLightTheme() {
     fontFamily: appStateSettings["font"],
     fontFamilyFallback: ['Inter'],
     colorScheme: getColorScheme(brightness),
+    scaffoldBackgroundColor: Colors.white,
+    canvasColor: Colors.white,
     useMaterial3: true,
     applyElevationOverlayColor: false,
     typography: Typography.material2014(),

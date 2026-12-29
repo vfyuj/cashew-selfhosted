@@ -18,10 +18,13 @@
 
 ---
 
-Cashew Selfhosted is the same budgeting app as [Cashew](https://github.com/jameskokoska/Cashew) — a
-Flutter app with a local SQLite database, custom budgets, goals, multiple accounts and currencies —
-but untied from Google. Sign-in, syncing between devices and backups are handled by a small Dart
-server you run yourself, in one container, on one port.
+Cashew Selfhosted is an online family budgeting app based on [Cashew](https://github.com/jameskokoska/Cashew).
+A Dart server owns the SQLite ledger. Flutter requires sign-in and a live connection.
+Each household member has a separate account and personal dashboard.
+
+**Upgrading an existing household?** Export all old devices before installing this client.
+Read the [migration and recovery guide](docs/server/ledger.md) before starting the new server.
+Use a matching server and client build. Published images and APKs may predate these changes.
 
 ## ⚠ How this was built
 
@@ -49,21 +52,19 @@ data-sharing support.
 | | Upstream Cashew | Cashew Selfhosted |
 |---|---|---|
 | Sign-in | Google Sign-In / Firebase Auth | Accounts on your own server |
-| Sync | Google Drive, manually triggered | Live row-level sync over your own server |
-| Backup | Google Drive | Your server, or Nextcloud/WebDAV |
+| Sync | Google Drive, manually triggered | One server ledger with live updates |
+| Backup | Google Drive | [Cashew SQLite export and server backups, full server archives and recovery journal](docs/server/ledger.md#backups-in-the-app) |
 | Attachments | Google Drive | Your server |
 | Receipt scanning | Gmail | Removed ([BL-005](specs/backlog/BL-005-imap-receipt-scanning.md)) |
 | Distribution | Play Store / App Store | Docker image, sideloaded APK, PWA |
 
 I've removed Google Sign-In, Firebase, Firestore, `googleapis` and Google Play services from the
-dependency list. Outside your own server, the app makes exactly one third-party request: daily
-currency exchange rates from a [public rates API](https://github.com/fawazahmed0/exchange-api),
-cached locally, only if you use multiple currencies.
+dependency list. The server fetches exchange rates for the deployment. Administrator overrides apply to all members.
 
-### Backwards compatibility support
+### Import compatibility
 
-The app's database layout is deliberately **identical to upstream's**. An original Cashew backup
-imports as-is.
+The migration tool reads this fork’s v48 SQLite exports. Older or upstream files need conversion
+and verification on a separate copy before the migration.
 
 ## Features
 
@@ -98,13 +99,12 @@ separate figures. It answers the question budgets are actually for: does this mo
 
 <img alt="Planned and Actual Monthly Cash Flow cards" src="https://github.com/user-attachments/assets/405c120f-6424-4d61-861c-c3720f9671c6">
 
-### ☁ Syncing you don't have to think about
+### ☁ Shared finances and personal dashboards
 
-Your devices stay constantly synced while online. Edit a transaction on your phone and the laptop
-updates while you're watching it. It stays correct when the network doesn't cooperate: every device
-keeps working offline and catches up when it can reach the server again.
-
-Backups go to your own server by default, or to Nextcloud/WebDAV if you'd rather.
+A confirmed change updates the entire household. If the server becomes unreachable the app
+blocks financial screens. Reconnect to reload the latest snapshot. No offline edits are queued.
+Language, accent, dashboard order, visibility and hidden accounts follow each member.
+Hiding an account changes its display and leaves the shared balance intact.
 
 <img alt="Live sync between devices" src="https://github.com/user-attachments/assets/1cf7125a-11ac-4940-a142-bd150979433a">
 
@@ -165,11 +165,9 @@ That's it — open `http://localhost:8080` (or whichever port you set) and creat
 account. To check on it from the command line, `curl localhost:8080/health` returns the running
 version.
 
-**Your data is in `./data`, next to the compose file.** Copying that folder copies the entire
-instance; there's no hidden state anywhere else. On Linux those files are owned by root, so copying
-them takes `sudo`.
+**The deployment template stores live data in `./data`.** Use the [backup tool](docs/server/ledger.md) to create a consistent archive on separate storage.
 
-To upgrade later, from the same folder:
+For subsequent upgrades between compatible **online** versions, from the same folder:
 
 ```bash
 docker compose pull && docker compose up -d

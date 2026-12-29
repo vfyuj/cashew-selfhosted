@@ -15,8 +15,6 @@ import 'package:cashew_selfhosted/struct/selfHostedClient.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/struct/upcomingTransactionsFunctions.dart';
 import 'package:cashew_selfhosted/struct/uploadAttachment.dart';
-import 'package:cashew_selfhosted/widgets/accountAndBackup.dart';
-import 'package:cashew_selfhosted/widgets/navigationFramework.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:cashew_selfhosted/widgets/button.dart';
 import 'package:cashew_selfhosted/widgets/categoryIcon.dart';
@@ -123,12 +121,6 @@ class AddTransactionPage extends StatefulWidget {
   final String? selectedNotes;
   final bool startInitialAddTransactionSequence;
   final bool transferBalancePopup;
-
-  bool get opensTitleInputImmediately =>
-      transaction == null &&
-      startInitialAddTransactionSequence &&
-      !transferBalancePopup &&
-      appStateSettings["askForTransactionTitle"];
 
   @override
   _AddTransactionPageState createState() => _AddTransactionPageState();
@@ -239,12 +231,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   void setSelectedTitle(String title, {bool setInput = true}) {
     if (setInput) setTextInput(_titleInputController, title);
     selectedTitle = title.trim();
-    return;
-  }
-
-  void setSelectedTitleController(String title, {bool setInput = true}) {
-    if (setInput) setTextInput(_titleInputController, title);
-    selectedTitle = title;
     return;
   }
 
@@ -402,7 +388,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     await SchedulerBinding.instance.endOfFrame;
 
     lockAddTransaction = false;
-    savingHapticFeedback();
+    if (result) savingHapticFeedback();
     return result;
   }
 
@@ -472,6 +458,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       }
 
       Transaction createdTransaction = await createTransaction();
+      Transaction? otherSide;
 
       if (widget.transaction != null) {
         // Only ask if changes were made that will affect other balance correction
@@ -539,13 +526,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
               },
               onCancelLabel: "only-current".tr(),
               onSubmit: () async {
-                AllWallets allWallets =
-                    Provider.of<AllWallets>(context, listen: false);
-                await database.updateCloselyRelatedBalanceTransfer(
-                  allWallets,
-                  createdTransaction,
-                  closelyRelatedTransferCorrectionTransaction,
-                );
+                otherSide = closelyRelatedTransferCorrectionTransaction;
                 popRoute(context);
               },
               onSubmitLabel: "update-both".tr(),
@@ -554,34 +535,44 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         }
       }
 
-      final int? rowId = await database.createOrUpdateTransaction(
-        insert: widget.transaction == null,
-        createdTransaction,
-        originalTransaction: widget.transaction,
-      );
-
-      if (rowId != null) {
-        final Transaction transactionJustAdded =
-            await database.getTransactionFromRowId(rowId);
-        print("Transaction just added:");
-        print(transactionJustAdded);
-
-        // Do the flash animation only if the date was changed
-        if (transactionJustAdded.dateCreated !=
-            widget.transaction?.dateCreated) {
-          flashTransaction(transactionJustAdded.transactionPk);
-
-          // If a new transaction with an added date of 5 minutes of less before, flash only a bit
-          if (widget.transaction == null &&
-              transactionJustAdded.dateCreated.isAfter(
-                DateTime.now().subtract(
-                  Duration(minutes: 5),
-                ),
-              )) {
-            flashTransaction(transactionJustAdded.transactionPk, flashCount: 2);
-          } else {
-            flashTransaction(transactionJustAdded.transactionPk);
+      if (!mounted) return false;
+      final allWallets = Provider.of<AllWallets>(context, listen: false);
+      final int? rowId = await database.transaction(() async {
+        if (otherSide != null) {
+          if (!matchesStoredTransaction(
+              await database.tryGetTransactionFromPk(otherSide!.transactionPk), otherSide!)) {
+            throw StateError("ledger-conflict".tr());
           }
+          await database.updateCloselyRelatedBalanceTransfer(
+            allWallets, createdTransaction, otherSide!,
+          );
+        }
+        return await database.createOrUpdateTransaction(
+          insert: widget.transaction == null,
+          createdTransaction,
+          originalTransaction: widget.transaction,
+        );
+      });
+      if (rowId == null) return false;
+
+      final Transaction transactionJustAdded =
+          await database.getTransactionFromRowId(rowId);
+
+      // Do the flash animation only if the date was changed
+      if (transactionJustAdded.dateCreated !=
+          widget.transaction?.dateCreated) {
+        flashTransaction(transactionJustAdded.transactionPk);
+
+        // If a new transaction with an added date of 5 minutes of less before, flash only a bit
+        if (widget.transaction == null &&
+            transactionJustAdded.dateCreated.isAfter(
+              DateTime.now().subtract(
+                Duration(minutes: 5),
+              ),
+            )) {
+          flashTransaction(transactionJustAdded.transactionPk, flashCount: 2);
+        } else {
+          flashTransaction(transactionJustAdded.transactionPk);
         }
       }
 
@@ -772,38 +763,12 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       _titleInputController = new TextEditingController();
       _noteInputController = new LinkHighlighter();
 
-      Future.delayed(Duration(milliseconds: 0), () async {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         if (widget.transferBalancePopup) {
           openTransferBalancePopup();
-          return;
-        }
-        if (widget.startInitialAddTransactionSequence == false) return;
-        if (appStateSettings["askForTransactionTitle"]) {
-          openBottomSheet(
-            context,
-            // Only allow full snap when entering a title
-            popupWithKeyboard: true,
-            SelectTitle(
-              selectedTitle: selectedTitle,
-              setSelectedNote: setSelectedNoteController,
-              setSelectedTitle: setSelectedTitleController,
-              setSelectedCategory: setSelectedCategory,
-              setSelectedSubCategory: setSelectedSubCategory,
-              next: () {
-                afterSetTitle();
-              },
-              noteInputController: _noteInputController,
-              setSelectedNoteController: setSelectedNoteController,
-              setSelectedDateTime: (DateTime date) {
-                setState(() {
-                  selectedDate = date;
-                });
-              },
-              selectedDate: widget.selectedDate,
-            ),
-          );
-        } else {
-          afterSetTitle();
+        } else if (widget.startInitialAddTransactionSequence) {
+          startAddTransactionSequence();
         }
       });
     }
@@ -896,7 +861,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     }
   }
 
-  Future afterSetTitle() async {
+  Future startAddTransactionSequence() async {
     MainAndSubcategory mainAndSubcategory = await selectCategorySequence(
       context,
       selectedCategory: selectedCategory,
@@ -930,11 +895,14 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       ),
     );
 
+    if (!mounted) return;
+
     if (mainAndSubcategory.main != null &&
         mainAndSubcategory.ignoredSubcategorySelection == false) {
       selectAmountPopup(
         next: () async {
-          await addTransaction();
+          bool added = await addTransaction();
+          if (!mounted || !added) return;
           popRoute(context);
           popRoute(context);
         },
@@ -2429,31 +2397,13 @@ class _DateButtonState extends State<DateButton> {
 class SelectTitle extends StatefulWidget {
   SelectTitle({
     Key? key,
-    required this.setSelectedTitle,
-    required this.setSelectedNote,
-    required this.setSelectedCategory,
-    required this.setSelectedSubCategory,
     required this.setSelectedDateTime,
-    this.selectedTitle,
     this.selectedDate,
-    required this.noteInputController,
-    required this.setSelectedNoteController,
-    this.next,
-    this.disableAskForNote = false,
-    this.customTitleInputWidgetBuilder,
+    required this.customTitleInputWidgetBuilder,
   }) : super(key: key);
-  final Function(String) setSelectedTitle;
-  final Function(String) setSelectedNote;
-  final Function(TransactionCategory) setSelectedCategory;
-  final Function(TransactionCategory) setSelectedSubCategory;
   final Function(DateTime) setSelectedDateTime;
-  final String? selectedTitle;
   final DateTime? selectedDate;
-  final TextEditingController noteInputController;
-  final dynamic Function(String, {bool setInput}) setSelectedNoteController;
-  final VoidCallback? next;
-  final bool disableAskForNote;
-  final Widget Function(FocusNode enterTitleFocus)?
+  final Widget Function(FocusNode enterTitleFocus)
       customTitleInputWidgetBuilder;
 
   @override
@@ -2461,16 +2411,8 @@ class SelectTitle extends StatefulWidget {
 }
 
 class _SelectTitleState extends State<SelectTitle> {
-  int selectedIndex = 0;
-  String selectedText = "";
-  TransactionAssociatedTitleWithCategory? selectedAssociatedTitle;
   DateTime selectedDateTime = DateTime.now();
   bool customDateTimeSelected = false;
-  bool get foundFromCategory {
-    return selectedAssociatedTitle?.type == TitleType.CategoryName ||
-        selectedAssociatedTitle?.type == TitleType.SubCategoryName;
-  }
-
   FocusNode enterTitleFocus = FocusNode();
 
   @override
@@ -2481,47 +2423,11 @@ class _SelectTitleState extends State<SelectTitle> {
 
   @override
   void initState() {
+    super.initState();
     if (widget.selectedDate != null) {
-      selectedDateTime = widget.selectedDate ?? DateTime.now();
+      selectedDateTime = widget.selectedDate!;
       customDateTimeSelected = true;
     }
-
-    super.initState();
-  }
-
-  void selectTitle() async {
-    if (selectedAssociatedTitle?.category != null) {
-      if (selectedAssociatedTitle?.type == TitleType.SubCategoryName ||
-          selectedAssociatedTitle?.category.mainCategoryPk != null) {
-        if (selectedAssociatedTitle!.category.mainCategoryPk != null) {
-          widget.setSelectedCategory(await database.getCategoryInstance(
-              selectedAssociatedTitle!.category.mainCategoryPk!));
-          widget.setSelectedSubCategory(selectedAssociatedTitle!.category);
-        }
-      } else {
-        widget.setSelectedCategory(selectedAssociatedTitle!.category);
-      }
-
-      if (foundFromCategory == false)
-        widget.setSelectedTitle(selectedAssociatedTitle?.title.title ?? "");
-      else
-        widget.setSelectedTitle("");
-    }
-
-    popRoute(context);
-    if (widget.next != null) {
-      widget.next!();
-    }
-  }
-
-  void resetTitleSearch() {
-    setState(() {
-      selectedAssociatedTitle = null;
-    });
-    // Update the size of the bottom sheet
-    Future.delayed(Duration(milliseconds: 300), () {
-      bottomSheetControllerGlobal.snapToExtent(0);
-    });
   }
 
   @override
@@ -2541,6 +2447,7 @@ class _SelectTitleState extends State<SelectTitle> {
               onPressed: () async {
                 DateTime? dateTimeSelected =
                     await selectDateAndTimeSequence(context, selectedDateTime);
+                if (!mounted) return;
                 if (dateTimeSelected != null) {
                   setState(() {
                     customDateTimeSelected = true;
@@ -2548,8 +2455,8 @@ class _SelectTitleState extends State<SelectTitle> {
                   });
                   widget.setSelectedDateTime(selectedDateTime);
                 }
-                // Update the size of the bottom sheet
                 Future.delayed(Duration(milliseconds: 100), () {
+                  if (!mounted) return;
                   bottomSheetControllerGlobal.snapToExtent(0);
                   enterTitleFocus.requestFocus();
                 });
@@ -2590,167 +2497,7 @@ class _SelectTitleState extends State<SelectTitle> {
               ),
             ),
           ),
-          ...(widget.customTitleInputWidgetBuilder != null
-              ? [widget.customTitleInputWidgetBuilder!(enterTitleFocus)]
-              : [
-                  TextInput(
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.title_outlined
-                        : Icons.title_rounded,
-                    initialValue: widget.selectedTitle,
-                    autoFocus: true,
-                    focusNode: enterTitleFocus,
-                    onEditingComplete: selectTitle,
-                    onChanged: (text) async {
-                      selectedText = text;
-                      widget.setSelectedTitle(text.trim());
-
-                      if (text.trim() == "" || text.trim().length < 2) {
-                        resetTitleSearch();
-                        return;
-                      }
-
-                      TransactionAssociatedTitleWithCategory?
-                          selectedTitleLocal =
-                          (await database.getSimilarAssociatedTitles(
-                                  title: text, limit: 1))
-                              .firstOrNull;
-
-                      if (selectedTitleLocal != null) {
-                        // Update the size of the bottom sheet
-                        Future.delayed(Duration(milliseconds: 100), () {
-                          bottomSheetControllerGlobal.snapToExtent(0);
-                        });
-                        setState(() {
-                          selectedAssociatedTitle = selectedTitleLocal;
-                        });
-                      } else {
-                        resetTitleSearch();
-                      }
-                    },
-                    labelText: "title-placeholder".tr(),
-                    padding: EdgeInsetsDirectional.zero,
-                  ),
-                  AnimatedSizeSwitcher(
-                    sizeDuration: Duration(milliseconds: 400),
-                    sizeCurve: Curves.easeInOut,
-                    child: selectedAssociatedTitle == null
-                        ? Container(
-                            key: ValueKey(0),
-                          )
-                        : Container(
-                            key: ValueKey(
-                                selectedAssociatedTitle?.category.categoryPk),
-                            padding: EdgeInsetsDirectional.only(top: 13),
-                            child: Tappable(
-                              borderRadius: 15,
-                              color: Colors.transparent,
-                              onTap: () {
-                                selectTitle();
-                              },
-                              child: Row(
-                                children: [
-                                  CategoryIcon(
-                                    categoryPk: "-1",
-                                    size: 40,
-                                    category: selectedAssociatedTitle?.category,
-                                    margin: EdgeInsetsDirectional.zero,
-                                    onTap: () {
-                                      selectTitle();
-                                    },
-                                  ),
-                                  SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        TextFont(
-                                          text: selectedAssociatedTitle
-                                                  ?.category.name ??
-                                              "",
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                        !foundFromCategory
-                                            ? TextFont(
-                                                text: "",
-                                                richTextSpan: generateSpans(
-                                                  context: context,
-                                                  fontSize: 16,
-                                                  mainText:
-                                                      selectedAssociatedTitle
-                                                              ?.title.title ??
-                                                          "",
-                                                  boldedText:
-                                                      selectedAssociatedTitle
-                                                          ?.partialTitleString,
-                                                ),
-                                              )
-                                            : Container(),
-                                      ],
-                                    ),
-                                  )
-                                ],
-                              ),
-                            ),
-                          ),
-                  ),
-                  if (widget.disableAskForNote == false &&
-                          getIsFullScreen(context) ||
-                      appStateSettings["askForTransactionNoteWithTitle"])
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(top: 13),
-                      child: Container(
-                        child: TransactionNotesTextInput(
-                          noteInputController: widget.noteInputController,
-                          setNotesInputFocused: (isFocused) {},
-                          setSelectedNoteController: (note,
-                              {bool setInput = true}) {
-                            widget.setSelectedNoteController(note,
-                                setInput: setInput);
-                          },
-                        ),
-                      ),
-                    ),
-                  // AnimatedSwitcher(
-                  //   duration: Duration(milliseconds: 300),
-                  //   child: CategoryIcon(
-                  //     key: ValueKey(selectedCategory?.categoryPk ?? ""),
-                  //     margin: EdgeInsetsDirectional.zero,
-                  //     categoryPk: selectedCategory?.categoryPk ?? 0,
-                  //     size: 55,
-                  //     onTap: () {
-                  //       openBottomSheet(
-                  //         context,
-                  //         PopupFramework(
-                  //           title: "select-category".tr(),
-                  //           child: SelectCategory(
-                  //             setSelectedCategory: (TransactionCategory category) {
-                  //               widget.setSelectedCategory(category);
-                  //               setState(() {
-                  //                 selectedCategory = category;
-                  //               });
-                  //             },
-                  //           ),
-                  //         ),
-                  //       );
-                  //     },
-                  //   ),
-                  // ),
-                  SizedBox(height: 15),
-                  widget.next != null
-                      ? Button(
-                          label: "select-category".tr(),
-                          onTap: () {
-                            popRoute(context);
-                            if (widget.next != null) {
-                              widget.next!();
-                            }
-                          },
-                        )
-                      : SizedBox.shrink(),
-                ])
+          widget.customTitleInputWidgetBuilder(enterTitleFocus),
         ],
       ),
     );
@@ -2808,7 +2555,6 @@ class SelectText extends StatefulWidget {
     this.autoFocus = true,
     this.readOnly = false,
     this.textCapitalization = TextCapitalization.none,
-    this.requestLateAutoFocus = false,
     this.popContext = true,
     this.popContextWhenSet = false,
     this.inputFormatters,
@@ -2828,7 +2574,6 @@ class SelectText extends StatefulWidget {
   final bool autoFocus;
   final bool readOnly;
   final TextCapitalization textCapitalization;
-  final bool requestLateAutoFocus;
   final bool popContext;
   final bool popContextWhenSet;
   final List<TextInputFormatter>? inputFormatters;
@@ -2851,10 +2596,6 @@ class _SelectTextState extends State<SelectText> {
     super.initState();
     input = widget.selectedText;
     _focusNode = new FocusNode();
-    if (widget.requestLateAutoFocus)
-      Future.delayed(Duration(milliseconds: 250), () {
-        _focusNode.requestFocus();
-      });
   }
 
   onEditingComplete() {
@@ -3442,7 +3183,7 @@ void deleteTransactionPopup(
     subtitle: transactionName,
   );
   if (action == DeletePopupAction.Delete) {
-    await checkToDeleteCloselyRelatedBalanceCorrectionTransaction(context,
+    final otherSide = await checkToDeleteCloselyRelatedBalanceCorrectionTransaction(context,
         transaction: transaction);
     if (routesToPopAfterDelete == RoutesToPopAfterDelete.All) {
       popAllRoutes(context);
@@ -3450,7 +3191,15 @@ void deleteTransactionPopup(
       popRoute(context);
     }
     openLoadingPopupTryCatch(() async {
-      await database.deleteTransaction(transaction.transactionPk);
+      await database.transaction(() async {
+        for (final row in [transaction, if (otherSide != null) otherSide]) {
+          if (!matchesStoredTransaction(
+              await database.tryGetTransactionFromPk(row.transactionPk), row)) {
+            throw StateError("ledger-conflict".tr());
+          }
+          await database.deleteTransaction(row.transactionPk);
+        }
+      });
       openSnackbar(
         SnackbarMessage(
           title: "deleted-transaction".tr(),
@@ -3462,7 +3211,7 @@ void deleteTransactionPopup(
   }
 }
 
-Future checkToDeleteCloselyRelatedBalanceCorrectionTransaction(
+Future<Transaction?> checkToDeleteCloselyRelatedBalanceCorrectionTransaction(
   BuildContext context, {
   required Transaction transaction,
 }) async {
@@ -3470,7 +3219,7 @@ Future checkToDeleteCloselyRelatedBalanceCorrectionTransaction(
     Transaction? closelyRelatedTransferCorrectionTransaction = await database
         .getCloselyRelatedBalanceCorrectionTransaction(transaction);
     if (closelyRelatedTransferCorrectionTransaction != null) {
-      await openPopup(
+      return openPopup<Transaction>(
         context,
         title: "delete-both-transfers-question".tr(),
         description: "delete-both-transfers-question-description".tr(),
@@ -3505,11 +3254,7 @@ Future checkToDeleteCloselyRelatedBalanceCorrectionTransaction(
         },
         onCancelLabel: "only-current".tr(),
         onSubmit: () async {
-          openLoadingPopupTryCatch(() async {
-            await database.deleteTransaction(
-                closelyRelatedTransferCorrectionTransaction.transactionPk);
-          });
-          popRoute(context);
+          popRoute(context, closelyRelatedTransferCorrectionTransaction);
         },
         onSubmitLabel: "delete-both".tr(),
       );
@@ -3886,6 +3631,7 @@ Future<MainAndSubcategory> selectCategorySequence(
     mainAndSubcategory.main = result;
     int subCategoriesOfMain = await database
         .getAmountOfSubCategories(mainAndSubcategory.main!.categoryPk);
+    if (!context.mounted) return mainAndSubcategory;
     if (subCategoriesOfMain > 0) {
       dynamic result2 = await openBottomSheet(
         context,

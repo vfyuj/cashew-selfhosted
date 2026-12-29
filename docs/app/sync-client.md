@@ -1,3 +1,5 @@
+> **Historical reference.** The [online ledger](../server/ledger.md) supersedes the local-first, sync, settings and backup rules below. Use the current runbook for upgrades.
+
 # Sync client
 
 Files: `app/lib/struct/liveSyncClient.dart` (the cycle), `struct/selfHostedClient.dart`

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../ledger/store.dart';
 
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
@@ -33,6 +34,7 @@ Router buildSyncRouter(Database db) {
   router.post('/push', (Request request) async {
     final datasetId = currentUser(request).datasetId;
     final body = jsonDecode(await request.readAsString()) as Map<String, dynamic>;
+    if (Ledger(db, datasetId).revision != null) return Response(410,body:'upgrade_required');
     final deviceId = (body['deviceId'] as String?) ?? '';
     final changes = (body['changes'] as List).cast<Map<String, dynamic>>();
     final serverTime = DateTime.now();
@@ -115,6 +117,7 @@ Router buildSyncRouter(Database db) {
 
   router.get('/pull', (Request request) {
     final datasetId = currentUser(request).datasetId;
+    if (Ledger(db, datasetId).revision != null) return Response(410,body:'upgrade_required');
     final since = int.tryParse(request.url.queryParameters['since'] ?? '0') ?? 0;
     final limitParam = int.tryParse(request.url.queryParameters['limit'] ?? '500') ?? 500;
     final limit = limitParam.clamp(1, 2000);
@@ -168,6 +171,7 @@ Router buildSyncRouter(Database db) {
   router.post('/reset', (Request request) {
     final datasetId = currentUser(request).datasetId;
 
+    if (Ledger(db, datasetId).revision != null) return Response(410,body:'upgrade_required');
     db.execute('BEGIN');
     try {
       db.execute('DELETE FROM sync_records WHERE dataset_id = ?', [datasetId]);

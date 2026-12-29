@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:cashew_selfhosted/colors.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
@@ -130,8 +128,6 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "showCumulativeSpending": true,
     "removeZeroTransactionEntries": true,
     "ignorePastAmountSpent": false,
-    "askForTransactionTitle": true,
-    "askForTransactionNoteWithTitle": false,
     "automaticallyPayUpcoming": true,
     "automaticallyPayRepetitive": true,
     "automaticallyPaySubscriptions": true,
@@ -139,11 +135,6 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "batterySaver": false,
     "username": "",
     "hasOnboarded": false,
-    // Gates the first-run server wizard, which is shown *before* onboarding
-    // (see lib/pages/serverSetupWizardPage.dart). Skipping it is always
-    // allowed and sets this to true -- per specs/01-local-first-invariant.md
-    // the app must be fully usable with no server and no account.
-    // Existing installs are back-filled by attemptToMigrateServerSetupWizard().
     "hasCompletedServerSetup": false,
     "restrictAmountOfInitiallyLoadedTransactions": false,
     "autoAddAssociatedTitles": true,
@@ -154,17 +145,9 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "netTotalsColorful": false,
     "EmailAutoTransactions-amountOfEmails": 10,
     "autoBackups": true,
-    "autoBackupsFrequency": 3, //in days
+    "autoBackupsFrequency": 1, //in days
     "hasSignedIn": false,
     "serverUrl": "",
-    // Backup destination -- "server" (this fork's own server, default) or
-    // "webdav" (e.g. Nextcloud). See specs/03-stage-1-kill-google.md.
-    // Deliberately independent of sync, which always uses "server".
-    "backupTarget": "server",
-    "webdavUrl": "",
-    "webdavUsername": "",
-    "webdavPassword": "",
-    "webdavFolder": "cashew-backups",
     "lastBackup": DateTime.now().subtract(Duration(days: 1)).toString(),
     "lastLoginVersion": "",
     "numLogins": 0,
@@ -382,8 +365,7 @@ Future attemptToMigrateServerSetupWizard() async {
           "Migrating: existing install, skipping the first-run server wizard");
       appStateSettings["hasCompletedServerSetup"] = true;
     }
-    await sharedPreferences.setString(
-        'userSettings', json.encode(appStateSettings));
+    await sharedPreferences.setString('userSettings', deviceSettingsJson());
   } catch (e) {
     print("Error migrating server setup wizard flag " + e.toString());
   }
@@ -454,8 +436,7 @@ Future attemptToMigrateUnsupportedLocale() async {
     if (locale != "System" && supportedLocales.containsKey(locale) == false) {
       print("Migrating unsupported locale " + locale + " to System");
       appStateSettings["locale"] = "System";
-      await sharedPreferences.setString(
-          'userSettings', json.encode(appStateSettings));
+      await sharedPreferences.setString('userSettings', deviceSettingsJson());
     }
   } catch (e) {
     print("Error migrating unsupported locale " + e.toString());

@@ -1,3 +1,5 @@
+> **Historical reference.** The [online ledger](../server/ledger.md) supersedes the local-first, sync, settings and backup rules below. Use the current runbook for upgrades.
+
 # The app's database
 
 Drift over SQLite, `app/lib/database/tables.dart`. This is the real data — transactions, budgets,

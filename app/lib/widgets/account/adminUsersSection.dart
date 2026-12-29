@@ -17,11 +17,10 @@ import 'package:cashew_selfhosted/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-/// Instance administration: the household's other accounts.
+/// Instance administration: the accounts on this server.
 ///
-/// Replaces the old CLI-only provisioning. Renders nothing at all unless the
-/// *cached* profile says this person is an administrator, so its visibility
-/// never depends on a live request succeeding.
+/// The entry point is only shown to cached administrators. If the role is
+/// revoked while this page is open, it explains why the list is unavailable.
 class AdminUsersSection extends StatefulWidget {
   const AdminUsersSection({super.key});
 
@@ -32,13 +31,17 @@ class AdminUsersSection extends StatefulWidget {
 class _AdminUsersSectionState extends State<AdminUsersSection> {
   List<ServerUser>? users;
   bool loading = false;
-  bool hidden = false;
+  bool accessDenied = false;
   String? errorText;
 
   @override
   void initState() {
     super.initState();
-    if (cachedServerProfile?.isAdmin == true) _load();
+    if (cachedServerProfile?.isAdmin == true) {
+      _load();
+    } else {
+      accessDenied = true;
+    }
   }
 
   Future<void> _load() async {
@@ -50,14 +53,15 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
     if (!mounted) return;
     if (loaded == null) {
       // A refused list when we believed we were an admin means the cached role
-      // is stale (demoted elsewhere). Re-check, and hide rather than showing a
-      // section the server will keep refusing.
+      // may be stale (demoted elsewhere). Re-check so the page can explain the
+      // missing access instead of retrying an admin-only request.
       final profile = await selfHostedFetchProfile();
       if (!mounted) return;
       if (profile != null && !profile.isAdmin) {
         setState(() {
-          hidden = true;
+          accessDenied = true;
           loading = false;
+          users = null;
         });
         return;
       }
@@ -86,7 +90,7 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
       popupWithKeyboard: true,
       PopupFramework(
         title: "add-user".tr(),
-        child: _AddUserForm(onCreated: _load),
+        child: _AddUserForm(onCreated: _load, onPermissionDenied: _load),
       ),
     );
   }
@@ -108,6 +112,10 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
         popRoute(context);
         final (result, password) = await selfHostedResetUserPassword(user.id);
         if (!mounted) return;
+        if (result == ServerCallResult.forbidden) {
+          await _load();
+          return;
+        }
         if (result != ServerCallResult.ok || password == null) {
           openSnackbar(SnackbarMessage(
             title: messageForServerCallResult(result),
@@ -138,6 +146,10 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
         popRoute(context);
         final result = await selfHostedDeleteUser(user.id);
         if (!mounted) return;
+        if (result == ServerCallResult.forbidden) {
+          await _load();
+          return;
+        }
         if (result != ServerCallResult.ok) {
           openSnackbar(SnackbarMessage(
             title: messageForServerCallResult(
@@ -153,6 +165,51 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
           icon: appStateSettings["outlinedIcons"]
               ? Icons.delete_outlined
               : Icons.delete_rounded,
+        ));
+        await _load();
+      },
+    );
+  }
+
+  Future<void> _setUserAdmin(ServerUser user) async {
+    final bool makeAdmin = !user.isAdmin;
+    final String action =
+        makeAdmin ? "make-administrator" : "remove-administrator";
+    await openPopup(
+      context,
+      title: action.tr(),
+      description: "$action-description".tr(
+        namedArgs: {"account": user.displayName},
+      ),
+      icon: appStateSettings["outlinedIcons"]
+          ? Icons.shield_outlined
+          : Icons.shield_rounded,
+      onCancelLabel: "cancel".tr(),
+      onCancel: () => popRoute(context),
+      onSubmitLabel: action.tr(),
+      onSubmit: () async {
+        popRoute(context);
+        final result = await selfHostedSetUserAdmin(user.id, makeAdmin);
+        if (!mounted) return;
+        if (result == ServerCallResult.forbidden) {
+          await _load();
+          return;
+        }
+        if (result != ServerCallResult.ok) {
+          openSnackbar(SnackbarMessage(
+            title: messageForServerCallResult(
+              result,
+              conflictMessage: "cannot-remove-last-administrator".tr(),
+            ),
+            icon: Icons.error_rounded,
+          ));
+          return;
+        }
+        openSnackbar(SnackbarMessage(
+          title: "user-role-updated".tr(),
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.shield_outlined
+              : Icons.shield_rounded,
         ));
         await _load();
       },
@@ -177,14 +234,20 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
 
   @override
   Widget build(BuildContext context) {
-    if (cachedServerProfile?.isAdmin != true || hidden) {
-      return const SizedBox.shrink();
+    if (accessDenied) {
+      return Padding(
+        padding:
+            const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 24),
+        child: TextFont(
+          text: "administrator-access-required".tr(),
+          textAlign: TextAlign.center,
+          textColor: getColor(context, "textLight"),
+        ),
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 15),
-        SettingsHeader(title: "manage-users".tr()),
         if (loading && users == null)
           const Padding(
             padding: EdgeInsetsDirectional.symmetric(vertical: 20),
@@ -240,6 +303,23 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
                     scale: 1.4,
                     onTap: () => _resetPassword(user),
                   ),
+                  // Changing your own role would lock you out of this page.
+                  if (user.id != cachedServerProfile?.id)
+                    IconButtonScaled(
+                      tooltip: user.isAdmin
+                          ? "remove-administrator".tr()
+                          : "make-administrator".tr(),
+                      iconData: user.isAdmin
+                          ? (appStateSettings["outlinedIcons"]
+                              ? Icons.shield_outlined
+                              : Icons.shield_rounded)
+                          : (appStateSettings["outlinedIcons"]
+                              ? Icons.person_add_alt_1_outlined
+                              : Icons.person_add_alt_1_rounded),
+                      iconSize: 20,
+                      scale: 1.4,
+                      onTap: () => _setUserAdmin(user),
+                    ),
                   // Never offer to delete yourself: it would drop you out of
                   // the only session that could undo it.
                   if (user.id != cachedServerProfile?.id)
@@ -285,7 +365,8 @@ Future<void> showTemporaryPassword(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextFont(
-          text: "temporary-password-description".tr(namedArgs: {"account": email}),
+          text: "temporary-password-description"
+              .tr(namedArgs: {"account": email}),
           textAlign: TextAlign.center,
           fontSize: 15,
           maxLines: 5,
@@ -335,8 +416,12 @@ Future<void> showTemporaryPassword(
 }
 
 class _AddUserForm extends StatefulWidget {
-  const _AddUserForm({required this.onCreated});
+  const _AddUserForm({
+    required this.onCreated,
+    required this.onPermissionDenied,
+  });
   final Future<void> Function() onCreated;
+  final Future<void> Function() onPermissionDenied;
 
   @override
   State<_AddUserForm> createState() => _AddUserFormState();
@@ -367,6 +452,9 @@ class _AddUserFormState extends State<_AddUserForm> with AccountFormState {
           shareHousehold: shareHousehold,
         );
         if (result != ServerCallResult.ok || created == null) {
+          if (result == ServerCallResult.forbidden) {
+            await widget.onPermissionDenied();
+          }
           return messageForServerCallResult(result);
         }
 

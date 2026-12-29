@@ -1,5 +1,9 @@
 # BL-002 — Onboarding: accounts, categories, and setting the envelope plan
 
+**Superseded for the online client.** The [setup wizard](../05-accounts-and-admin.md#bootstrap-and-sign-in) requires login and a confirmed snapshot. A new household starts with one account and default categories at revision zero. Existing households load the server snapshot. The old local onboarding, feed probe and skip path below describe the August 2026 release only.
+
+## Historical implementation
+
 **Status:** **Implemented 2026-08-10.** Superseded the original single-screen copy change — the owner
 approved a wider rework at the same time (see §1). The original review of the narrow version is kept
 in §7 for its still-valid constraints (translations pipeline, key placement).

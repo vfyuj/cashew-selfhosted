@@ -19,7 +19,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In iOS, build-name is used as CFBundleShortVersionString -- note that a
 # pre-release suffix is not valid there for App Store submission. Irrelevant
 # while this fork only ships web and sideloaded APKs.
-version: 1.4.4+75
+version: 2.0.0+76
 
 environment:
   sdk: ">= 3.0.0"
@@ -32,8 +32,8 @@ dependencies:
   flutter:
     sdk: flutter
   # Declared explicitly: this fork's self-hosted auth/sync/backup client
-  # (lib/struct/selfHostedClient.dart) and WebDAV client import it directly, so
-  # it must not be left to arrive transitively via another package.
+  # (lib/struct/selfHostedClient.dart) imports it directly, so it must not be
+  # left to arrive transitively via another package.
   http: ^1.1.0
   simple_animations: ^5.0.2
   sa3_liquid: ^1.0.1

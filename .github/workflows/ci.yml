@@ -34,6 +34,7 @@ jobs:
       # unrelated to whatever the run is actually checking. Real errors (the
       # "doesn't even compile" bar from CLAUDE.md) still fail the build.
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: cd ../server && dart pub get
       - run: flutter test
 
   server:

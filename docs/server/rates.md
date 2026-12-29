@@ -1,3 +1,5 @@
+> **Historical reference.** The [online ledger](../server/ledger.md) supersedes the local-first, sync, settings and backup rules below. Use the current runbook for upgrades.
+
 # Currency rates
 
 Files: `server/lib/src/rates/rate_routes.dart` (read), `rate_admin_routes.dart` (overrides).

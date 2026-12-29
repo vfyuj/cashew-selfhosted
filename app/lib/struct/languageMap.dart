@@ -81,6 +81,7 @@ class InitializeLocalizations extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return EasyLocalization(
+      saveLocale: false,
       useOnlyLangCode: false,
       assetLoader: RootBundleAssetLoaderCustomLocaleLoader(),
       // Merged after the bundle loader and therefore wins, which is how a

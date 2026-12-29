@@ -1,3 +1,4 @@
+import 'liveSyncClient.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/pages/addTransactionPage.dart';
@@ -10,7 +11,6 @@ import 'package:cashew_selfhosted/widgets/openPopup.dart';
 import 'package:cashew_selfhosted/widgets/openSnackbar.dart';
 import 'package:cashew_selfhosted/widgets/framework/popupFramework.dart';
 import 'package:cashew_selfhosted/widgets/selectAmount.dart';
-import 'package:cashew_selfhosted/widgets/selectedTransactionsAppBar.dart';
 import 'package:cashew_selfhosted/widgets/transactionEntry/transactionLabel.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:easy_localization/easy_localization.dart';
@@ -292,7 +292,7 @@ Future markAsPaid({
   required Transaction transaction,
   // Avoid infinite recursion
   bool updatingCloselyRelated = false,
-}) async {
+}) => database.transaction(() async {
   String? closelyRelatedPairedTransactionFk;
   if (updatingCloselyRelated == false && transaction.categoryFk == "0") {
     Transaction? closelyRelatedTransferCorrectionTransaction = await database
@@ -320,13 +320,13 @@ Future markAsPaid({
     closelyRelatedPairedTransactionFk: closelyRelatedPairedTransactionFk,
   );
   await setUpcomingNotifications(navigatorKey.currentContext!);
-}
+});
 
 Future markAsSkipped({
   required Transaction transaction,
   // Avoid infinite recursion
   bool updatingCloselyRelated = false,
-}) async {
+}) => database.transaction(() async {
   String? closelyRelatedPairedTransactionFk;
   if (updatingCloselyRelated == false && transaction.categoryFk == "0") {
     Transaction? closelyRelatedTransferCorrectionTransaction = await database
@@ -352,7 +352,7 @@ Future markAsSkipped({
     closelyRelatedPairedTransactionFk: closelyRelatedPairedTransactionFk,
   );
   await setUpcomingNotifications(navigatorKey.currentContext!);
-}
+});
 
 Future openPayDebtCreditPopup(
   BuildContext context,
@@ -603,79 +603,13 @@ Future openUnpayDebtCreditPopup(
   );
 }
 
-Future<bool> markSubscriptionsAsPaid(BuildContext context,
-    {int? iteration}) async {
-  if (appStateSettings["automaticallyPaySubscriptions"] ||
-      appStateSettings["automaticallyPayRepetitive"]) {
-    // Loop through, because a new one that was created automatically may be past due
-    if (iteration != null && iteration > 50) {
-      return true;
-    }
-    List<Transaction> subscriptions = [
-      if (appStateSettings["automaticallyPaySubscriptions"])
-        ...(await database.getAllSubscriptions().$2),
-      if (appStateSettings["automaticallyPayRepetitive"])
-        ...(await database.getAllOverdueRepetitiveTransactions().$2)
-    ];
-
-    // Handle creation of paired transfer entries
-    Map<String, String> relatedMatchingPairs =
-        findMatchingPairsPks(subscriptions);
-
-    bool hasUpdatedASubscription = false;
-    for (Transaction transaction in subscriptions) {
-      // Only mark it as paid if it was not marked as unpaid at any point (createdAnotherFutureTransaction == false)
-      // Add one minute so that if a notification is tapped right away, it will automatically be marked as paid since it will be overdue
-      if (transaction.createdAnotherFutureTransaction != true &&
-          transaction.dateCreated
-              .isBefore(DateTime.now().add(Duration(minutes: 1)))) {
-        hasUpdatedASubscription = true;
-        Transaction transactionNew = transaction.copyWith(
-          paid: true,
-          dateCreated: transaction.dateCreated,
-          createdAnotherFutureTransaction: Value(true),
-        );
-        await database.createOrUpdateTransaction(transactionNew);
-        if (transaction.categoryFk == "0" &&
-            transaction.pairedTransactionFk != null &&
-            relatedMatchingPairs[transaction.pairedTransactionFk] != null) {
-          // print("PAIR:" +
-          //     relatedMatchingPairs[transaction.transactionPk].toString());
-          await createNewSubscriptionTransaction(context, transaction,
-              closelyRelatedPairedTransactionFk:
-                  relatedMatchingPairs[transaction.transactionPk]);
-        } else {
-          await createNewSubscriptionTransaction(context, transaction);
-        }
-      }
-    }
-    if (hasUpdatedASubscription) {
-      await markSubscriptionsAsPaid(context, iteration: (iteration ?? 0) + 1);
-    }
-    print("Automatically paid subscriptions with iteration: " +
-        iteration.toString());
-  }
+// Automatic postings are evaluated on the server even with no open clients.
+Future<bool> markSubscriptionsAsPaid(BuildContext context) async {
+  await runLiveSyncCycle();
   return true;
 }
 
 Future<bool> markUpcomingAsPaid() async {
-  if (appStateSettings["automaticallyPayUpcoming"]) {
-    List<Transaction> upcoming =
-        await database.getAllOverdueUpcomingTransactions().$2;
-    for (Transaction transaction in upcoming) {
-      // Only mark it as paid if it was not marked as unpaid at any point (createdAnotherFutureTransaction == false)
-      // Add one minute so that if a notification is tapped right away, it will automatically be marked as paid since it will be overdue
-      if (transaction.createdAnotherFutureTransaction != true &&
-          transaction.dateCreated
-              .isBefore(DateTime.now().add(Duration(minutes: 1)))) {
-        Transaction transactionNew = transaction.copyWith(
-          paid: true,
-          dateCreated: transaction.dateCreated,
-        );
-        await database.createOrUpdateTransaction(transactionNew);
-      }
-    }
-    print("Automatically paid upcoming transactions");
-  }
+  await runLiveSyncCycle();
   return true;
 }

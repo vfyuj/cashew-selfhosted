@@ -19,6 +19,7 @@ services:
       - PORT=8080
       # Explicit because pre-1.0.0 images default this inside the container, losing the database on the next pull.
       - DATA_DIR=/data
+      - LEDGER_READ_ONLY=${LEDGER_READ_ONLY:-false}
       - TZ=${TZ:-UTC}
       - LOG_REQUESTS=${LOG_REQUESTS:-true}
       # Only set true behind a reverse proxy you control -- this port is otherwise exposed directly, and the header is client-controlled.

@@ -1,10 +1,11 @@
 import 'dart:io';
+import 'ledger/schema.dart';
 
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 /// Bump this whenever a migration is appended to [_migrations].
-const currentSchemaVersion = 5;
+const currentSchemaVersion = 6;
 
 /// Ordered schema migrations, indexed by the version they upgrade *to*.
 ///
@@ -14,16 +15,15 @@ const currentSchemaVersion = 5;
 /// versioning existed report `user_version = 0` while already having the v1
 /// tables, so v1 has to be idempotent rather than assume an empty file.
 ///
-/// Note this is the *server's* database -- accounts, sessions and the sync
-/// change feed. It has no relationship to the app's Drift database
-/// (transactions, budgets, wallets), which is what a Cashew backup file
-/// contains. Changing anything here cannot affect a backup's restorability.
+/// Version 6 adds the authoritative household ledger. Flutter v48 is the
+/// import and in-memory projection format and has separate versioning.
 final Map<int, void Function(Database db)> _migrations = {
   1: _migrateToV1,
   2: _migrateToV2,
   3: _migrateToV3,
   4: _migrateToV4,
   5: _migrateToV5,
+  6: createLedger,
 };
 
 /// Everything that existed before schema versioning was introduced, including

@@ -1,3 +1,5 @@
+> **Historical reference.** The [online ledger](../server/ledger.md) supersedes the local-first, sync, settings and backup rules below. Use the current runbook for upgrades.
+
 # The server's database
 
 File: `server/lib/src/database.dart`. SQLite at `<DATA_DIR>/db.sqlite`, WAL, foreign keys on,

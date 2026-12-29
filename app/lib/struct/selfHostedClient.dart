@@ -293,29 +293,6 @@ Future<void> _adoptProfile(Map<String, dynamic>? userJson) async {
   if (userJson == null) return;
   cachedServerProfile = ServerProfile.fromJson(userJson);
   await _persistServerProfile();
-  await reconcileLocalUsername(newServerName: cachedServerProfile!.name);
-}
-
-/// Seeds the local display name from the server account name.
-///
-/// These are deliberately NOT the same value. `appStateSettings["username"]` is
-/// the home-page greeting: purely local, editable offline, and it has to keep
-/// working for someone who never signs in at all -- making it depend on auth
-/// would violate specs/01-local-first-invariant.md. So this only ever copies
-/// server -> local, and only when doing so can't discard a choice the user made:
-/// either the local name is empty, or it still exactly matches what the server
-/// previously said (the common "never diverged" case).
-Future<void> reconcileLocalUsername({
-  String? previousServerName,
-  required String newServerName,
-}) async {
-  if (newServerName.trim().isEmpty) return;
-  final local = (appStateSettings["username"] ?? "").toString();
-  final safeToOverwrite =
-      local.trim().isEmpty || (previousServerName != null && local == previousServerName);
-  if (!safeToOverwrite) return;
-  await updateSettings("username", newServerName,
-      pagesNeedingRefresh: [0], updateGlobalState: false);
 }
 
 String _normalizeServerUrl(String serverUrl) {
@@ -324,7 +301,6 @@ String _normalizeServerUrl(String serverUrl) {
   return url;
 }
 
-/// Response shape for `POST /sync/push` (specs/04-stage-2-instant-sync.md).
 /// The deployment's currency table, as served by `GET /rates`.
 ///
 /// [rates] already has any administrator override folded in -- the server does
@@ -346,41 +322,18 @@ class ServerExchangeRates {
     if (raw is! Map) return {};
     return {
       for (final entry in raw.entries)
-        if (entry.value is num) entry.key.toString(): (entry.value as num).toDouble()
+        if (entry.value is num)
+          entry.key.toString(): (entry.value as num).toDouble()
     };
   }
 
-  factory ServerExchangeRates.fromJson(Map<String, dynamic> json) => ServerExchangeRates(
+  factory ServerExchangeRates.fromJson(Map<String, dynamic> json) =>
+      ServerExchangeRates(
         rates: _numbersFrom(json["rates"]),
         overrides: _numbersFrom(json["overrides"]),
         fetchedAt: DateTime.fromMillisecondsSinceEpoch(
             (json["fetchedAt"] as num?)?.toInt() ?? 0),
       );
-}
-
-class SyncPushResult {
-  final DateTime serverTime;
-  final int conflictCount;
-  SyncPushResult({required this.serverTime, required this.conflictCount});
-}
-
-/// Response shape for `GET /sync/pull`.
-class SyncPullResult {
-  final List<Map<String, dynamic>> changes;
-  final int nextCursor;
-  final bool hasMore;
-  SyncPullResult({required this.changes, required this.nextCursor, required this.hasMore});
-}
-
-/// Thrown when `GET /sync/pull` answers `409 rebootstrap`: the client's cursor
-/// points below what the server still retains, which is what a Reset Sync on
-/// another device leaves behind. The only valid response is to drop both local
-/// cursors and start over from scratch. See specs/04-stage-2-instant-sync.md.
-class SyncRebootstrapRequiredException implements Exception {
-  /// Where the server's feed now starts. The client resumes from here rather
-  /// than from 0 -- resuming from 0 would just trip the same 409 again.
-  final int minRetainedSeq;
-  SyncRebootstrapRequiredException(this.minRetainedSeq);
 }
 
 class InvalidLoginException implements Exception {}
@@ -417,8 +370,9 @@ Future<bool?> selfHostedSetupState(
   final url = _normalizeServerUrl(serverUrl);
   if (url.isEmpty) return null;
   try {
-    final response =
-        await _httpClient.get(Uri.parse('$url/auth/setup-state')).timeout(timeout);
+    final response = await _httpClient
+        .get(Uri.parse('$url/auth/setup-state'))
+        .timeout(timeout);
     if (response.statusCode != 200) return null;
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     final needsSetup = body['needsSetup'];
@@ -444,10 +398,12 @@ Future<ServerCallResult> selfHostedSetup({
         .post(
           Uri.parse('$url/auth/setup'),
           headers: {'content-type': 'application/json'},
-          body: jsonEncode({'email': email, 'name': name, 'password': password}),
+          body:
+              jsonEncode({'email': email, 'name': name, 'password': password}),
         )
         .timeout(const Duration(seconds: 15));
-    if (response.statusCode != 200) return _resultFromStatus(response.statusCode);
+    if (response.statusCode != 200)
+      return _resultFromStatus(response.statusCode);
     await _adoptSessionResponse(
         url, email, jsonDecode(response.body) as Map<String, dynamic>);
     return ServerCallResult.ok;
@@ -490,7 +446,8 @@ Future<ServerCallResult> selfHostedLoginDetailed({
           body: jsonEncode({'email': email, 'password': password}),
         )
         .timeout(const Duration(seconds: 15));
-    if (response.statusCode != 200) return _resultFromStatus(response.statusCode);
+    if (response.statusCode != 200)
+      return _resultFromStatus(response.statusCode);
     await _adoptSessionResponse(
         url, email, jsonDecode(response.body) as Map<String, dynamic>);
     return ServerCallResult.ok;
@@ -559,11 +516,13 @@ Future<bool> selfHostedLogout() async {
   final session = selfHostedSession;
   if (session != null) {
     try {
-      await _httpClient.post(
-        Uri.parse('${session.serverUrl}/auth/logout'),
-        headers: {'content-type': 'application/json'},
-        body: jsonEncode({'sessionToken': session.sessionToken}),
-      );
+      await _httpClient
+          .post(
+            Uri.parse('${session.serverUrl}/auth/logout'),
+            headers: {'content-type': 'application/json'},
+            body: jsonEncode({'sessionToken': session.sessionToken}),
+          )
+          .timeout(const Duration(seconds: 5));
     } catch (e) {
       print("Error logging out (ignoring, clearing local session anyway): $e");
     }
@@ -580,17 +539,10 @@ Future<bool> selfHostedLogout() async {
 
 class SelfHostedUnauthenticatedException implements Exception {}
 
-/// Thrown when an operation that genuinely needs the server is attempted while
-/// signed out. Deliberately rare: per specs/01-local-first-invariant.md almost
-/// everything must work signed out, so this is only for things with no local
-/// meaning at all, like uploading an attachment.
 class SelfHostedSignedOutException implements Exception {}
 
-/// Common shape for anywhere a backup can be stored/listed/restored from.
-/// Lets accountAndBackup.dart's backup functions work identically whether
-/// the destination is this fork's own server or an optional WebDAV target
-/// (see lib/struct/webdavClient.dart and specs/03-stage-1-kill-google.md)
-/// without branching on which one is active.
+/// Common shape for backup files stored, listed and restored through this
+/// fork's own server.
 abstract class BackupTransport {
   Future<List<SyncFile>> listFiles();
   Future<List<int>> getFile(String filename);
@@ -598,7 +550,7 @@ abstract class BackupTransport {
   Future<void> deleteFile(String filename);
 }
 
-/// Everything this app asks of its own server: sessions, the change feed,
+/// Everything this app asks of its own server: sessions,
 /// backups, attachments, rates and administration.
 ///
 /// It used to also implement [BackupTransport] over a `/sync/files` namespace,
@@ -630,7 +582,7 @@ class SelfHostedClient {
             .get(Uri.parse('${session.serverUrl}/backup/list'),
                 headers: _authHeader)
             .timeout(const Duration(seconds: 20));
-        _throwIfUnauthenticated(response);
+        _throwUnlessOk(response);
         final list = jsonDecode(response.body) as List<dynamic>;
         return list.map((e) => SyncFile.fromJson(e)).toList();
       });
@@ -638,29 +590,35 @@ class SelfHostedClient {
   Future<List<int>> getBackupFile(String filename) =>
       _withRefreshRetry(() async {
         final response = await _httpClient
-            .get(Uri.parse('${session.serverUrl}/backup/$filename'),
+            .get(
+                Uri.parse(
+                    '${session.serverUrl}/backup/${Uri.encodeComponent(filename)}'),
                 headers: _authHeader)
             .timeout(const Duration(seconds: 60));
-        _throwIfUnauthenticated(response);
+        _throwUnlessOk(response);
         return response.bodyBytes;
       });
 
   Future<void> putBackupFile(String filename, List<int> bytes) =>
       _withRefreshRetry(() async {
         final response = await _httpClient
-            .put(Uri.parse('${session.serverUrl}/backup/$filename'),
-                headers: _authHeader, body: bytes)
+            .put(
+                Uri.parse(
+                    '${session.serverUrl}/backup/${Uri.encodeComponent(filename)}'),
+                headers: _authHeader,
+                body: bytes)
             .timeout(const Duration(seconds: 60));
-        _throwIfUnauthenticated(response);
+        _throwUnlessOk(response);
       });
 
-  Future<void> deleteBackupFile(String filename) =>
-      _withRefreshRetry(() async {
+  Future<void> deleteBackupFile(String filename) => _withRefreshRetry(() async {
         final response = await _httpClient
-            .delete(Uri.parse('${session.serverUrl}/backup/$filename'),
+            .delete(
+                Uri.parse(
+                    '${session.serverUrl}/backup/${Uri.encodeComponent(filename)}'),
                 headers: _authHeader)
             .timeout(const Duration(seconds: 20));
-        _throwIfUnauthenticated(response);
+        _throwUnlessOk(response);
       });
 
   /// Transaction attachments -- a third namespace alongside sync and backup,
@@ -692,7 +650,8 @@ class SelfHostedClient {
             .timeout(const Duration(seconds: 120));
         _throwIfUnauthenticated(response);
         if (response.statusCode != 200) {
-          throw Exception('attachment download failed (${response.statusCode})');
+          throw Exception(
+              'attachment download failed (${response.statusCode})');
         }
         return response.bodyBytes;
       });
@@ -700,63 +659,6 @@ class SelfHostedClient {
   String attachmentUrl(String filename) =>
       '${session.serverUrl}/attachments/$filename';
 
-  /// Stage 2 row-level change feed -- see specs/04-stage-2-instant-sync.md.
-  Future<SyncPushResult> pushSyncChanges({
-    required String deviceId,
-    required List<Map<String, dynamic>> changes,
-  }) =>
-      _withRefreshRetry(() async {
-        final response = await _httpClient
-            .post(Uri.parse('${session.serverUrl}/sync/push'),
-                headers: {..._authHeader, 'content-type': 'application/json'},
-                body: jsonEncode({'deviceId': deviceId, 'changes': changes}))
-            .timeout(const Duration(seconds: 30));
-        _throwIfUnauthenticated(response);
-        final body = jsonDecode(response.body) as Map<String, dynamic>;
-        return SyncPushResult(
-          serverTime: DateTime.fromMillisecondsSinceEpoch(body['serverTime'] as int),
-          conflictCount: body['conflictCount'] as int,
-        );
-      });
-
-  Future<SyncPullResult> pullSyncChanges({required int since, int limit = 500}) =>
-      _withRefreshRetry(() async {
-        final response = await _httpClient
-            .get(Uri.parse('${session.serverUrl}/sync/pull?since=$since&limit=$limit'),
-                headers: _authHeader)
-            .timeout(const Duration(seconds: 30));
-        _throwIfUnauthenticated(response);
-        if (response.statusCode == 409) {
-          final body = jsonDecode(response.body) as Map<String, dynamic>;
-          throw SyncRebootstrapRequiredException(
-              (body['minRetainedSeq'] as int?) ?? 0);
-        }
-        final body = jsonDecode(response.body) as Map<String, dynamic>;
-        return SyncPullResult(
-          changes: (body['changes'] as List).cast<Map<String, dynamic>>(),
-          nextCursor: body['nextCursor'] as int,
-          hasMore: body['hasMore'] as bool,
-        );
-      });
-
-  /// Clears the server's row-level change feed for this user. Local databases
-  /// and stored backups are untouched -- the next device to run a cycle
-  /// re-uploads its own data and becomes the new baseline. Mirrors upstream
-  /// Cashew's "Reset Sync". See specs/04-stage-2-instant-sync.md.
-  /// Returns the feed's new starting seq, which the caller stores as its pull
-  /// cursor.
-  Future<int> resetSyncDatabase() => _withRefreshRetry(() async {
-        final response = await _httpClient
-            .post(Uri.parse('${session.serverUrl}/sync/reset'),
-                headers: _authHeader)
-            .timeout(const Duration(seconds: 30));
-        _throwIfUnauthenticated(response);
-        if (response.statusCode != 200) {
-          throw Exception('Reset sync failed: ${response.statusCode}');
-        }
-        final body = jsonDecode(response.body) as Map<String, dynamic>;
-        return (body['minRetainedSeq'] as int?) ?? 0;
-      });
   // --- Account and instance administration -------------------------------
   //
   // These go through the same _withRefreshRetry wrapper as the file calls, so
@@ -777,7 +679,8 @@ class SelfHostedClient {
 
   Future<ServerProfile> getMe() => _withRefreshRetry(() async {
         final response = await _httpClient
-            .get(Uri.parse('${session.serverUrl}/auth/me'), headers: _authHeader)
+            .get(Uri.parse('${session.serverUrl}/auth/me'),
+                headers: _authHeader)
             .timeout(const Duration(seconds: 20));
         _throwUnlessOk(response);
         return ServerProfile.fromJson(jsonDecode(response.body));
@@ -830,13 +733,26 @@ class SelfHostedClient {
 
   Future<List<ServerUser>> listUsers() => _withRefreshRetry(() async {
         final response = await _httpClient
-            .get(Uri.parse('${session.serverUrl}/admin/users'), headers: _authHeader)
+            .get(Uri.parse('${session.serverUrl}/admin/users'),
+                headers: _authHeader)
             .timeout(const Duration(seconds: 20));
         _throwUnlessOk(response);
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         return (body['users'] as List<dynamic>)
             .map((e) => ServerUser.fromJson(e as Map<String, dynamic>))
             .toList();
+      });
+
+  Future<void> setUserAdmin(int userId, bool isAdmin) =>
+      _withRefreshRetry(() async {
+        final response = await _httpClient
+            .patch(
+              Uri.parse('${session.serverUrl}/admin/users/$userId'),
+              headers: _jsonHeaders,
+              body: jsonEncode({'isAdmin': isAdmin}),
+            )
+            .timeout(const Duration(seconds: 20));
+        _throwUnlessOk(response);
       });
 
   /// With [shareHousehold] the new account joins this administrator's dataset
@@ -870,7 +786,8 @@ class SelfHostedClient {
 
   Future<String> resetUserPassword(int userId) => _withRefreshRetry(() async {
         final response = await _httpClient
-            .post(Uri.parse('${session.serverUrl}/admin/users/$userId/password'),
+            .post(
+                Uri.parse('${session.serverUrl}/admin/users/$userId/password'),
                 headers: _authHeader)
             .timeout(const Duration(seconds: 20));
         _throwUnlessOk(response);
@@ -896,7 +813,8 @@ class SelfHostedClient {
         _throwUnlessOk(response);
       });
 
-  Future<void> deleteRateOverride(String currency) => _withRefreshRetry(() async {
+  Future<void> deleteRateOverride(String currency) =>
+      _withRefreshRetry(() async {
         final response = await _httpClient
             .delete(Uri.parse('${session.serverUrl}/rates/overrides/$currency'),
                 headers: _authHeader)
@@ -955,7 +873,8 @@ SelfHostedClient? _currentClient() {
 /// Runs an authenticated call, mapping every expected failure onto a
 /// [ServerCallResult] rather than letting it escape. Nothing in the account UI
 /// should ever have to wrap a call in its own try/catch.
-Future<(ServerCallResult, T?)> _guarded<T>(Future<T> Function(SelfHostedClient) call) async {
+Future<(ServerCallResult, T?)> _guarded<T>(
+    Future<T> Function(SelfHostedClient) call) async {
   final client = _currentClient();
   if (client == null) return (ServerCallResult.invalidCredentials, null);
   try {
@@ -968,38 +887,6 @@ Future<(ServerCallResult, T?)> _guarded<T>(Future<T> Function(SelfHostedClient) 
     print("Self-hosted server call failed: $e");
     return (ServerCallResult.unreachable, null);
   }
-}
-
-/// Whether this account already holds data on the server -- i.e. whoever just
-/// signed in is adding another device to an account that is already in use,
-/// rather than starting fresh.
-///
-/// Used to decide whether to run onboarding after a sign-in. Answering "no"
-/// is always the safe direction (onboarding is skippable and creates nothing
-/// on its own), so every failure mode -- unreachable, signed out, malformed
-/// response -- deliberately returns false rather than throwing.
-Future<bool> selfHostedAccountHasExistingData() async {
-  final client = _currentClient();
-  if (client == null) return false;
-  // Deliberately shorter than the client's own per-request timeouts: someone
-  // is watching a sign-in complete, and "we couldn't tell" costs them only a
-  // skippable onboarding pass.
-  const budget = Duration(seconds: 8);
-  try {
-    // One row is enough to answer the question; limit=1 keeps this off the
-    // critical path of a sign-in.
-    final feed =
-        await client.pullSyncChanges(since: 0, limit: 1).timeout(budget);
-    if (feed.changes.isNotEmpty) return true;
-  } on SyncRebootstrapRequiredException {
-    // The feed has been reset at some point, which only ever happens to an
-    // account that was already being used.
-    return true;
-  } catch (e) {
-    print("Could not check whether this account has existing data: $e");
-    return false;
-  }
-  return false;
 }
 
 /// The deployment's currency table, or null if it could not be read.
@@ -1023,7 +910,8 @@ Future<ServerCallResult> selfHostedSetRateOverride(
 
 /// Clears an override, falling that currency back to the fetched value.
 Future<ServerCallResult> selfHostedClearRateOverride(String currency) async {
-  final (result, _) = await _guarded((client) => client.deleteRateOverride(currency));
+  final (result, _) =
+      await _guarded((client) => client.deleteRateOverride(currency));
   return result;
 }
 
@@ -1036,7 +924,6 @@ Future<ServerProfile?> selfHostedFetchProfile() async {
   _lastProfileFetch = DateTime.now();
   cachedServerProfile = profile;
   await _persistServerProfile();
-  await reconcileLocalUsername(newServerName: profile.name);
   return profile;
 }
 
@@ -1058,7 +945,8 @@ DateTime? _lastProfileFetch;
 /// screens) still calls [selfHostedFetchProfile] directly and is unaffected.
 Future<void> selfHostedFetchProfileIfStale() async {
   final last = _lastProfileFetch;
-  if (last != null && DateTime.now().difference(last) < _profileRefetchInterval) {
+  if (last != null &&
+      DateTime.now().difference(last) < _profileRefetchInterval) {
     return;
   }
   await selfHostedFetchProfile();
@@ -1071,16 +959,15 @@ void resetProfileFetchThrottle() {
   _lastProfileFetch = null;
 }
 
-Future<ServerCallResult> selfHostedUpdateProfile({String? name, String? email}) async {
-  final previousName = cachedServerProfile?.name;
+Future<ServerCallResult> selfHostedUpdateProfile(
+    {String? name, String? email}) async {
   final (result, profile) =
       await _guarded((client) => client.patchMe(name: name, email: email));
   if (result != ServerCallResult.ok || profile == null) return result;
   cachedServerProfile = profile;
   await _persistServerProfile();
-  await updateSettings("currentUserEmail", profile.email, updateGlobalState: false);
-  await reconcileLocalUsername(
-      previousServerName: previousName, newServerName: profile.name);
+  await updateSettings("currentUserEmail", profile.email,
+      updateGlobalState: false);
   return ServerCallResult.ok;
 }
 
@@ -1123,9 +1010,14 @@ Future<ServerCallResult> selfHostedDeleteUser(int userId) async {
   return result;
 }
 
-/// Adapts [SelfHostedClient]'s `/backup` namespace to [BackupTransport], so
-/// "back up to my own server" and "back up to WebDAV" are interchangeable
-/// at the call site (see getBackupTransport() in accountAndBackup.dart).
+Future<ServerCallResult> selfHostedSetUserAdmin(
+    int userId, bool isAdmin) async {
+  final (result, _) =
+      await _guarded((client) => client.setUserAdmin(userId, isAdmin));
+  return result;
+}
+
+/// Adapts [SelfHostedClient]'s `/backup` namespace to [BackupTransport].
 class SelfHostedBackupTransport implements BackupTransport {
   final SelfHostedClient _client;
   SelfHostedBackupTransport(this._client);
@@ -1134,8 +1026,7 @@ class SelfHostedBackupTransport implements BackupTransport {
   Future<List<SyncFile>> listFiles() => _client.listBackupFiles();
 
   @override
-  Future<List<int>> getFile(String filename) =>
-      _client.getBackupFile(filename);
+  Future<List<int>> getFile(String filename) => _client.getBackupFile(filename);
 
   @override
   Future<void> putFile(String filename, List<int> bytes) =>

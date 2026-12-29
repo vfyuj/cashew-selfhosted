@@ -1,6 +1,6 @@
 # Stage 0 — Foundations
 
-No user-visible behavior change. Goal: every tool and skeleton needed for Stage 1 exists and is proven reachable.
+This is the August 2026 setup record. Its original SDK pins and deployment steps are historical. Use [release tooling](09-releases.md#the-flutter-344-upgrade) for the Flutter 3.44 build, [local development](../RUNNING_LOCALLY.md) for startup and [online ledger](01-online-ledger.md) for required server behavior.
 
 ## Status (last updated 2026-08-08)
 

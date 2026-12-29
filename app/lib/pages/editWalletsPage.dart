@@ -2,8 +2,6 @@ import 'package:cashew_selfhosted/colors.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/pages/addWalletPage.dart';
-import 'package:cashew_selfhosted/pages/editAssociatedTitlesPage.dart';
-import 'package:cashew_selfhosted/pages/editBudgetPage.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/widgets/animatedExpanded.dart';
@@ -340,17 +338,11 @@ class _EditWalletsPageState extends State<EditWalletsPage> {
                   },
                   itemCount: snapshot.data!.length,
                   onReorder: (_intPrevious, _intNew) async {
-                    WalletWithDetails oldWalletWithDetails =
-                        snapshot.data![_intPrevious];
-                    TransactionWallet oldWallet = oldWalletWithDetails.wallet;
-
-                    if (_intNew > _intPrevious) {
-                      await database.moveWallet(
-                          oldWallet.walletPk, _intNew - 1, oldWallet.order);
-                    } else {
-                      await database.moveWallet(
-                          oldWallet.walletPk, _intNew, oldWallet.order);
-                    }
+                    final ids = snapshot.data!.map((w) => w.wallet.walletPk).toList();
+                    final moved = ids.removeAt(_intPrevious);
+                    ids.insert(_intNew > _intPrevious ? _intNew - 1 : _intNew, moved);
+                    await updateSettings('walletOrder', ids, updateGlobalState: true);
+                    database.markTablesUpdated([database.wallets]);
                     return true;
                   },
                 );

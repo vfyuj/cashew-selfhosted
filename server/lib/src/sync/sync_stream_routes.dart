@@ -39,12 +39,14 @@ Handler buildSyncStreamHandler(AuthService authService) {
           // waking the other members of a household, leaving them on the
           // 45s/5min poll and looking like "sync is slow" rather than broken.
           syncHub.add(user!.datasetId, channel);
+          profileHub.add(user!.id, channel);
           channel.sink.add(jsonEncode({'type': 'ready'}));
         } catch (_) {
           channel.sink.close(4001, 'auth failed');
         }
       },
       onDone: () {
+        if (user != null) profileHub.remove(user!.id, channel);
         if (user != null) syncHub.remove(user!.datasetId, channel);
       },
       cancelOnError: true,

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:cashew_selfhosted/colors.dart';
 import 'package:cashew_selfhosted/database/tables.dart' hide AppSettings;
 import 'package:cashew_selfhosted/pages/addTransactionPage.dart';
@@ -43,36 +42,8 @@ Transaction? getTransactionFromRecentlyDeleted(String transactionPk) {
   return null;
 }
 
-Future<void> saveRecentlyDeletedTransactions() async {
-  List<Map<String, dynamic>> encodedData = recentlyDeletedTransactions
-      .map((entry) => {
-            'key': entry.key,
-            'value': entry.value.toJson(),
-          })
-      .toList();
-  String jsonString = jsonEncode(encodedData);
-  print(jsonString);
-  await sharedPreferences.setString("recentlyDeletedTransactions", jsonString);
-}
-
-Future<void> loadRecentlyDeletedTransactions() async {
-  String? jsonString =
-      sharedPreferences.getString("recentlyDeletedTransactions");
-
-  if (jsonString != null) {
-    try {
-      List<dynamic> decodedData = jsonDecode(jsonString);
-      recentlyDeletedTransactions = decodedData
-          .map((entry) => MapEntry<String, Transaction>(
-                entry['key'] as String,
-                Transaction.fromJson(entry['value'] as Map<String, dynamic>),
-              ))
-          .toList();
-    } catch (e) {
-      print("Error loading recently deleted transactions: " + e.toString());
-    }
-  }
-}
+// The authoritative deletion history lives on the server.
+Future<void> saveRecentlyDeletedTransactions() async {}
 
 void restoreTransaction(
     BuildContext context, DeleteLog deleteLog, Transaction transaction) async {

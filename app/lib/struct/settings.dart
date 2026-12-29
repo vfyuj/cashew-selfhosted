@@ -1,3 +1,4 @@
+import 'liveSyncClient.dart';
 import 'dart:convert';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
@@ -9,7 +10,6 @@ import 'package:cashew_selfhosted/widgets/tappable.dart';
 import 'package:cashew_selfhosted/widgets/textWidgets.dart';
 import 'package:cashew_selfhosted/widgets/transactionEntry/transactionEntry.dart';
 import 'package:cashew_selfhosted/widgets/watchAllWallets.dart';
-import 'package:drift/isolate.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/defaultPreferences.dart';
@@ -23,9 +23,15 @@ import 'package:cashew_selfhosted/widgets/openBottomSheet.dart';
 import 'package:cashew_selfhosted/widgets/radioItems.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:cashew_selfhosted/widgets/framework/popupFramework.dart';
-import 'package:cashew_selfhosted/pages/activityPage.dart';
 
 Map<String, dynamic> appStateSettings = {};
+String deviceSettingsJson() => jsonEncode({
+  for(final entry in appStateSettings.entries)
+    if (!syncedViewSettingKeys.contains(entry.key) &&
+        !automationKeys.contains(entry.key) &&
+        !{'username', 'cachedCurrencyExchange'}.contains(entry.key))
+      entry.key:entry.value,
+});
 bool isDatabaseCorrupted = false;
 String databaseCorruptedError = "";
 bool isDatabaseImportedOnThisSession = false;
@@ -35,72 +41,6 @@ Future<bool> initializeSettings() async {
   packageInfoGlobal = await PackageInfo.fromPlatform();
 
   Map<String, dynamic> userSettings = await getUserSettings();
-  if (userSettings["databaseJustImported"] == true) {
-    isDatabaseImportedOnThisSession = true;
-    try {
-      print("Settings were loaded from backup, trying to restore");
-      String storedSettings = (await database.getSettings()).settingsJSON;
-      await sharedPreferences.setString('userSettings', storedSettings);
-      print(storedSettings);
-      userSettings = json.decode(storedSettings);
-      //we need to load any defaults to migrate if on an older version backup restores
-      //Set to defaults if a new setting is added, but no entry saved
-      Map<String, dynamic> userPreferencesDefault =
-          await getDefaultPreferences();
-      userPreferencesDefault.forEach((key, value) {
-        userSettings = attemptToMigrateCyclePreferences(userSettings, key);
-        if (userSettings[key] == null) {
-          userSettings[key] = userPreferencesDefault[key];
-        }
-      });
-      // Always reset the language/locale when restoring a backup
-      userSettings["locale"] = "System";
-      userSettings["databaseJustImported"] = false;
-      print("Settings were restored");
-    } catch (e) {
-      print("Error restoring imported settings " + e.toString());
-      if (e is DriftRemoteException) {
-        if (e.remoteCause
-            .toString()
-            .toLowerCase()
-            .contains("file is not a database")) {
-          isDatabaseCorrupted = true;
-          databaseCorruptedError = e.toString();
-        }
-      } else if (e
-          .toString()
-          .toLowerCase()
-          .contains("file is not a database")) {
-        isDatabaseCorrupted = true;
-        databaseCorruptedError = e.toString();
-      }
-    }
-
-    if (isDatabaseCorrupted == false) {
-      try {
-        // A restore would otherwise carry the other household members' view
-        // preferences too -- the backup holds their rows, and the bump below
-        // would then stamp those as newest and push them, rearranging
-        // everyone's home page because one person restored a backup. Dropped
-        // before the bump so there is nothing to stamp.
-        await database.dropOtherMembersViewSettings(currentViewSettingsRowPk);
-      } catch (e) {
-        print("Error clearing other members' view settings after restore " +
-            e.toString());
-      }
-      try {
-        // Restored data keeps its original dateTimeModified, which can
-        // predate what peers think they've already synced with this
-        // device -- without this, the restore would silently never reach
-        // them. See bumpAllModifiedTimestampsForResync().
-        await database.bumpAllModifiedTimestampsForResync();
-      } catch (e) {
-        print("Error bumping timestamps for resync after restore " +
-            e.toString());
-      }
-    }
-  }
-
   appStateSettings = userSettings;
   print(
       "App settings loaded: if logging is enabled, logs will now be captured");
@@ -110,11 +50,6 @@ Future<bool> initializeSettings() async {
     appStateSettings["accentColor"] = await getAccentColorSystemString();
   }
 
-  // Must run before the first frame: the wizard gate reads
-  // hasCompletedServerSetup, and an existing install would otherwise be shown
-  // the first-run wizard after updating.
-  await attemptToMigrateServerSetupWizard();
-  await attemptToMigrateSetLongTermLoansAmountTo0();
   attemptToMigrateCustomNumberFormattingSettings();
   await attemptToMigrateUnsupportedLocale();
 
@@ -158,7 +93,7 @@ Future<bool> initializeSettings() async {
 
   // save settings
   await sharedPreferences.setString(
-      "userSettings", json.encode(appStateSettings));
+      "userSettings", deviceSettingsJson());
 
   try {
     globalCollapsedFutureID.value = (jsonDecode(
@@ -169,13 +104,6 @@ Future<bool> initializeSettings() async {
     });
   } catch (e) {
     print("There was an error restoring globalCollapsedFutureID preference: " +
-        e.toString());
-  }
-
-  try {
-    loadRecentlyDeletedTransactions();
-  } catch (e) {
-    print("There was an error loading recently deleted transactions map: " +
         e.toString());
   }
 
@@ -191,27 +119,14 @@ Future<bool> updateSettings(
   bool forceGlobalStateUpdate = false,
   bool setStateAllPageFrameworks = false,
 }) async {
+  if (syncedViewSettingKeys.contains(setting) || automationKeys.contains(setting)) {
+    if (!await saveOnlineSetting(setting, value)) return false;
+  }
   bool isChanged = appStateSettings[setting] != value;
 
   appStateSettings[setting] = value;
   await sharedPreferences.setString(
-      'userSettings', json.encode(appStateSettings));
-
-  // A handful of settings describe how this person wants their own screens
-  // arranged, and follow them to their other devices rather than staying on
-  // whichever one they happened to change it on. Mirrored into their row here,
-  // centrally, so a new call site cannot forget to. No-ops on a solo account
-  // and when the stored value already matches, so this costs nothing on the
-  // overwhelming majority of settings writes. See struct/perUserViewSettings.
-  if (syncedViewSettingKeys.contains(setting)) {
-    try {
-      await storeViewSettings();
-    } catch (e) {
-      // A settings write must never fail because a screen preference could
-      // not be recorded for the other device.
-      print("Could not store view settings for $setting: $e");
-    }
-  }
+      'userSettings', deviceSettingsJson());
 
   if (updateGlobalState == true) {
     // Only refresh global state if the value is different
@@ -326,21 +241,18 @@ void openLanguagePicker(BuildContext context) {
             initial: appStateSettings["locale"].toString(),
             displayFilter: languageDisplayFilter,
             onChanged: (value) async {
-              // Need to update this value first because our RootBundleAssetLoaderCustomLocaleLoader
-              // makes use of this value for some languages
-              appStateSettings["locale"] = value;
-              if (value == "System") {
-                context.resetLocale();
-              } else {
-                if (supportedLocales[value] != null)
-                  context.setLocale(supportedLocales[value]!);
-              }
-              updateSettings(
+              final saved = await updateSettings(
                 "locale",
                 value,
                 pagesNeedingRefresh: [3],
                 updateGlobalState: false,
               );
+              if (!saved || !context.mounted) return;
+              if (value == "System") {
+                await context.resetLocale();
+              } else if (supportedLocales[value] != null) {
+                await context.setLocale(supportedLocales[value]!);
+              }
               await Future.delayed(Duration(milliseconds: 50));
               initializeLocalizedMonthNames();
               popRoute(context);
@@ -361,20 +273,6 @@ Future<void> resetLanguageToSystem(BuildContext context) async {
     pagesNeedingRefresh: [],
     updateGlobalState: false,
   );
-}
-
-// Backup user settings by creating an entry in the db
-Future backupSettings() async {
-  String userSettings = sharedPreferences.getString('userSettings') ?? "";
-  if (userSettings == "") throw ("No settings stored");
-  await database.createOrUpdateSettings(
-    AppSetting(
-      settingsPk: 0,
-      settingsJSON: userSettings,
-      dateUpdated: DateTime.now(),
-    ),
-  );
-  print("Created settings entry in DB");
 }
 
 /// Offers the in-app translation editor wherever languages come up.

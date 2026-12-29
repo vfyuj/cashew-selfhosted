@@ -42,9 +42,9 @@ the same data.
 
 ## 3. Open it
 
-`http://localhost:8080` in a browser. Fresh data shows the first-run setup wizard; you can register
-an account or tap **Use without an account** — everything works fully offline either way (see
-`specs/01-local-first-invariant.md`).
+Open `http://localhost:8080`. On a fresh server register the first administrator.
+Sign-in is required. Use a separate test volume for development. Existing installations
+need the [ledger migration](docs/server/ledger.md) before use.
 
 ## 4. Stop it when done
 
@@ -75,10 +75,10 @@ started the stale one, then rebuild from here.
 cd app && flutter run -d chrome
 ```
 
-Quicker for pure UI iteration, but there is **no server at this origin**, so the setup wizard's
-connectivity check will fail — that's expected, not a bug. Tap **Use without an account** to get
-past it, or use `docker compose up --build -d` (above) instead when you need the account/sync
-flows to actually work.
+This only displays the setup screen. To exercise the app with its same-origin API,
+use the Docker instructions above. For automated integration testing run `dart pub get`
+in `server/`, then `flutter test test/online_session_test.dart` in `app/`. The test
+starts its own server on loopback and uses temporary data.
 
 ### `flutter run -d web-server` on a custom port: always pass `--release`
 

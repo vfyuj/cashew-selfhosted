@@ -4,6 +4,12 @@
 
 Not every version becomes a tag. `1.0.2`, `1.1.1` and `1.4.0` were all developed and left untagged, and the next release simply carried their changelog sections alongside its own — which is what the changelog's "every section newer than the version you last launched" rule already does, so nothing special is needed.
 
+## Shipping the online build
+
+Keep the Web client, API and Android release compatible. The [image](../Dockerfile) also builds `migrate_ledger` and `ledger_backup`. The [CI workflow](../.github/workflows/ci.yml) resolves server dependencies before Flutter tests because the integration suite starts a disposable Dart server.
+
+An upgrade from the earlier client requires [export and reconciliation before cutover](../docs/server/ledger.md#moving-an-existing-household). Include the warning in the release notes. Once a dataset has a ledger, older clients cannot publish to its legacy feed. The operational checks in [the recovery spec](10-backups-and-recovery.md#acceptance) remain separate from the historical release workflow checks below.
+
 ## Why this exists
 
 `07-versioning.md` covers how a build is *numbered*. This covers how one is *published*: a signed Android APK and a container image the deployment target can actually pull.
@@ -140,7 +146,7 @@ Timezone detection at first launch is worth a glance for the same reason.
 | `ANDROID_KEY_PASSWORD` | key password |
 | `ANDROID_KEY_ALIAS` | key alias |
 
-**The keystore is unrecoverable and permanent.** Lose it and every existing install has to be uninstalled — with its local data — before a new build can be installed, because the signature no longer matches. Back it up somewhere that is not this repository. `key.properties` and `keystore.jks` are gitignored; the workflow writes both on the runner and deletes them in an `always()` step.
+**The keystore is unrecoverable and permanent.** Changing the signing key forces a reinstall. Preserve any unsent data from older clients first. An online client can reload confirmed finances after sign-in, but device-only settings may be lost. Back it up somewhere that is not this repository. `key.properties` and `keystore.jks` are gitignored; the workflow writes both on the runner and deletes them in an `always()` step.
 
 Generate one with:
 

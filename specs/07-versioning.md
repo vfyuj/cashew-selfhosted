@@ -1,43 +1,21 @@
 # Versioning
 
-**Status:** implemented 2026-08-09.
+## Release and build numbers
 
-## Why this exists
+[app/pubspec.yaml](../app/pubspec.yaml) is the source of the release name and build number. Stable builds use `major.minor.patch+build`. The release name is chosen deliberately. The [commit hook](../.githooks/pre-commit) increments the build number on ordinary commits when enabled. For historical `-beta.N` versions it also increments the beta suffix. The fork restarted at 1.0.0-beta.1 after branching from Cashew 5.4.3.
 
-The deploy loop is `git pull && docker compose up --build -d`. Before this, nothing on screen changed when a build landed, so there was no way to answer "am I looking at the new version or a cached old one?" without guessing. Browsers cache, service workers cache, and a rebuilt container looks identical to one that failed to rebuild.
-
-So: one version number that identifies a deployment, visible without opening anything, and guaranteed to change on every commit.
-
-Modelled on Immich, which numbers the whole project as a unit and shows the running version in the sidebar. This fork can go further than Immich needs to, because the web UI and the API ship in the same image from the same commit — there is only ever one version in play per deployment.
-
-## The scheme
-
-`app/pubspec.yaml` is the **single source of truth**. Nothing else stores a version number.
-
-```yaml
-version: 1.0.0-beta.<n>+<n>
-```
-
-- Numbering restarted at `1.0.0-beta.1`. The fork does **not** continue upstream Cashew's 5.x line. The release it was branched from is recorded as `upstreamBaseVersion` in `app/lib/widgets/showChangelog.dart` and shown on the About page.
-- The beta counter and the build number are the same number. One counter, nothing to keep in sync.
-- Every commit increments it. Betas are cheap and disposable; they mark builds, not releases.
-- The counter runs until the first stable release, which is `1.0.0` — see "Reaching 1.0.0" below.
-
-Reaching the runtime is free: `PackageInfo.fromPlatform()` is awaited at the top of `initializeSettings()` (`app/lib/struct/settings.dart`) before any UI builds, and `flutter build web` writes the same value into `version.json` inside the image.
-
-One constraint worth knowing: a pre-release suffix is not a valid iOS `CFBundleShortVersionString` for App Store submission. Irrelevant while this fork ships web and sideloaded APKs, but it would have to change before any TestFlight build.
+A single release name can cover several local builds. Web and API ship together, but a cached PWA or a separately installed APK can lag behind. Match clients to the server during [cutover](10-backups-and-recovery.md#initial-migration).
 
 ## Where the version shows up
 
-| Surface | Form | Source |
+| Surface | Example | Meaning |
 |---|---|---|
-| Navigation sidebar, on the About row | `v1.0.0-beta.12` | `getVersionStringShort()` |
-| About page | `v1.0.0-beta.12+12, db-v46` + "Based on Cashew 5.4.3" | `getVersionString()`, `upstreamBaseVersion` |
-| `GET /health` | `{"status":"ok","version":"1.0.0-beta.12"}` | `readWebBuildVersion()` |
+| Sidebar | `v2.0.0` | Release name only |
+| About | `v2.0.0+76, db-v48` | App release, build and Drift file format |
+| `GET /health` | `{"status":"ok","version":"2.0.0"}` | Web release read from the served build at startup. Omitted for API-only operation. |
+| SQLite `PRAGMA user_version` on the server | `6` | Server schema migration level, independent of the Cashew file format |
 
-The sidebar row replaces the word "About" with the version rather than sitting beside it. Tapping it still opens the About page. Collapsed, the row is the ⓘ icon alone, as before.
-
-`/health` reads the version out of the **deployed web build's** `version.json` rather than from a compiled-in constant, so the number `curl` reports is by construction the number the browser will load. They cannot drift. When `WEB_DIR` is unset (API-only local dev) the field is simply absent.
+The sidebar and health endpoint cannot distinguish two builds of the same release. Check the full build number in About or compare served assets when verifying an unpublished Web update.
 
 ## The bump hook
 
@@ -87,22 +65,16 @@ This section covers *mechanics* only — the file, the parser, the format. For g
 
 This is load-bearing and silent when wrong in either direction — too permissive and the changelog reappears after every deploy, too strict and it never appears. `app/test/version_ordering_test.dart` pins it, including that every section heading in the changelog actually parses.
 
-One consequence, handled explicitly: an install carried over from upstream Cashew has `lastLoginVersion: "5.4.3"` stored, which outranks every `1.x` this fork will ever ship and would hide the changelog forever. `getChangelogPointsWidgets` resets a stored version that is newer than the running one to zero, which also covers downgrades.
+One consequence, handled explicitly: an install carried over from upstream Cashew has `lastLoginVersion: "5.4.3"` stored, which outranks the fork's current releases and would hide the changelog. `getChangelogPointsWidgets` resets a stored version that is newer than the running one to zero, which also covers downgrades.
 
-## Reaching 1.0.0
+## Choosing a release
 
-When the fork is ready to call itself stable:
-
-1. Set `version: 1.0.0+<n>` in `app/pubspec.yaml` by hand, keeping the build counter where it is. The hook sees a staged version change and stands down.
-2. Add a `< 1.0.0` changelog section — this one earns a popup.
-3. Tag the commit `v1.0.0`. There are no tags before this point; betas are build markers, not releases.
-
-After 1.0.0 the hook keeps advancing the build number on every commit (still enough to tell two builds apart) but stops touching the release number. Choosing `1.0.1` vs `1.1.0` is a deliberate act, not a hook's job.
+Stage the intended version in the pubspec, preserving an increasing build number. The hook leaves a manual version change alone. The [release workflow](09-releases.md) matches a `v<version>` tag against the release name without the build suffix.
 
 ## Non-goals
 
 - **No update checking.** The app never phones home to ask whether a newer version exists. Immich does this against the GitHub releases API; this fork does not, and a self-hosted budget app has no business making outbound requests it does not need.
-- **No client/server version mismatch warning.** Both ship in one image from one commit, so they cannot disagree — until a native mobile build talks to a separately-updated server, at which point `/health` already carries what such a check would need.
+- **No client/server version mismatch warning.** The operator coordinates upgrades across Web, PWA and APK installations.
 - **No separate server version.** `server/pubspec.yaml`'s `version: 0.1.0` is vestigial and read by nothing.
 - **No `CHANGELOG.md` at the repo root.** `getChangelogString()` is synchronous and called from a widget builder, root `*.md` is excluded by `.dockerignore`, and a second copy would drift. A mirror can be generated later if the repo ever needs a public changelog.
 
@@ -115,4 +87,4 @@ After 1.0.0 the hook keeps advancing the build number on every commit (still eno
 - [x] A normal commit bumps the counter and includes `app/pubspec.yaml` in that same commit.
 - [x] Merges, rebases and cherry-picks do not bump; a commit that already changes the version line is left alone; a dirty `pubspec.yaml` skips with a message rather than widening the commit.
 - [x] `--amend` bumps again — known and accepted, see above.
-- [ ] Owner check: redeploy, confirm the sidebar number went up, and confirm the changelog pops once and does not come back.
+- [ ] Verify the chosen release and build in About after deployment. Confirm the changelog appears once when applicable.

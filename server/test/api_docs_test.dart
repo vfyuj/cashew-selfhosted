@@ -26,6 +26,7 @@ import 'package:test/test.dart';
 const _mountPrefixes = <String, String>{
   // Registered directly on the top-level router: /health and /sync-stream.
   'lib/src/api.dart': '',
+  'lib/src/ledger/routes.dart': '',
   'lib/src/auth/auth_routes.dart': '/auth',
   'lib/src/sync/sync_routes.dart': '/sync',
   'lib/src/backup/backup_routes.dart': '/backup',

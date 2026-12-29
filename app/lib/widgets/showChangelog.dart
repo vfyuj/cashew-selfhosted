@@ -68,6 +68,20 @@ const String upstreamBaseVersion = "5.4.3";
 /// the read-only clone at `upstream/budget/lib/widgets/showChangelog.dart`.
 String getChangelogString() {
   return """
+    < 2.0.0
+    ## changelog-2-0-0-online-title
+    changelog-2-0-0-online-body
+    ## changelog-2-0-0-backup-title
+    changelog-2-0-0-backup-body
+    ## changelog-2-0-0-migration-title
+    changelog-2-0-0-migration-body
+
+    < 1.4.5
+    ## changelog-1-4-5-add-transaction-category-title
+    changelog-1-4-5-add-transaction-category-body
+    ## changelog-1-4-5-backup-settings-title
+    changelog-1-4-5-backup-settings-body
+
     < 1.4.4
     ## changelog-1-4-4-attachments-title
     changelog-1-4-4-attachments-body
@@ -248,7 +262,7 @@ List<Widget>? getChangelogPointsWidgets(BuildContext context,
   // A stored version newer than the running one means the saved value belongs
   // to a different lineage or a downgrade, and comparing against it would hide
   // every section forever. It is what an install carried over from upstream
-  // Cashew looks like: "5.4.3" outranks every 1.x this fork will ever ship.
+  // Cashew looks like: "5.4.3" outranks this fork's current releases.
   // Treat it as "nothing seen yet" so the changelog shows once.
   if (lastLoginVersionInt > versionInt) {
     lastLoginVersionInt = 0;

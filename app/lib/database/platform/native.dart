@@ -1,42 +1,21 @@
-// native.dart
-import 'package:cashew_selfhosted/database/tables.dart';
-import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as p;
-import 'package:drift/drift.dart';
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:drift/native.dart';
+import 'package:drift/drift.dart';
 
-Future<FinanceDatabase> constructDb(String dbName,
-    {Uint8List? initialDataWeb}) async {
-  // the LazyDatabase util lets us find the right location for the file async.
-  final db = LazyDatabase(() async {
-    // put the database file, called db.sqlite here, into the documents folder
-    // for your app.
-    final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, dbName + '.sqlite'));
-    // return NativeDatabase(file);
-    QueryExecutor foregroundExecutor = NativeDatabase(file);
-    QueryExecutor backgroundExecutor = NativeDatabase.createInBackground(file);
-    return MultiExecutor(read: foregroundExecutor, write: backgroundExecutor);
-  });
-  return FinanceDatabase(db);
-}
+QueryExecutor memoryExecutor() => NativeDatabase.memory();
 
-Future<DBFileInfo> getCurrentDBFileInfo() async {
-  Uint8List dbFileBytes;
-  late Stream<List<int>> mediaStream;
-
-  final dbFolder = await getApplicationDocumentsDirectory();
-  final dbFile = File(p.join(dbFolder.path, 'db.sqlite'));
-  //print("FILE SIZE:" + (dbFile.lengthSync() / 1e+6).toString());
-  dbFileBytes = await dbFile.readAsBytes();
-  mediaStream = Stream.value(List<int>.from(dbFileBytes));
-
-  return DBFileInfo(dbFileBytes, mediaStream);
-}
-
-Future overwriteDefaultDB(Uint8List dataStore) async {
-  final dbFolder = await getApplicationDocumentsDirectory();
-  final dbFile = File(p.join(dbFolder.path, 'db.sqlite'));
-  await dbFile.writeAsBytes(dataStore);
+Future<Uint8List> portableDatabase(
+    Uint8List? source, Future<void> Function(QueryExecutor) use) async {
+  // The native SQLite driver needs a file for the portable database image.
+  // Never open the live projection or a previous installation's database.
+  final dir = await Directory.systemTemp.createTemp('cashew-export-');
+  try {
+    final file = File('${dir.path}/snapshot.sqlite');
+    if (source != null) await file.writeAsBytes(source);
+    await use(NativeDatabase(file));
+    return source ?? await file.readAsBytes();
+  } finally {
+    await dir.delete(recursive: true);
+  }
 }

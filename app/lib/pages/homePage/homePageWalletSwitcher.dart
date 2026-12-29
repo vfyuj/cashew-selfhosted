@@ -17,7 +17,6 @@ import 'package:cashew_selfhosted/widgets/openBottomSheet.dart';
 import 'package:cashew_selfhosted/widgets/openPopup.dart';
 import 'package:cashew_selfhosted/widgets/selectItems.dart';
 import 'package:cashew_selfhosted/widgets/walletEntry.dart';
-import 'package:drift/drift.dart' hide Column;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -170,17 +169,10 @@ class EditHomePagePinnedWalletsPopup extends StatelessWidget {
                 onChangedSingleItem: (walletPk) async {
                   TransactionWallet? wallet = walletsIndexedByPk[walletPk];
                   if (wallet != null) {
-                    List<HomePageWidgetDisplay> currentList =
-                        wallet.homePageWidgetDisplay ?? [];
-                    if (currentList.contains(homePageWidgetDisplay)) {
-                      currentList.remove(homePageWidgetDisplay);
-                    } else {
-                      currentList.add(homePageWidgetDisplay);
-                    }
-                    await database.createOrUpdateWallet(
-                      wallet.copyWith(
-                          homePageWidgetDisplay: Value(currentList)),
-                    );
+                    final ids = allPinnedWallets.map((w) => w.walletPk).toSet();
+                    if (!ids.remove(walletPk)) ids.add(walletPk);
+                    await updateSettings('walletFilter${homePageWidgetDisplay.index}', ids.toList(),
+                        updateGlobalState: false, pagesNeedingRefresh: [0]);
                   }
                   if (onAnySelected != null) onAnySelected!();
                 },

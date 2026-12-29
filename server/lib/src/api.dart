@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'ledger/routes.dart';
 
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
@@ -54,6 +55,10 @@ Router buildApiRouter(AuthService authService, Database db, String dataDir,
         .addHandler(buildAccountRouter(authService).call),
   );
 
+  final ledger = const Pipeline().addMiddleware(authMiddleware).addHandler(ledgerRoutes(db));
+  router.all('/ledger',ledger);
+  router.all('/ledger/<path|.*>',ledger);
+  router.all('/me/<path|.*>',ledger);
   router.mount(
     '/sync',
     const Pipeline()

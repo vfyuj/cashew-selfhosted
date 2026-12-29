@@ -1,10 +1,8 @@
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/pages/addAssociatedTitlePage.dart';
-import 'package:cashew_selfhosted/pages/editBudgetPage.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
-import 'package:cashew_selfhosted/widgets/animatedExpanded.dart';
 import 'package:cashew_selfhosted/widgets/categoryIcon.dart';
 import 'package:cashew_selfhosted/widgets/dropdownSelect.dart';
 import 'package:cashew_selfhosted/widgets/fab.dart';
@@ -331,74 +329,12 @@ class AutoTitlesToggle extends StatelessWidget {
   }
 }
 
-class AskForTitlesToggle extends StatefulWidget {
-  const AskForTitlesToggle({super.key});
-
-  @override
-  State<AskForTitlesToggle> createState() => _AskForTitlesToggleState();
-}
-
-class _AskForTitlesToggleState extends State<AskForTitlesToggle> {
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        SettingsContainerSwitch(
-          title: "ask-for-transaction-title".tr(),
-          description: "ask-for-transaction-title-description".tr(),
-          onSwitched: (value) {
-            updateSettings(
-              "askForTransactionTitle",
-              value,
-              updateGlobalState: false,
-            );
-            setState(() {});
-          },
-          initialValue: appStateSettings["askForTransactionTitle"],
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.text_fields_outlined
-              : Icons.text_fields_rounded,
-        ),
-        AnimatedExpanded(
-          expand: getIsFullScreen(context) == false &&
-              appStateSettings["askForTransactionTitle"] == true,
-          child: AskForNotesToggle(),
-        ),
-      ],
-    );
-  }
-}
-
-class AskForNotesToggle extends StatelessWidget {
-  const AskForNotesToggle({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return SettingsContainerSwitch(
-      title: "ask-for-notes-with-title".tr(),
-      description: "ask-for-notes-with-title-description".tr(),
-      onSwitched: (value) {
-        updateSettings(
-          "askForTransactionNoteWithTitle",
-          value,
-          updateGlobalState: false,
-        );
-      },
-      initialValue: appStateSettings["askForTransactionNoteWithTitle"],
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.sticky_note_2_outlined
-          : Icons.sticky_note_2_rounded,
-    );
-  }
-}
-
 class TitlesSettings extends StatelessWidget {
   const TitlesSettings({super.key});
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        AskForTitlesToggle(),
         AutoTitlesToggle(),
       ],
     );

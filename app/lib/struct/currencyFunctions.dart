@@ -3,7 +3,6 @@ import 'package:cashew_selfhosted/struct/settings.dart';
 import 'dart:convert';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 
 Map<String, dynamic> currenciesJSON = {};
 
@@ -11,14 +10,6 @@ loadCurrencyJSON() async {
   currenciesJSON = await json.decode(
       await rootBundle.loadString('assets/static/generated/currencies.json'));
 }
-
-/// The published feed, used only when there is no server to ask.
-///
-/// Kept as the signed-out path on purpose: per specs/01-local-first-invariant.md
-/// the app has to be fully usable with no server and no account, and a solo
-/// install still has multiple currencies to convert between.
-const String publishedExchangeRateUrl =
-    "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json";
 
 /// Which currencies an administrator has pinned by hand, deployment-wide.
 ///
@@ -42,11 +33,12 @@ Map<String, double> serverRateOverrides = {};
 /// [getCurrencyExchangeRate]).
 Future<bool> getExchangeRates() async {
   if (selfHostedSession != null) {
+    final owner = selfHostedSession;
     final ServerExchangeRates? served = await selfHostedFetchRates();
+    if (!identical(owner, selfHostedSession)) return false;
     if (served != null && served.rates.isNotEmpty) {
       serverRateOverrides = served.overrides;
       await _storeExchangeRates(served.rates);
-      await _handOverLocalOverrides();
       return true;
     }
     // Deliberately no fall-through to the published feed here. Reaching past
@@ -57,66 +49,7 @@ Future<bool> getExchangeRates() async {
     return false;
   }
 
-  // No account: nothing to agree with, so the published feed it is.
-  try {
-    final response = await http
-        .get(Uri.parse(publishedExchangeRateUrl))
-        .timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) return false;
-    final decoded = jsonDecode(response.body);
-    if (decoded is! Map) return false;
-    final usd = decoded["usd"];
-    if (usd is! Map) return false;
-    await _storeExchangeRates({
-      for (final entry in usd.entries)
-        if (entry.value is num) entry.key.toString(): (entry.value as num).toDouble()
-    });
-    return true;
-  } catch (e) {
-    print("Error getting currency rates: " + e.toString());
-    return false;
-  }
-}
-
-/// Moves any rates this device had pinned by hand up to the server, once.
-///
-/// Overrides used to live in device-local settings, which made them a second
-/// way for a household to disagree: one member pinning a rate changed only
-/// their own figures. They belong to the deployment now.
-///
-/// Only an administrator's are moved, and only theirs are cleared afterwards.
-/// Anyone else's are left exactly where they are: they are already inert for
-/// any currency the server knows (see [getCurrencyExchangeRate]), and they are
-/// the *only* record of a user-defined currency's rate, so deleting them would
-/// throw away something nothing else holds. Self-limiting for the
-/// administrator: it clears the map, so later calls do nothing.
-Future<void> _handOverLocalOverrides() async {
-  final Map<dynamic, dynamic> local = appStateSettings["customCurrencyAmounts"];
-  if (local.isEmpty) return;
-  if (cachedServerProfile?.isAdmin != true) return;
-
-  for (final entry in local.entries) {
-    final value = entry.value;
-    if (value is! num || !value.isFinite || value <= 0) continue;
-    final result =
-        await selfHostedSetRateOverride(entry.key.toString(), value.toDouble());
-    // Leave the map alone if even one failed to land, so the next launch
-    // retries rather than silently discarding what someone typed.
-    if (result != ServerCallResult.ok) {
-      print("Could not hand over the rate override for ${entry.key}");
-      return;
-    }
-  }
-
-  // The server's table already includes them now, so re-read it rather than
-  // waiting a whole refresh interval to show what was just uploaded.
-  final ServerExchangeRates? refreshed = await selfHostedFetchRates();
-  if (refreshed != null && refreshed.rates.isNotEmpty) {
-    serverRateOverrides = refreshed.overrides;
-    await _storeExchangeRates(refreshed.rates);
-  }
-
-  await updateSettings("customCurrencyAmounts", {}, updateGlobalState: false);
+  return false;
 }
 
 /// Writes a fetched table into settings, redrawing only when it changed.
@@ -220,7 +153,7 @@ bool isCurrencyExchangeRateKnown(
 }) {
   if (currencyKey == null || currencyKey == "") return true;
   final settings = appStateSettingsPassed ?? appStateSettings;
-  return settings["customCurrencyAmounts"]?[currencyKey] != null ||
+  return (selfHostedSession == null && settings["customCurrencyAmounts"]?[currencyKey] != null) ||
       settings["cachedCurrencyExchange"]?[currencyKey] != null;
 }
 
@@ -233,24 +166,10 @@ double getCurrencyExchangeRate(
   final dynamic pinned = settings["customCurrencyAmounts"]?[currencyKey];
   final dynamic served = settings["cachedCurrencyExchange"]?[currencyKey];
 
-  // Which of the two wins depends on whether there is a server, and the order
-  // is the whole fix. Signed in, the served table already has the deployment's
-  // overrides folded into it, so letting a device-local pin sit on top is
-  // precisely how two devices start disagreeing again -- see
-  // docs/server/rates.md.
-  //
-  // The local map is still consulted second, and that is not a leftover: a
-  // user-defined currency (appStateSettings["customCurrencies"]) exists only
-  // there, because no published feed has ever heard of it. Preferring the
-  // served table for currencies it knows, and falling back for ones it does
-  // not, keeps both working.
-  if (selfHostedSession == null) {
-    if (pinned != null) return pinned.toDouble();
-    if (served != null) return served.toDouble();
-  } else {
-    if (served != null) return served.toDouble();
-    if (pinned != null) return pinned.toDouble();
-  }
+  // Device pins are for legacy data only. The active household reads the
+  // deployment's effective rates, including administrator overrides.
+  if (selfHostedSession == null && pinned != null) return pinned.toDouble();
+  if (served != null) return served.toDouble();
   return 1;
 }
 

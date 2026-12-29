@@ -1,3 +1,4 @@
+import '../widgets/ledgerBackups.dart';
 import 'package:cashew_selfhosted/colors.dart';
 import 'package:cashew_selfhosted/database/tables.dart' hide AppSettings;
 import 'package:cashew_selfhosted/pages/aboutPage.dart';
@@ -19,7 +20,6 @@ import 'package:cashew_selfhosted/struct/languageMap.dart';
 import 'package:cashew_selfhosted/struct/navBarIconsData.dart';
 import 'package:cashew_selfhosted/widgets/animatedExpanded.dart';
 import 'package:cashew_selfhosted/widgets/dropdownSelect.dart';
-import 'package:cashew_selfhosted/widgets/exportDB.dart';
 import 'package:cashew_selfhosted/widgets/importCSV.dart';
 import 'package:cashew_selfhosted/widgets/exportCSV.dart';
 import 'package:cashew_selfhosted/pages/autoTransactionsPageNotifications.dart';
@@ -31,7 +31,6 @@ import 'package:cashew_selfhosted/pages/editWalletsPage.dart';
 import 'package:cashew_selfhosted/pages/notificationsPage.dart';
 import 'package:cashew_selfhosted/pages/subscriptionsPage.dart';
 import 'package:cashew_selfhosted/widgets/accountAndBackup.dart';
-import 'package:cashew_selfhosted/widgets/importDB.dart';
 import 'package:cashew_selfhosted/widgets/navigationFramework.dart';
 import 'package:cashew_selfhosted/widgets/notificationsSettings.dart';
 import 'package:cashew_selfhosted/widgets/openBottomSheet.dart';
@@ -639,16 +638,11 @@ class ImportExportSettingsPage extends StatelessWidget {
       dragDownToDismiss: true,
       horizontalPaddingConstrained: true,
       listWidgets: [
-        SettingsHeader(title: "import-and-export".tr()),
+        SettingsHeader(title: "backups".tr()),
+        const LedgerBackupSection(),
+        SettingsHeader(title: "CSV"),
         ExportCSV(),
         ImportCSV(),
-        SettingsHeader(title: "backups".tr()),
-        ExportDB(),
-        ImportDB(),
-        AccountLoginButton(
-          isOutlinedButton: false,
-          forceButtonName: "self-hosted-backup".tr(),
-        ),
       ],
     );
   }

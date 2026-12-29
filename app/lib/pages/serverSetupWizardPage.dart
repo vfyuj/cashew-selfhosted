@@ -1,4 +1,4 @@
-import 'package:cashew_selfhosted/colors.dart';
+import '../struct/liveSyncClient.dart';
 import 'package:cashew_selfhosted/struct/languageMap.dart';
 import 'package:cashew_selfhosted/struct/selfHostedClient.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
@@ -10,46 +10,6 @@ import 'package:cashew_selfhosted/widgets/viewAllTransactionsButton.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-
-/// Lets [ServerSetupWizardPage] force this gate to re-evaluate
-/// `hasCompletedServerSetup` immediately, rather than relying solely on the
-/// app-wide `appStateKey.currentState?.refreshAppState()` cascade.
-///
-/// This gate sits directly under `MaterialApp.home` (see the class comment
-/// below) rather than inside an explicit `Navigator` like
-/// `InitialPageRouteNavigator`. In testing, a rebuild triggered from there did
-/// not reliably reach this position live -- the flag was correctly persisted
-/// (a reload always picked it up) but the wizard stayed on screen until then.
-/// A direct, targeted `setState` via this key sidesteps that entirely, the
-/// same pattern already used for `sidebarStateKey` and `accountsPageStateKey`.
-GlobalKey<_ServerSetupWizardGateState> serverSetupWizardGateKey = GlobalKey();
-
-/// Decides whether the first-run server wizard is showing.
-///
-/// Mounted in main.dart's outermost Stack rather than inside
-/// InitialPageRouteNavigator, because that navigator lives in an Expanded
-/// beside NavigationSidebar -- anything rendered there leaves the dimmed,
-/// inert sidebar visible alongside it. This sits above the whole Row instead
-/// and covers the window, while leaving navigatorKey and snackbarKey mounted
-/// underneath so the app's navigation and snackbar helpers keep working.
-class ServerSetupWizardGate extends StatefulWidget {
-  const ServerSetupWizardGate({super.key});
-
-  @override
-  State<ServerSetupWizardGate> createState() => _ServerSetupWizardGateState();
-}
-
-class _ServerSetupWizardGateState extends State<ServerSetupWizardGate> {
-  void refresh() => setState(() {});
-
-  @override
-  Widget build(BuildContext context) {
-    if (appStateSettings["hasCompletedServerSetup"] == true) {
-      return const SizedBox.shrink();
-    }
-    return const ServerSetupWizardPage();
-  }
-}
 
 enum _WizardStep {
   /// Native builds: ask which server to talk to.
@@ -64,20 +24,9 @@ enum _WizardStep {
   /// It already has accounts -- sign in to an existing one.
   signIn,
 
-  /// We could not reach it. Never fatal; the skip path is still offered.
   unreachable,
 }
 
-/// Shown once, before onboarding, on a fresh install.
-///
-/// Whoever opens a self-hosted instance for the first time deployed it in order
-/// to administer it, so the very first thing they see is either "set up this
-/// server" or "sign in" -- not a backup screen buried in settings.
-///
-/// Per specs/01-local-first-invariant.md this is never a gate: "use without an
-/// account" is on every step, no network call is required to render, an
-/// unreachable server degrades to an inline message, and someone who skips can
-/// still sign in later from the account page.
 class ServerSetupWizardPage extends StatefulWidget {
   const ServerSetupWizardPage({super.key});
 
@@ -114,7 +63,6 @@ class _ServerSetupWizardPageState extends State<ServerSetupWizardPage> {
   Future<void> _probe() async {
     setState(() => step = _WizardStep.probing);
     final needsSetup = await selfHostedSetupState(serverUrlController.text);
-    // The user can hit "use without an account" while this is in flight.
     if (!mounted) return;
     setState(() {
       step = needsSetup == null
@@ -125,45 +73,7 @@ class _ServerSetupWizardPageState extends State<ServerSetupWizardPage> {
     });
   }
 
-  /// Leaves the wizard for good. Used by both the skip path and a successful
-  /// sign-in, so there is exactly one way out.
-  Future<void> _finish() async {
-    await updateSettings("hasCompletedServerSetup", true,
-        updateGlobalState: true);
-    // Belt-and-suspenders: force the gate to re-check the flag right now,
-    // rather than trusting the app-wide refresh cascade alone to reach it.
-    serverSetupWizardGateKey.currentState?.refresh();
-  }
-
-  /// Leaves the wizard after a successful sign-in or setup.
-  ///
-  /// `hasOnboarded` is a device-local setting, so without this every device
-  /// added to an existing account walked its owner through onboarding again --
-  /// asking them to create accounts, categories and a budget that were already
-  /// sitting on the server waiting to sync down. If the account already holds
-  /// data, this device has nothing to set up, so onboarding is marked done.
-  ///
-  /// The check is best-effort by design: if the server can't answer, onboarding
-  /// runs, which is skippable in one tap and creates nothing unless the user
-  /// fills something in.
-  Future<void> _finishAfterAuth() async {
-    // Reuse the probing UI while the check is in flight -- the credentials form
-    // has already re-enabled itself by the time it calls back, so without this
-    // the wizard would sit there looking idle for a network round-trip.
-    if (mounted) setState(() => step = _WizardStep.probing);
-    if (await selfHostedAccountHasExistingData()) {
-      await updateSettings("hasOnboarded", true, updateGlobalState: false);
-      // The same flag a backup restore sets, for the same reason: this device's
-      // database is empty only until the first sync pull lands.
-      // initializeDefaultDatabase() runs on the main app's first mount, before
-      // that pull, and without this it reads the empty database as "new install"
-      // and seeds the default categories. They would not just sit there -- a
-      // fresh push cursor is DateTime(0) and the cycle pushes before it pulls,
-      // so they reach the feed and every other device in the household.
-      isDatabaseImportedOnThisSession = true;
-    }
-    await _finish();
-  }
+  Future<void> _finishAfterAuth() => connectLedger();
 
   Widget _heading(String title, String description) {
     return Column(
@@ -315,22 +225,6 @@ class _ServerSetupWizardPageState extends State<ServerSetupWizardPage> {
                     duration: const Duration(milliseconds: 250),
                     curve: Curves.easeInOutCubicEmphasized,
                     child: _currentStep(),
-                  ),
-                  const SizedBox(height: 25),
-                  // Built unconditionally, outside the step switch, so no step
-                  // can accidentally omit the escape hatch that
-                  // specs/01-local-first-invariant.md requires.
-                  LowKeyButton(
-                    onTap: _finish,
-                    text: "use-without-an-account".tr(),
-                  ),
-                  const SizedBox(height: 8),
-                  TextFont(
-                    text: "use-without-an-account-description".tr(),
-                    fontSize: 13,
-                    textAlign: TextAlign.center,
-                    maxLines: 4,
-                    textColor: getColor(context, "textLight"),
                   ),
                 ],
               ),

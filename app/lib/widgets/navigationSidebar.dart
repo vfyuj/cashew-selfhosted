@@ -1,6 +1,5 @@
 import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/main.dart';
-import 'package:cashew_selfhosted/pages/editCategoriesPage.dart';
 import 'package:cashew_selfhosted/pages/exchangeRatesPage.dart';
 import 'package:cashew_selfhosted/struct/defaultPreferences.dart';
 import 'package:cashew_selfhosted/struct/navBarIconsData.dart';
@@ -15,7 +14,6 @@ import 'package:cashew_selfhosted/widgets/timeDigits.dart';
 import 'package:cashew_selfhosted/widgets/util/showDatePicker.dart';
 import 'package:cashew_selfhosted/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cashew_selfhosted/colors.dart';
 import 'package:timer_builder/timer_builder.dart';
@@ -328,7 +326,6 @@ class NavigationSidebarState extends State<NavigationSidebar> {
                                 labelOverride: getVersionStringShort(),
                                 capitalizeLabel: false,
                               ),
-                              SyncButton(),
                               SizedBox(height: 10),
                               SizedBox(
                                   height:
@@ -447,120 +444,6 @@ class SidebarClock extends StatelessWidget {
         : Container(
             key: ValueKey(appStateSettings["expandedNavigationSidebar"]),
           );
-  }
-}
-
-class SyncButton extends StatefulWidget {
-  const SyncButton({super.key});
-
-  @override
-  State<SyncButton> createState() => _SyncButtonState();
-}
-
-class _SyncButtonState extends State<SyncButton> {
-  GlobalKey<RefreshButtonState> refreshButtonKey = GlobalKey();
-
-  @override
-  Widget build(BuildContext context) {
-    Widget refreshButton = Opacity(
-      opacity: 0.6,
-      child: RefreshButton(
-        key: refreshButtonKey,
-        halfAnimation: true,
-        customIcon: appStateSettings["outlinedIcons"]
-            ? Icons.sync_outlined
-            : Icons.sync_rounded,
-        flipIcon: true,
-        padding: EdgeInsetsDirectional.zero,
-        iconOnly: true,
-        onTap: () async {
-          if (runningCloudFunctions == false) {
-            await runAllCloudFunctions(
-              context,
-              forceSignIn: true,
-            );
-          }
-        },
-      ),
-    );
-    return AnimatedExpanded(
-      expand: !(appStateSettings["currentUserEmail"] == "" ||
-          appStateSettings["backupSync"] == false),
-      child: Padding(
-        padding:
-            const EdgeInsetsDirectional.symmetric(horizontal: 5, vertical: 1),
-        child: Tappable(
-          borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 50,
-          onTap: () async {
-            if (runningCloudFunctions == false) {
-              refreshButtonKey.currentState?.startAnimation();
-              await runAllCloudFunctions(
-                context,
-                forceSignIn: true,
-              );
-              refreshButtonKey.currentState?.startAnimation();
-            }
-          },
-          // Do not use Animated Switcher because otherwise duplicate key!
-          child: appStateSettings["expandedNavigationSidebar"]
-              ? Padding(
-                  key: ValueKey(appStateSettings["expandedNavigationSidebar"]),
-                  padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: 20, vertical: 13),
-                  child: Row(
-                    children: [
-                      refreshButton,
-                      SizedBox(width: 15),
-                      Flexible(
-                        child: AnimatedSwitcher(
-                          duration: Duration(milliseconds: 500),
-                          child: SizedBox(
-                            key: ValueKey(appStateSettings["lastSynced"]),
-                            child: TimerBuilder.periodic(
-                              Duration(seconds: 5),
-                              builder: (context) {
-                                DateTime? dateTimeLastSynced =
-                                    getTimeLastSynced();
-                                int diff = DateTime.now()
-                                    .difference(
-                                        dateTimeLastSynced ?? DateTime.now())
-                                    .inDays;
-                                return TextFont(
-                                  textAlign: TextAlign.start,
-                                  textColor: diff > 1
-                                      ? Theme.of(context)
-                                          .colorScheme
-                                          .onErrorContainer
-                                          .withOpacity(0.5)
-                                      : getColor(context, "textLight"),
-                                  fontSize: 13,
-                                  maxLines: 3,
-                                  text: "synced".tr() +
-                                      " " +
-                                      (dateTimeLastSynced == null
-                                          ? "never".tr()
-                                          : getTimeAgo(dateTimeLastSynced)),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : Padding(
-                  key: ValueKey(appStateSettings["expandedNavigationSidebar"]),
-                  padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: 0, vertical: 13),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [refreshButton],
-                  ),
-                ),
-        ),
-      ),
-    );
   }
 }
 

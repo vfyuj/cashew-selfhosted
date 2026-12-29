@@ -1,11 +1,7 @@
-// unsupported.dart
 import 'dart:typed_data';
-import 'package:cashew_selfhosted/database/tables.dart';
+import 'package:drift/drift.dart';
 
-Future<FinanceDatabase> constructDb(String dbName,
-        {Uint8List? initialDataWeb}) =>
+QueryExecutor memoryExecutor() => throw UnimplementedError();
+Future<Uint8List> portableDatabase(
+        Uint8List? source, Future<void> Function(QueryExecutor) use) =>
     throw UnimplementedError();
-
-Future<DBFileInfo> getCurrentDBFileInfo() => throw UnimplementedError();
-
-Future overwriteDefaultDB(Uint8List dataStore) => throw UnimplementedError();

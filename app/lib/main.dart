@@ -1,5 +1,4 @@
 import 'package:cashew_selfhosted/functions.dart';
-import 'package:cashew_selfhosted/pages/accountsPage.dart';
 import 'package:cashew_selfhosted/pages/autoTransactionsPageNotifications.dart';
 import 'package:cashew_selfhosted/pages/serverSetupWizardPage.dart';
 import 'package:cashew_selfhosted/struct/currencyFunctions.dart';
@@ -14,7 +13,6 @@ import 'package:cashew_selfhosted/widgets/util/appLinks.dart';
 import 'package:cashew_selfhosted/widgets/util/onAppResume.dart';
 import 'package:cashew_selfhosted/widgets/util/watchForDayChange.dart';
 import 'package:cashew_selfhosted/widgets/watchAllWallets.dart';
-import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/struct/notificationsGlobal.dart';
@@ -46,12 +44,9 @@ void main() async {
     WidgetsFlutterBinding.ensureInitialized();
     await EasyLocalization.ensureInitialized();
     sharedPreferences = await SharedPreferences.getInstance();
-    // Local-only reads, never block on network -- see specs/01-local-first-invariant.md.
-    // The cached profile is what lets the account page show the display name
-    // and the admin section offline, with no request at launch.
     await loadPersistedSelfHostedSession();
     await loadPersistedServerProfile();
-    database = await constructDb('db');
+
     notificationPayload = await initializeNotifications();
     entireAppLoaded = false;
     await loadCurrencyJSON();
@@ -62,8 +57,8 @@ void main() async {
     await initializeSettings();
     tz.initializeTimeZones();
     try {
-      tz.setLocalLocation(
-          tz.getLocation((await FlutterTimezone.getLocalTimezone()).identifier));
+      tz.setLocalLocation(tz
+          .getLocation((await FlutterTimezone.getLocalTimezone()).identifier));
     } catch (_) {
       // flutter_timezone 5 returns a non-nullable TimezoneInfo, so there is no
       // null to fall back from any more -- but tz.getLocation still throws on an
@@ -96,13 +91,65 @@ class InitializeApp extends StatefulWidget {
 }
 
 class _InitializeAppState extends State<InitializeApp> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => connectLedger());
+  }
+
   void refreshAppState() {
     setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    return App(key: ValueKey("Main App"));
+    return ValueListenableBuilder<ConnectionStateLedger>(
+      valueListenable: ledgerState,
+      builder: (context, state, _) {
+        if (state == ConnectionStateLedger.ready) return App();
+        final message = switch (state) {
+          ConnectionStateLedger.unknown => "ledger-unknown".tr(),
+          ConnectionStateLedger.conflict => "ledger-conflict".tr(),
+          ConnectionStateLedger.migration => "ledger-migration".tr(),
+          ConnectionStateLedger.invalid => "error-saving".tr(),
+          _ => "server-unreachable-description".tr(),
+        };
+        return MaterialApp(
+          key: ValueKey(state),
+          localizationsDelegates: context.localizationDelegates,
+          supportedLocales: context.supportedLocales,
+          locale: context.locale,
+          theme: getLightTheme(),
+          darkTheme: getDarkTheme(),
+          home: state == ConnectionStateLedger.login
+              ? const ServerSetupWizardPage()
+              : Scaffold(
+                  body: SafeArea(
+                      child: Center(
+                  child: state == ConnectionStateLedger.checking
+                      ? const CircularProgressIndicator()
+                      : Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(message, textAlign: TextAlign.center),
+                              const SizedBox(height: 16),
+                              FilledButton(
+                                  onPressed: connectLedger,
+                                  child: Text("try-again".tr())),
+                              TextButton(
+                                  onPressed: () async {
+                                    await selfHostedLogout();
+                                    disconnectLedger();
+                                  },
+                                  child: Text("logout".tr())),
+                            ],
+                          )),
+                ))),
+        );
+      },
+    );
   }
 }
 
@@ -142,12 +189,27 @@ class App extends StatelessWidget {
                 )),
               ],
             ),
-            // Above the Row, so it covers the sidebar too -- but still a
-            // sibling of it, so navigatorKey and snackbarKey stay mounted
-            // underneath and the app's navigation helpers keep working.
-            ServerSetupWizardGate(key: serverSetupWizardGateKey),
             GlobalLoadingIndeterminate(key: loadingIndeterminateKey),
             GlobalLoadingProgress(key: loadingProgressKey),
+            ValueListenableBuilder<bool?>(
+              valueListenable: recoveredCommand,
+              builder: (context, saved, _) => saved == null
+                  ? const SizedBox.shrink()
+                  : SafeArea(
+                      child: MaterialBanner(
+                        content: Text(
+                            (saved ? 'ledger-confirmed' : 'ledger-unconfirmed')
+                                .tr()),
+                        actions: [
+                          TextButton(
+                            onPressed: () => recoveredCommand.value = null,
+                            child: Text(MaterialLocalizations.of(context)
+                                .okButtonLabel),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
           ],
         ),
       ),

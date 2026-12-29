@@ -1,3 +1,5 @@
+> **Historical reference.** The [online ledger](../server/ledger.md) supersedes the local-first, sync, settings and backup rules below. Use the current runbook for upgrades.
+
 # File storage: the two namespaces
 
 File: `server/lib/src/storage.dart` (`UserFileStore`), used by the backup and attachment routers.
@@ -51,11 +53,6 @@ so either member's restores the household.
 The same asymmetry drives account deletion (`DELETE /admin/users/<id>`): the user's `backup/` goes
 unconditionally, while the dataset's `attachments/` (and any leftover `sync/`) are deleted only once
 the removed account was the dataset's last member.
-
-## Backup targets
-
-The own-server namespace above is the default. Nextcloud/WebDAV is the alternative, configured and
-spoken **entirely client-side** — this server never proxies it and does not know it exists.
 
 ---
 

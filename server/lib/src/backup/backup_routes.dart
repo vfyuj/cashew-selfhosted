@@ -6,9 +6,7 @@ import 'package:shelf_router/shelf_router.dart';
 import '../auth/auth_middleware.dart';
 import '../storage.dart';
 
-/// Own-server backup storage: same shape as sync storage, separate
-/// namespace. Nextcloud/WebDAV backup is configured and spoken entirely
-/// client-side -- this server never proxies or knows about that path.
+/// Own-server backup storage: same shape as sync storage, separate namespace.
 /// See specs/03-stage-1-kill-google.md.
 Router buildBackupRouter(String dataDir) {
   final router = Router();

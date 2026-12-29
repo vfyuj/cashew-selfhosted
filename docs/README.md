@@ -14,25 +14,28 @@ belongs to another page, this one links it.
 
 ## Server
 
+Start with the [online ledger, migration and recovery guide](server/ledger.md).
+For the decisions behind the current behavior, see [online access](../specs/01-online-ledger.md), [commands and refresh](../specs/04-stage-2-instant-sync.md), [personal views](../specs/06-shared-household-data.md) and [backup compatibility](../specs/10-backups-and-recovery.md). Pages marked historical document the earlier implementation for migration work.
+
 | Page | Open it when |
 |---|---|
 | [server/api.md](server/api.md) | You need the HTTP surface — every route, its auth level, its scope. Guarded by a test, so it cannot silently rot. |
-| [server/sync.md](server/sync.md) | You are touching push/pull, sequence numbers, the wake-up socket, or Reset Sync. |
+| [server/sync.md](server/sync.md) | **Historical.** You are touching push/pull, sequence numbers, the wake-up socket, or Reset Sync. |
 | [server/auth.md](server/auth.md) | Sessions, passwords, rate limiting, first-run setup, roles, provisioning. |
-| [server/storage.md](server/storage.md) | Files on disk: the two namespaces, and why backups are scoped differently from attachments. |
-| [server/database.md](server/database.md) | The server's own SQLite — tables and migrations. Not the app's database. |
-| [server/rates.md](server/rates.md) | Currency rates: why the server holds them, and why they are instance-wide rather than per household. |
+| [server/storage.md](server/storage.md) | **Historical.** Files on disk: the two namespaces, and why backups are scoped differently from attachments. |
+| [server/database.md](server/database.md) | **Historical.** SQLite tables and migrations before server schema 6. |
+| [server/rates.md](server/rates.md) | **Historical.** Currency rates: why the server holds them, and why they are instance-wide rather than per household. |
 
 ## App
 
 | Page | Open it when |
 |---|---|
-| [app/database.md](app/database.md) | Anything near the Drift schema. Explains the upstream-compatibility invariant and the one table the fork owns. |
-| [app/sync-client.md](app/sync-client.md) | The device side of sync: cursors, the cycle, triggers, rebootstrap. |
+| [app/database.md](app/database.md) | **Historical.** Anything near the Drift schema. Explains the upstream-compatibility invariant and the one table the fork owns. |
+| [app/sync-client.md](app/sync-client.md) | **Historical.** The device side of sync: cursors, the cycle, triggers, rebootstrap. |
 | [app/attachments.md](app/attachments.md) | Attaching files to transactions, authenticated preview, and why PDFs cannot currently open through the browser fallback. |
 | [app/budgets.md](app/budgets.md) | Short: budgets are upstream's, unmodified. Read it to find out what used to be here and where it went. |
 | [app/envelopes.md](app/envelopes.md) | The monthly plan per category — the fork's own table, how a month resolves, and the one-shot conversion from the old envelope budgets. |
-| [app/settings.md](app/settings.md) | Which preferences follow a person between their devices, and why row 0 must never sync. |
+| [app/settings.md](app/settings.md) | Current personal preferences and the historical `AppSettings` sync rules. |
 
 ## Operations
 
@@ -41,6 +44,7 @@ Not in here — these are for the person running the server, and they live at th
 - [`DEPLOYMENT.md`](../DEPLOYMENT.md) — deploying on a home server, upgrading, administrator bootstrap.
 - [`RUNNING_LOCALLY.md`](../RUNNING_LOCALLY.md) — building and running the app locally to test a change.
 - [`README.md`](../README.md) — what the fork is, and how someone installs it.
+- [2.0.0 release draft](releases/v2.0.0.md) — the upgrade warning, visible changes and operator checklist.
 
 ## Adding a page
 

@@ -1,5 +1,5 @@
+import 'package:easy_localization/easy_localization.dart' show StringTranslateExtension;
 import 'package:cashew_selfhosted/functions.dart';
-import 'package:cashew_selfhosted/pages/addBudgetPage.dart';
 import 'package:cashew_selfhosted/pages/homePage/homePageLineGraph.dart';
 import 'package:cashew_selfhosted/pages/objectivesListPage.dart';
 import 'package:cashew_selfhosted/pages/transactionFilters.dart';
@@ -7,7 +7,6 @@ import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/perUserViewSettings.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/struct/syncLog.dart';
-import 'package:cashew_selfhosted/widgets/navigationFramework.dart';
 import 'package:cashew_selfhosted/widgets/periodCyclePicker.dart';
 import 'package:cashew_selfhosted/widgets/walletEntry.dart';
 import 'dart:async';
@@ -23,6 +22,11 @@ import 'package:cashew_selfhosted/pages/activityPage.dart';
 
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
+
+// Generated equality compares list fields by identity. Two projection reads
+// of the same transaction can have distinct budget exclusion lists.
+bool matchesStoredTransaction(Transaction? current, Transaction original) =>
+    current != null && jsonEncode(current.toJson()) == jsonEncode(original.toJson());
 
 int schemaVersionGlobal = 48;
 
@@ -872,6 +876,7 @@ class CategoryWithTotal {
 class FinanceDatabase extends _$FinanceDatabase {
   // FinanceDatabase() : super(_openConnection());
   FinanceDatabase(QueryExecutor e) : super(e);
+  Map<String, double> serverBalances = {};
 
   // you should bump this number whenever you change or add a table definition
   @override
@@ -2425,10 +2430,13 @@ class FinanceDatabase extends _$FinanceDatabase {
 
   (Stream<List<TransactionWallet>>, Future<List<TransactionWallet>>)
       getAllPinnedWallets(HomePageWidgetDisplay homePageWidgetDisplay) {
-    final query = (select(wallets)
-      ..where((tbl) => tbl.homePageWidgetDisplay
-          .contains(homePageWidgetDisplay.index.toString()))
-      ..orderBy([(b) => OrderingTerm.asc(b.order)]));
+    final ids = appStateSettings['walletFilter${homePageWidgetDisplay.index}'];
+    final query = select(wallets)..orderBy([(b) => OrderingTerm.asc(b.order)]);
+    if (ids is List) {
+      query.where((tbl) => tbl.walletPk.isIn(ids.cast<String>()));
+    } else {
+      query.where((tbl) => tbl.homePageWidgetDisplay.contains(homePageWidgetDisplay.index.toString()));
+    }
     return (query.watch(), query.get());
   }
 
@@ -2644,6 +2652,16 @@ class FinanceDatabase extends _$FinanceDatabase {
     return indexedByPk;
   }
 
+  List<T> _personalOrder<T>(List<T> rows, String Function(T) key) {
+    final ids = appStateSettings['walletOrder'];
+    if (ids is! List || ids.isEmpty) return rows;
+    final order = {for (int i=0;i<ids.length;i++) ids[i]:i};
+    final rest = rows.where((r) => !order.containsKey(key(r)));
+    final ranked = rows.where((r) => order.containsKey(key(r))).toList()
+      ..sort((a,b) => order[key(a)]!.compareTo(order[key(b)]!));
+    return [...ranked, ...rest];
+  }
+
   Stream<AllWallets> watchAllWalletsIndexed() {
     return (select(wallets)..orderBy([(w) => OrderingTerm.asc(w.order)]))
         .watch()
@@ -2652,7 +2670,7 @@ class FinanceDatabase extends _$FinanceDatabase {
         for (TransactionWallet wallet in wallets) wallet.walletPk: wallet,
       };
       return AllWallets(
-        list: wallets,
+        list: _personalOrder(wallets, (w)=>w.walletPk),
         indexedByPk: indexedByPk,
       );
     });
@@ -2716,13 +2734,14 @@ class FinanceDatabase extends _$FinanceDatabase {
       ..groupBy(mergeLikeCurrencies ? [wallets.currency] : [wallets.walletPk])
       ..addColumns([totalCount, totalSpent]);
 
-    return query.watch().map((rows) => rows.map((row) {
+    return query.watch().map((rows) => _personalOrder(rows.map((row) {
           return WalletWithDetails(
             wallet: row.readTable(wallets),
             numberTransactions: row.read(totalCount),
-            totalSpent: row.read(totalSpent),
+            totalSpent: mergeLikeCurrencies ? row.read(totalSpent)
+              : serverBalances[row.readTable(wallets).walletPk] ?? row.read(totalSpent),
           );
-        }).toList());
+        }).toList(), (w)=>w.wallet.walletPk));
   }
 
   Stream<List<ScannerTemplate>> watchAllScannerTemplates(
@@ -3817,7 +3836,11 @@ class FinanceDatabase extends _$FinanceDatabase {
     Transaction transaction, {
     bool insert = false,
     Transaction? originalTransaction,
-  }) async {
+  }) => this.transaction(() async {
+    if (!insert && originalTransaction != null) {
+      final existing = await tryGetTransactionFromPk(originalTransaction.transactionPk);
+      if (!matchesStoredTransaction(existing, originalTransaction)) throw StateError("ledger-conflict".tr());
+    }
     double maxAmount = 999999999999;
     if (transaction.amount >= maxAmount)
       transaction = transaction.copyWith(amount: maxAmount);
@@ -3860,7 +3883,6 @@ class FinanceDatabase extends _$FinanceDatabase {
       }
     }
 
-    // we are saying we still need this category! - for syncing
     try {
       TransactionCategory categoryInUse =
           await getCategoryInstance(transaction.categoryFk);
@@ -3872,24 +3894,15 @@ class FinanceDatabase extends _$FinanceDatabase {
           categoryFk: categoryInUse.mainCategoryPk,
           subCategoryFk: Value(transaction.categoryFk),
         );
-        categoryInUse = await getCategoryInstance(transaction.categoryFk);
+        await getCategoryInstance(transaction.categoryFk);
       }
-
-      await createOrUpdateCategory(
-        categoryInUse.copyWith(dateTimeModified: Value(DateTime.now())),
-      );
     } catch (e) {
       throw ("category-no-longer-exists");
     }
 
-    // we are saying we still need this subcategory! - for syncing
     if (transaction.subCategoryFk != null) {
       try {
-        TransactionCategory subCategoryInUse =
-            await getCategoryInstance(transaction.subCategoryFk!);
-        await createOrUpdateCategory(
-          subCategoryInUse.copyWith(dateTimeModified: Value(DateTime.now())),
-        );
+        await getCategoryInstance(transaction.subCategoryFk!);
       } catch (e) {
         print("subcategory no longer exists");
         transaction = transaction.copyWith(subCategoryFk: Value(null));
@@ -3919,7 +3932,7 @@ class FinanceDatabase extends _$FinanceDatabase {
 
     return into(transactions)
         .insert((companionToInsert), mode: InsertMode.insertOrReplace);
-  }
+  });
 
   // ************************************************************
   // The following functions should only be used for data sync
@@ -5273,7 +5286,7 @@ class FinanceDatabase extends _$FinanceDatabase {
   }
 
   // delete budget given key
-  Future<int> deleteBudget(context, Budget budget) async {
+  Future<int> deleteBudget(context, Budget budget) => transaction(() async {
     if (budget.addedTransactionsOnly) {
       // Clear the budget the transactions are added to
       List<Transaction> transactionsAddedToThisBudget =
@@ -5302,38 +5315,42 @@ class FinanceDatabase extends _$FinanceDatabase {
     await createDeleteLog(DeleteLogType.Budget, budget.budgetPk);
     return (delete(budgets)..where((b) => b.budgetPk.equals(budget.budgetPk)))
         .go();
-  }
+  });
 
-  Future<int> deleteObjective(context, Objective objective) async {
-    // Clear the objective the transactions are added to
-    List<Transaction> transactionsAddedToThisObjective =
-        await getAllTransactionsBelongingToObjective(objective.objectivePk);
-    await moveTransactionsToObjective(
-        transactionsAddedToThisObjective, null, ObjectiveType.goal);
-    await moveTransactionsToObjective(
-        transactionsAddedToThisObjective, null, ObjectiveType.loan);
+  Future<int> deleteObjective(context, Objective objective) => transaction(() async {
+    final related = await getAllTransactionsBelongingToObjective(objective.objectivePk);
+    await updateBatchTransactionsOnly([
+      for (final row in related)
+        row.copyWith(
+          objectiveFk: row.objectiveFk == objective.objectivePk
+              ? const Value(null) : const Value.absent(),
+          objectiveLoanFk: row.objectiveLoanFk == objective.objectivePk
+              ? const Value(null) : const Value.absent(),
+          dateTimeModified: Value(DateTime.now()),
+        ),
+    ]);
 
     await shiftObjectives(-1, objective.order, objectiveType: objective.type);
     await createDeleteLog(DeleteLogType.Objective, objective.objectivePk);
     return (delete(objectives)
           ..where((b) => b.objectivePk.equals(objective.objectivePk)))
         .go();
-  }
+  });
 
   //delete transaction given key
-  Future deleteTransaction(String transactionPk) async {
+  Future deleteTransaction(String transactionPk) => transaction(() async {
     await createDeleteLog(DeleteLogType.Transaction, transactionPk);
     return (delete(transactions)
           ..where((t) => t.transactionPk.equals(transactionPk)))
         .go();
-  }
+  });
 
-  Future deleteTransactions(List<String> transactionPks) async {
+  Future deleteTransactions(List<String> transactionPks) => transaction(() async {
     await createDeleteLogs(DeleteLogType.Transaction, transactionPks);
     return (delete(transactions)
           ..where((t) => t.transactionPk.isIn(transactionPks)))
         .go();
-  }
+  });
 
   Future forceDeleteBudgets(List<String> budgetPks) async {
     return (delete(budgets)..where((t) => t.budgetPk.isIn(budgetPks))).go();
@@ -5373,20 +5390,17 @@ class FinanceDatabase extends _$FinanceDatabase {
   }
 
   //delete category given key
-  Future deleteCategory(String categoryPk, int order) async {
-    await deleteCategoryTitles(categoryPk);
-    await deleteCategoryTransactions(categoryPk);
-    await unAssignSubCategoryFromTransactions(categoryPk);
-    await deleteCategoryBudgetLimitsInCategory(categoryPk);
-    await deleteCategoryEnvelopesInCategory(categoryPk);
-    // List<Transaction> sharedTransactionsInCategory =
-    //     await getAllTransactionsSharedInCategory(categoryPk);
-    // print(sharedTransactionsInCategory);
-    // await Future.wait([
-    //   for (Transaction transaction in sharedTransactionsInCategory)
-    //     // delete shared transactions one by one, need to update the server
-    //     deleteTransaction(transaction.transactionPk)
-    // ]);
+  Future deleteCategory(String categoryPk, int order) => transaction(() async {
+    final children = await (select(categories)
+          ..where((c) => c.mainCategoryPk.equals(categoryPk)))
+        .get();
+    for (final key in [categoryPk, ...children.map((c) => c.categoryPk)]) {
+      await deleteCategoryTitles(key);
+      await deleteCategoryTransactions(key);
+      await unAssignSubCategoryFromTransactions(key);
+      await deleteCategoryBudgetLimitsInCategory(key);
+      await deleteCategoryEnvelopesInCategory(key);
+    }
     TransactionCategory category = await getCategoryInstance(categoryPk);
     if (category.mainCategoryPk != null) {
       // a subcategory
@@ -5403,7 +5417,7 @@ class FinanceDatabase extends _$FinanceDatabase {
               c.categoryPk.equals(categoryPk) |
               c.mainCategoryPk.equals(categoryPk)))
         .go();
-  }
+  });
 
   Future<List<Transaction>> getAllTransactionsSharedInCategory(categoryFk) {
     return (select(transactions)
@@ -5450,7 +5464,7 @@ class FinanceDatabase extends _$FinanceDatabase {
             .get();
     List<String> limitPks =
         limitsToDelete.map((limit) => limit.categoryLimitPk).toList();
-    await createDeleteLogs(DeleteLogType.TransactionAssociatedTitle, limitPks);
+    await createDeleteLogs(DeleteLogType.CategoryBudgetLimit, limitPks);
     return (delete(categoryBudgetLimits)
           ..where((t) => t.budgetFk.equals(budgetPk)))
         .go();
@@ -5463,14 +5477,14 @@ class FinanceDatabase extends _$FinanceDatabase {
             .get();
     List<String> limitPks =
         limitsToDelete.map((limit) => limit.categoryLimitPk).toList();
-    await createDeleteLogs(DeleteLogType.TransactionAssociatedTitle, limitPks);
+    await createDeleteLogs(DeleteLogType.CategoryBudgetLimit, limitPks);
     return (delete(categoryBudgetLimits)
           ..where((t) => t.categoryFk.equals(categoryPk)))
         .go();
   }
 
   //delete wallet given key
-  Future deleteWallet(String walletPk, int order) async {
+  Future deleteWallet(String walletPk, int order) => transaction(() async {
     TransactionWallet? newPrimaryCandidate;
 
     if (walletPk == "0") {
@@ -5496,7 +5510,7 @@ class FinanceDatabase extends _$FinanceDatabase {
     }
 
     return;
-  }
+  });
 
   Future convertToPrimaryWallet(TransactionWallet sourceWallet) async {
     // If the source if the main wallet (we cannot delete it)

@@ -63,15 +63,19 @@ RUN dart pub get
 COPY server/ .
 RUN dart pub get --offline
 RUN dart compile exe bin/server.dart -o bin/server
+RUN dart compile exe bin/ledger_backup.dart -o bin/ledger_backup
+RUN dart compile exe bin/migrate_ledger.dart -o bin/migrate_ledger
 RUN dart compile exe bin/create_user.dart -o bin/create_user
 
 FROM debian:bookworm-slim
 # curl is here for the container healthcheck in docker-compose.yml (and is
 # handy for poking /health from inside the container when debugging).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libsqlite3-dev ca-certificates curl \
+    && apt-get install -y --no-install-recommends libsqlite3-dev ca-certificates curl tzdata \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=server-build /server/bin/server /app/bin/server
+COPY --from=server-build /server/bin/ledger_backup /app/bin/ledger_backup
+COPY --from=server-build /server/bin/migrate_ledger /app/bin/migrate_ledger
 COPY --from=server-build /server/bin/create_user /app/bin/create_user
 COPY --from=web-build /web/build/web /app/web
 WORKDIR /app

@@ -1,6 +1,5 @@
-import 'package:animations/animations.dart';
+import '../struct/ledgerBackup.dart';
 import 'package:cashew_selfhosted/colors.dart';
-import 'package:cashew_selfhosted/database/initializeDefaultDatabase.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/main.dart';
@@ -11,7 +10,6 @@ import 'package:cashew_selfhosted/pages/addCategoryPage.dart';
 import 'package:cashew_selfhosted/pages/addObjectivePage.dart';
 import 'package:cashew_selfhosted/pages/addTransactionPage.dart';
 import 'package:cashew_selfhosted/pages/addWalletPage.dart';
-import 'package:cashew_selfhosted/pages/autoTransactionsPageNotifications.dart';
 import 'package:cashew_selfhosted/pages/budgetsListPage.dart';
 import 'package:cashew_selfhosted/pages/editAssociatedTitlesPage.dart';
 import 'package:cashew_selfhosted/pages/editBudgetPage.dart';
@@ -38,17 +36,13 @@ import 'package:cashew_selfhosted/struct/selfHostedClient.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/widgets/accountAndBackup.dart';
 import 'package:cashew_selfhosted/widgets/bottomNavBar.dart';
-import 'package:cashew_selfhosted/widgets/button.dart';
 import 'package:cashew_selfhosted/widgets/categoryIcon.dart';
 import 'package:cashew_selfhosted/widgets/fab.dart';
 import 'package:cashew_selfhosted/widgets/framework/popupFramework.dart';
 import 'package:cashew_selfhosted/widgets/iconButtonScaled.dart';
-import 'package:cashew_selfhosted/widgets/importDB.dart';
-import 'package:cashew_selfhosted/widgets/moreIcons.dart';
 import 'package:cashew_selfhosted/widgets/navigationSidebar.dart';
 import 'package:cashew_selfhosted/widgets/notificationsSettings.dart';
 import 'package:cashew_selfhosted/widgets/openBottomSheet.dart';
-import 'package:cashew_selfhosted/widgets/openContainerNavigation.dart';
 import 'package:cashew_selfhosted/widgets/openPopup.dart';
 import 'package:cashew_selfhosted/widgets/openSnackbar.dart';
 import 'package:cashew_selfhosted/widgets/outlinedButtonStacked.dart';
@@ -60,8 +54,6 @@ import 'package:cashew_selfhosted/struct/initializeNotifications.dart';
 import 'package:cashew_selfhosted/widgets/globalLoadingProgress.dart';
 import 'package:cashew_selfhosted/widgets/globalSnackbar.dart';
 import 'package:cashew_selfhosted/pages/editCategoriesPage.dart';
-import 'package:cashew_selfhosted/struct/upcomingTransactionsFunctions.dart';
-import 'package:cashew_selfhosted/widgets/tappable.dart';
 import 'package:cashew_selfhosted/widgets/transactionEntry/transactionEntry.dart';
 import 'package:cashew_selfhosted/widgets/transactionEntry/transactionLabel.dart';
 import 'package:cashew_selfhosted/widgets/util/checkWidgetLaunch.dart';
@@ -314,14 +306,7 @@ Future<bool> runAllCloudFunctions(BuildContext context,
   errorSigningInDuringCloud = false;
   try {
     loadingIndeterminateKey.currentState?.setVisibility(true);
-    await runForceSignIn(context);
-    // The row-level change feed -- the only sync mechanism there is, since the
-    // whole-database exchange it replaced was removed.
-    // See specs/04-stage-2-instant-sync.md.
     await runLiveSyncCycle();
-    loadingIndeterminateKey.currentState?.setVisibility(true);
-    await createBackupInBackground(context);
-    loadingIndeterminateKey.currentState?.setVisibility(true);
     await getExchangeRates();
   } catch (e) {
     print("Error running sync functions on load: " + e.toString());
@@ -406,15 +391,19 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
           Theme.of(context).extension<AppColors>(),
           Theme.of(context).brightness));
 
-      bool isDatabaseCorruptedPopupShown = openDatabaseCorruptedPopup(context);
-      if (isDatabaseCorruptedPopupShown) return;
-
+      if (mounted && ledgerState.value == ConnectionStateLedger.ready) {
+        LedgerBackups().autoBackupIfDue().catchError((Object error) {
+          if (mounted) {
+            openSnackbar(SnackbarMessage(title: 'backup-operation-failed'.tr()));
+          }
+        });
+      }
       await initializeNotificationsPlatform();
 
-      bool isChangelogShown = showChangelog(context);
+      showChangelog(context);
 
       await setDailyNotifications(context);
-      await initializeDefaultDatabase();
+
       runNotificationPayLoads(context);
       runQuickActionsPayLoads(context);
       initializeLocalizedMonthNames();
@@ -423,45 +412,8 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
         await runAllCloudFunctions(context);
       }
 
-      // Do this after cloud functions attempt (i.e. if user is not signed in we can show it)
-      if (isChangelogShown == false) {
-        openBackupReminderPopupCheck(context);
-      }
-
-      // Mark subscriptions as paid AFTER syncing with cloud
-      // Maybe another device already marked them as paid
-      await markSubscriptionsAsPaid(context);
-      await markUpcomingAsPaid();
-
-      // Should do this after syncing and after the subscriptions/upcoming transactions auto paid for
-      // The upcoming transactions may have been modified after a sync
       await setUpcomingNotifications(context);
-
-      await database.deleteWanderingTransactions();
-      await database.deleteWanderingTitles();
-      await database.fixDuplicateAssociatedTitles();
-
       entireAppLoaded = true;
-
-      print("Entire app loaded");
-
-      database.watchAllForAutoSync().listen((event) {
-        // Must be logged in to perform an automatic sync - selfHostedSession != null
-        // If we remove this, it will ask the user to login though - but it can be annoying
-        // Users can visually see the last time of sync, especially on web where sign-in is not automatic,
-        // so it shouldn't be an issue
-        if (runningCloudFunctions == false && selfHostedSession != null) {
-          // Debounced push+pull, cheap enough to run on every local change --
-          // unlike the whole-database snapshot it replaced, which was opt-in
-          // behind a setting for that reason.
-          // See specs/04-stage-2-instant-sync.md.
-          triggerLiveSyncDebounced();
-        }
-      });
-
-      // Periodic timer + websocket wake-up for changes made on *other*
-      // devices. Idempotent and safe to call before sign-in -- see
-      // specs/04-stage-2-instant-sync.md.
       startLiveSync();
 
       if (kIsWeb) {

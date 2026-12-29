@@ -33,7 +33,7 @@ notification scanning:
 - `lib/pages/addEmailTemplate.dart` — the template editor itself.
 
 So a replacement only needs a **message source**. The parsing, storage, editing and
-transaction-queueing halves already exist and are provider-neutral.
+transaction editor can be reused. Every resulting financial write must use the [online ledger](../01-online-ledger.md).
 
 ## 3. What a replacement needs
 
@@ -43,32 +43,30 @@ Speak IMAP directly to whatever mail server the user already has, with no third 
   filter so the app fetches a narrow slice rather than all mail.
 - Fetch: `SEARCH` for unseen messages matching the filter, `FETCH` body text, hand each to the existing
   template matcher. Never delete; marking read should be opt-in, as it was with Gmail.
-- Credentials go in app settings like the WebDAV backup target's do (`lib/struct/webdavClient.dart` is
-  the closest existing precedent — hand-rolled protocol client, no new dependency, configured entirely
-  client-side).
+- Keep mail credentials separate from the shared scanner templates and personal display preferences. Store connection credentials locally and independently of shared financial data.
 
 ## 4. Constraints and open questions
 
-- **Local-first (`01-local-first-invariant.md`)**: scanning must stay a background, best-effort action.
+- **Mail connection.** Scanning is a background, best-effort action.
   An unreachable mail server pauses scanning; it never blocks launch or any user flow.
-- **The server stays out of it.** Same rule as WebDAV backup: the app talks to the mail host directly.
-  Do not add a mail client to `/server`.
+- **The server stays out of it.** The app talks to the mail host directly. Do not add a mail client
+  to `/server`.
 - **Web builds cannot do this.** IMAP is a raw TCP protocol and a browser cannot open one. Either the
   feature is Android-only (the same platform restriction notification scanning already has), or it
   needs a server-side fetcher — which contradicts the point above. Decide before building.
   This is the main reason the work wasn't attempted inline with the Google removal.
-- **Dependency question.** A hand-rolled IMAP client is considerably more protocol than the WebDAV one
-  (IMAP is stateful and its grammar is awkward). Using `enough_mail` is the realistic alternative and
+- **Dependency question.** IMAP is stateful and its grammar is awkward. Using `enough_mail` is the
+  realistic alternative and
   would be the first non-trivial new dependency in a while — worth an explicit decision rather than a
   drive-by `pub add`.
-- **Password storage.** Mail passwords are higher-value than the WebDAV ones already stored in app
-  settings. Consider app-specific passwords / OAuth-less providers only, and say so in the UI.
+- **Password storage.** Mail passwords are sensitive credentials. Consider app-specific passwords /
+  OAuth-less providers only, and say so in the UI.
 
 ## 5. Acceptance criteria
 
 - A template built from a real receipt email creates the right transaction, with the same editor flow
   the notification path uses today.
-- No mail credentials leave the device, and nothing about this reaches `/server`.
-- Airplane-mode test still passes with scanning configured (`01-local-first-invariant.md`).
+- Only the configured mail host receives mail credentials. The ledger receives confirmed financial changes and shared template settings.
+- A failed mail connection leaves an available ledger usable. A failed ledger connection blocks financial writes, including scanned entries.
 - Turning the feature off leaves the `scannerTemplates` rows intact, so notification scanning is
   unaffected.

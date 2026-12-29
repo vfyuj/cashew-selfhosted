@@ -1216,6 +1216,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
     // Want these times to be the same so we know the pairing of balance corrections
     DateTime selectedDateTimeSetToNow = selectedDateTime ?? DateTime.now();
 
+    await database.transaction(() async {
     String? transactionPk = await createCorrectionTransaction(
       enteredAmount *
           getAmountRatioWalletTransferTo(allWallets, walletTo!.walletPk),
@@ -1229,7 +1230,8 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
           : selectedTitle,
     );
 
-    await createCorrectionTransaction(
+    if (transactionPk == null) throw StateError("error-saving".tr());
+    final second = await createCorrectionTransaction(
       objectiveLoanPk: widget.initialObjectiveLoanPk,
       pairedTransactionFk: transactionPk,
       enteredAmount *
@@ -1243,6 +1245,8 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
               (isNegative == false ? "transfer-out".tr() : "transfer-in".tr()))
           : selectedTitle,
     );
+    if (second == null) throw StateError("error-saving".tr());
+    });
     // Deal with transfer fee
     // if (transferFee != 0) {
     //   String transferFeeNote = "transfer-fee".tr() +

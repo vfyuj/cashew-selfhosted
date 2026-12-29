@@ -25,7 +25,7 @@ class WatchAllWallets extends StatelessWidget {
   }
 }
 
-final selectedWalletPkController = StreamController<SelectedWalletPk>();
+final selectedWalletPkController = StreamController<SelectedWalletPk>.broadcast();
 
 class WatchSelectedWalletPk extends StatelessWidget {
   const WatchSelectedWalletPk({required this.child, super.key});

@@ -13,8 +13,8 @@ deliberate, not drift; see [storage.md](storage.md).
 
 | Route | Auth | Scope | Behaviour |
 |---|---|---|---|
-| `GET /health` | none | — | `{"status":"ok","version":"1.0.0-beta.N"}`. Version read from the served web build — how a redeploy is confirmed. |
-| `GET /sync-stream` | first message | dataset | WebSocket wake-up. See below. |
+| `GET /health` | none | — | `{"status":"ok","version":"1.4.4"}` for example. The Web release name is omitted in API-only mode. |
+| `GET /sync-stream` | first message | dataset or user | Wake-up for a household commit or a personal preference change. |
 | `GET /auth/setup-state` | none | — | `{"needsSetup": <instance has zero users>}`. |
 | `POST /auth/setup` | none | — | Creates the first account, which becomes administrator. `409` once any account exists. Rate-limited. |
 | `POST /auth/login` | none | — | `{email, password}` → session. `401` on bad credentials. Rate-limited. |
@@ -23,9 +23,14 @@ deliberate, not drift; see [storage.md](storage.md).
 | `GET /auth/me` | session | user | The caller's own account JSON. |
 | `PATCH /auth/me` | session | user | `{name?, email?}`. `400` if neither, `409` if the email is taken. |
 | `POST /auth/me/password` | session | user | `{currentPassword, newPassword}` → a fresh session. Signs out every other device. `422` (not `401`) if the current password is wrong. |
-| `POST /sync/push` | session | dataset | Row-level changes up. See below. |
-| `GET /sync/pull` | session | dataset | Row-level changes down. See below. |
-| `POST /sync/reset` | session | dataset | Drops the dataset's change feed. See below. |
+| `GET /ledger` | session | dataset + caller | Consistent snapshot and own profile. Pass `since` to omit unchanged tables. Legacy datasets require verified migration. |
+| `POST /ledger/commands` | session | dataset | Atomic changes with requestId and expected revision. 409 on mismatch. |
+| `GET /ledger/commands/<id>` | session | dataset + caller | Check the outcome of a command after a lost response. |
+| `GET /me/preferences` | session | user | Current profile and field versions. |
+| `PATCH /me/preferences` | session | user | Update only supplied keys using expected versions. |
+| `POST /sync/push` | session | dataset | Legacy only. Row-level changes up. Returns `410` after ledger initialization. |
+| `GET /sync/pull` | session | dataset | Legacy only. Row-level changes down. Returns `410` after ledger initialization. |
+| `POST /sync/reset` | session | dataset | Legacy only. Drops the dataset's change feed. Returns `410` after ledger initialization. |
 | `GET /backup/list` | session | **user** | `[{filename, modifiedTime, size}]`. |
 | `PUT /backup/<filename>` | session | **user** | Uploads a backup (binary body). |
 | `GET /backup/<filename>` | session | **user** | Downloads it. `404` if absent. |
@@ -69,7 +74,17 @@ compiled Flutter build (`web_handler.dart`). One origin, one port, so there is n
 Opaque random strings, stored sha256-hashed. The client sends the raw token as a `Bearer` header;
 `refresh` extends expiry and returns the same or a new token. See [auth.md](auth.md).
 
-## `POST /sync/push`
+## Ledger compatibility
+
+The [ledger runbook](ledger.md) describes the current protocol. A dataset with earlier feed
+state requires migration. Once a ledger exists, legacy push, pull and reset return `410`.
+The socket still delivers wake-ups for committed ledger writes and private preference changes.
+With `LEDGER_READ_ONLY=true` the server process rejects non-GET requests with `503` except
+login, refresh and logout.
+
+## Legacy feed before ledger initialization
+
+### `POST /sync/push`
 
 ```jsonc
 { "deviceId": "...", "changes": [
@@ -86,7 +101,7 @@ counts as a conflict and is dropped; one with an equal timestamp is a no-op unle
 differs. Peers are woken only when something actually changed — see [sync.md](sync.md) for why that
 matters.
 
-## `GET /sync/pull?since=<seq>&limit=<n>`
+### `GET /sync/pull?since=<seq>&limit=<n>`
 
 `limit` defaults to 500, clamped to 1–2000. →
 `{"changes": [...], "nextCursor": <seq>, "hasMore": <bool>, "serverTime": <epoch ms>}`, ordered by
@@ -96,7 +111,7 @@ matters.
 retains. The client resumes from `minRetainedSeq` and rewinds its push cursor to zero, so its whole
 local database goes back up — see [../app/sync-client.md](../app/sync-client.md).
 
-## `POST /sync/reset`
+### `POST /sync/reset`
 
 Deletes the dataset's `sync_records` and parks `min_retained_seq` on top of `next_seq`, so every
 other device's next pull gets the `409` above and rebootstraps. → `{"minRetainedSeq": <n>}`.
@@ -111,9 +126,7 @@ with its first message — `{"type":"auth","token":"<sessionToken>"}` — and ne
 parameter, which would land the token in reverse-proxy logs. The server replies `{"type":"ready"}`,
 or closes with code `4001`.
 
-Afterwards the server only ever sends `{"type":"changed"}`, carrying no data: the client's sole
-reaction is an ordinary pull, so a dropped, duplicated or reordered message cannot lose or
-double-apply anything. Ping interval 30s.
+After authentication, `{"type":"changed"}` carries no financial data. The online client refreshes `GET /ledger`. Shared commits wake the dataset and preference changes wake the user's sessions. Active clients also poll every five seconds. The socket ping interval is 30 seconds.
 
 ## Deleting an account
 
