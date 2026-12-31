@@ -28,6 +28,7 @@ import 'package:cashew_selfhosted/widgets/restartApp.dart';
 import 'package:cashew_selfhosted/struct/customDelayedCurve.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cashew_selfhosted/colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
@@ -69,6 +70,11 @@ void main() async {
     iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
         .compareTo((b.mostLikelyCategoryName ?? b.icon)));
     setHighRefreshRate();
+    // Draw behind the system bars. Flutter only defaults to this when targetSdk
+    // is 35+, and ours is 34. The bars are made transparent in styles.xml.
+    if (getPlatform(ignoreEmulation: true) == PlatformOS.isAndroid) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     runApp(
       InitializeLocalizations(
         child: RestartApp(
