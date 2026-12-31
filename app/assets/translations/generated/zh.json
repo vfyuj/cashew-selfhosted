@@ -1,4 +1,6 @@
 {
+  "changelog-2-1-0-account-title": "与银行核对账户",
+  "changelog-2-1-0-account-body": "现在打开账户会直接显示其交易，余额始终可见，搜索位于顶部栏。我们已将周期、摘要和图表移出此页面；您可以在“所有支出”中找到它们，并按账户筛选。",
   "changelog-2-0-0-online-title": "全家共用一份已确认的账本",
   "changelog-2-0-0-online-body": "现在每笔财务变更都会先由服务器确认，再显示在应用中，让家庭成员看到相同的余额。",
   "changelog-2-0-0-backup-title": "设置中的备份功能",

@@ -341,7 +341,7 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
     SubscriptionsPage(key: subscriptionsPageStateKey), //5
     NotificationsPage(), //6
     WalletDetailsPage(
-        key: walletDetailsAllSpendingPageStateKey, wallet: null), //7
+        key: walletDetailsAllSpendingPageStateKey), //7
     AccountsPage(key: accountsPageStateKey), // 8
     EditWalletsPage(), //9
     EditBudgetPage(), //10

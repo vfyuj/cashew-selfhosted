@@ -1,4 +1,6 @@
 {
+  "changelog-2-1-0-account-title": "Check an account against your bank",
+  "changelog-2-1-0-account-body": "An account now opens straight to its transactions, with the balance always in view and search in the top bar. We moved the period, summary and charts out of this page; you'll find them in All Spending, where you can filter by account.",
   "changelog-2-0-0-online-title": "One confirmed household ledger",
   "changelog-2-0-0-online-body": "We now confirm each financial change on your server before showing it, so household members see the same balances.",
   "changelog-2-0-0-backup-title": "Backups in Settings",

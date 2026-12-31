@@ -2,7 +2,6 @@ import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/pages/addBudgetPage.dart';
 import 'package:cashew_selfhosted/pages/addTransactionPage.dart';
-import 'package:cashew_selfhosted/pages/addWalletPage.dart';
 import 'package:cashew_selfhosted/pages/creditDebtTransactionsPage.dart';
 import 'package:cashew_selfhosted/pages/homePage/homePageLineGraph.dart';
 import 'package:cashew_selfhosted/pages/homePage/homePageNetWorth.dart';
@@ -85,37 +84,11 @@ DateTimeRange? getDateTimeRangeForPassedSearchFilters(
   );
 }
 
-class WatchedWalletDetailsPage extends StatelessWidget {
-  const WatchedWalletDetailsPage({required this.walletPk, super.key});
-  final String walletPk;
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<TransactionWallet>(
-      stream: database.getWallet(walletPk),
-      builder: (context, snapshot) {
-        if (snapshot.hasData) {
-          Color? accentColor = HexColor(snapshot.data?.colour);
-          return CustomColorTheme(
-            accentColor: snapshot.data?.colour == null ? null : accentColor,
-            child: WalletDetailsPage(
-              wallet: snapshot.data,
-            ),
-          );
-        }
-        return SizedBox.shrink();
-      },
-    );
-  }
-}
-
 bool categoryIsSelectedOnAllSpending = false;
 
 class WalletDetailsPage extends StatefulWidget {
-  final TransactionWallet? wallet;
   final SearchFilters? initialSearchFilters;
-  const WalletDetailsPage(
-      {required this.wallet, this.initialSearchFilters, Key? key})
-      : super(key: key);
+  const WalletDetailsPage({this.initialSearchFilters, super.key});
 
   @override
   State<WalletDetailsPage> createState() => WalletDetailsPageState();
@@ -123,18 +96,14 @@ class WalletDetailsPage extends StatefulWidget {
 
 class WalletDetailsPageState extends State<WalletDetailsPage>
     with SingleTickerProviderStateMixin {
-  late String listID = widget.wallet == null
-      ? "All Spending Summary"
-      : widget.wallet!.walletPk.toString() + " Wallet Summary";
+  final String listID = "All Spending Summary";
   GlobalKey<PageFrameworkState> pageState = GlobalKey();
   SearchFilters? searchFilters;
   late ScrollController _scrollController = ScrollController();
   late TabController _tabController = TabController(
-    length: widget.wallet == null ? 2 : 1,
+    length: 2,
     vsync: this,
-    initialIndex: widget.wallet == null
-        ? (appStateSettings["allSpendingLastPage"] == 1 ? 1 : 0)
-        : 0,
+    initialIndex: appStateSettings["allSpendingLastPage"] == 1 ? 1 : 0,
   );
 
   DateTimeRange? selectedDateTimeRange;
@@ -154,7 +123,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
     if (widget.initialSearchFilters != null) {
       searchFilters = widget.initialSearchFilters;
       selectedDateTimeRange = widget.initialSearchFilters?.dateTimeRange;
-    } else if (widget.wallet == null) {
+    } else {
       allSpendingHistoryDismissedPremium = false;
       searchFilters?.loadFilterString(
         appStateSettings["allSpendingSetFiltersString"],
@@ -202,7 +171,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
   }
 
   void selectAllSpendingFilters() async {
-    if (widget.wallet == null && searchFilters != null) {
+    if (searchFilters != null) {
       await openBottomSheet(
         context,
         PopupFramework(
@@ -265,20 +234,6 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
           selectedDateTimeRange: selectedDateTimeRange),
       forceSetDateTimeRange: true,
     );
-
-    List<String>? walletPks =
-        widget.wallet == null ? null : [widget.wallet?.walletPk ?? ""];
-
-    // if (widget.wallet == null &&
-    //     appStateSettings["allSpendingAllWallets"] == false) {
-    //   walletPks = [];
-    //   for (TransactionWallet wallet in Provider.of<AllWallets>(context).list) {
-    //     if ((wallet.homePageWidgetDisplay ?? [])
-    //         .contains(HomePageWidgetDisplay.AllSpending)) {
-    //       walletPks.add(wallet.walletPk);
-    //     }
-    //   }
-    // }
 
     List<Widget> historyTabPage = [
       AllSpendingPastSpendingGraph(
@@ -498,8 +453,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
       padding: EdgeInsetsDirectional.symmetric(
           horizontal: getHorizontalPaddingConstrained(
                 context,
-                enabled: enableDoubleColumn(context) == false &&
-                    widget.wallet == null,
+                enabled: enableDoubleColumn(context) == false,
               ) +
               13),
       child: IncomeExpenseTabSelector(
@@ -608,26 +562,24 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
       ),
     );
 
-    Widget appliedFilterChipsWidget =
-        searchFilters != null && widget.wallet == null
-            ? Padding(
-                padding: EdgeInsetsDirectional.symmetric(
-                  horizontal: getHorizontalPaddingConstrained(
-                    context,
-                    enabled: enableDoubleColumn(context) == false &&
-                        widget.wallet == null,
-                  ),
-                ),
-                child: AppliedFilterChips(
-                  padding: EdgeInsetsDirectional.only(top: 10),
-                  searchFilters: searchFilters!,
-                  openFiltersSelection: () {
-                    selectAllSpendingFilters();
-                  },
-                  clearSearchFilters: clearSearchFilters,
-                ),
-              )
-            : SizedBox.shrink();
+    Widget appliedFilterChipsWidget = searchFilters != null
+        ? Padding(
+            padding: EdgeInsetsDirectional.symmetric(
+              horizontal: getHorizontalPaddingConstrained(
+                context,
+                enabled: enableDoubleColumn(context) == false,
+              ),
+            ),
+            child: AppliedFilterChips(
+              padding: EdgeInsetsDirectional.only(top: 10),
+              searchFilters: searchFilters!,
+              openFiltersSelection: () {
+                selectAllSpendingFilters();
+              },
+              clearSearchFilters: clearSearchFilters,
+            ),
+          )
+        : SizedBox.shrink();
 
     Widget totalNetContainer = Padding(
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 13),
@@ -635,31 +587,14 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
         padding: EdgeInsetsDirectional.symmetric(
             horizontal: getHorizontalPaddingConstrained(
           context,
-          enabled:
-              enableDoubleColumn(context) == false && widget.wallet == null,
+          enabled: enableDoubleColumn(context) == false,
         )),
         child: TransactionsAmountBox(
           onLongPress: () {
-            if (widget.wallet == null) {
-              selectAllSpendingPeriod();
-            }
+            selectAllSpendingPeriod();
           },
-          label:
-              widget.wallet != null ? "account-total".tr() : "net-total".tr(),
-          getTextColor: appStateSettings["netTotalsColorful"] != true
-              ? null
-              : (double amount) {
-                  double? roundedWalletWithTotal = (double.tryParse(
-                      absoluteZero(amount)
-                          .toStringAsFixed(widget.wallet?.decimals ?? 2)));
-                  return appStateSettings["netTotalsColorful"] == true
-                      ? (roundedWalletWithTotal == 0
-                          ? getColor(context, "black")
-                          : amount > 0
-                              ? getColor(context, "incomeAmount")
-                              : getColor(context, "expenseAmount"))
-                      : getColor(context, "black");
-                },
+          label: "net-total".tr(),
+          getTextColor: (double amount) => getNetTotalColor(context, amount),
           absolute: false,
           currencyKey: Provider.of<AllWallets>(context)
               .indexedByPk[appStateSettings["selectedWalletPk"]]
@@ -668,26 +603,18 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
             isIncome: null,
             allWallets: Provider.of<AllWallets>(context),
             cycleSettingsExtension: "",
-            // When wallet type is normal, forcefully show all time for net-spending
-            followCustomPeriodCycle: widget.wallet == null ? true : false,
-            searchFilters: widget.wallet != null
-                ? SearchFilters().copyWith(walletPks: walletPks)
-                : (searchFilters ?? SearchFilters())
-                    .copyWith(walletPks: walletPks),
+            followCustomPeriodCycle: true,
+            searchFilters: searchFilters ?? SearchFilters(),
             forcedDateTimeRange: selectedDateTimeRange,
           ),
           textColor: getColor(context, "black"),
           openPage: TransactionsSearchPage(
-            initialFilters: widget.wallet != null
-                ? SearchFilters().copyWith(walletPks: walletPks)
-                : (searchFilters == null ? SearchFilters() : searchFilters)
-                    ?.copyWith(
-                    dateTimeRange: getDateTimeRangeForPassedSearchFilters(
-                      cycleSettingsExtension: "",
-                      selectedDateTimeRange: selectedDateTimeRange,
-                    ),
-                    walletPks: walletPks,
-                  ),
+            initialFilters: (searchFilters ?? SearchFilters()).copyWith(
+              dateTimeRange: getDateTimeRangeForPassedSearchFilters(
+                cycleSettingsExtension: "",
+                selectedDateTimeRange: selectedDateTimeRange,
+              ),
+            ),
           ),
         ),
       ),
@@ -702,43 +629,16 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
         child: Column(
           children: [
             SizedBox(height: 10),
-            if (widget.wallet == null)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(bottom: 13),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Expanded(child: totalNetContainer),
-                  ],
-                ),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: 13),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Expanded(child: totalNetContainer),
+                ],
               ),
-            if (widget.wallet != null)
-              Padding(
-                padding: EdgeInsetsDirectional.symmetric(
-                    horizontal: 13 + getHorizontalPaddingConstrained(context)),
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(bottom: 13),
-                      child: selectedTabCurrent,
-                    ),
-                    // TipBox(
-                    //   padding: const EdgeInsetsDirectional.only(bottom: 13),
-                    //   onTap: () {
-                    //     pushRoute(
-                    //       context,
-                    //       WalletDetailsPage(
-                    //         wallet: null,
-                    //       ),
-                    //     );
-                    //   },
-                    //   text: "view-all-spending-page-tip".tr(),
-                    //   settingsString: "allSpendingPageTip",
-                    // ),
-                  ],
-                ),
-              ),
+            ),
             Padding(
               padding: const EdgeInsetsDirectional.only(
                   bottom: 13, start: 13, end: 13),
@@ -746,9 +646,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                 padding: EdgeInsetsDirectional.symmetric(
                     horizontal: getHorizontalPaddingConstrained(
                   context,
-                  enabled: (enableDoubleColumn(context) == false &&
-                          widget.wallet == null) ||
-                      widget.wallet != null,
+                  enabled: enableDoubleColumn(context) == false,
                 )),
                 child: Container(
                   decoration: BoxDecoration(
@@ -762,43 +660,6 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                       mainAxisSize: MainAxisSize.max,
                       children: [
                         SizedBox(height: 10),
-                        if (widget.wallet != null)
-                          AmountSpentEntryRow(
-                            hide: getDateTimeRangeForPassedSearchFilters(
-                                    cycleSettingsExtension: "",
-                                    selectedDateTimeRange:
-                                        selectedDateTimeRange) ==
-                                null,
-                            openPage: TransactionsSearchPage(
-                              initialFilters: (searchFilters == null
-                                      ? SearchFilters()
-                                      : searchFilters)
-                                  ?.copyWith(
-                                dateTimeRange:
-                                    getDateTimeRangeForPassedSearchFilters(
-                                        cycleSettingsExtension: "",
-                                        selectedDateTimeRange:
-                                            selectedDateTimeRange),
-                                walletPks: walletPks,
-                              ),
-                            ),
-                            absolute: false,
-                            textColor: getColor(context, "black"),
-                            label: "net-total".tr(),
-                            totalWithCountStream:
-                                database.watchTotalWithCountOfWallet(
-                              isIncome: null,
-                              allWallets: Provider.of<AllWallets>(context),
-                              cycleSettingsExtension: "",
-                              followCustomPeriodCycle: true,
-                              searchFilters: widget.wallet != null
-                                  ? SearchFilters()
-                                      .copyWith(walletPks: walletPks)
-                                  : (searchFilters ?? SearchFilters())
-                                      .copyWith(walletPks: walletPks),
-                              forcedDateTimeRange: selectedDateTimeRange,
-                            ),
-                          ),
                         AmountSpentEntryRow(
                           forceShow: true,
                           openPage: TransactionsSearchPage(
@@ -811,7 +672,6 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                       cycleSettingsExtension: "",
                                       selectedDateTimeRange:
                                           selectedDateTimeRange),
-                              walletPks: walletPks,
                               expenseIncome: [ExpenseIncome.expense],
                             ),
                           ),
@@ -821,10 +681,9 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                               database.watchTotalWithCountOfWallet(
                             isIncome: false,
                             allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
+                            followCustomPeriodCycle: true,
                             cycleSettingsExtension: "",
-                            searchFilters: (searchFilters ?? SearchFilters())
-                                .copyWith(walletPks: walletPks),
+                            searchFilters: searchFilters ?? SearchFilters(),
                             forcedDateTimeRange: selectedDateTimeRange,
                             onlyIncomeAndExpense: true,
                           ),
@@ -841,7 +700,6 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                       cycleSettingsExtension: "",
                                       selectedDateTimeRange:
                                           selectedDateTimeRange),
-                              walletPks: walletPks,
                               expenseIncome: [ExpenseIncome.income],
                             ),
                           ),
@@ -851,10 +709,9 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                               database.watchTotalWithCountOfWallet(
                             isIncome: true,
                             allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
+                            followCustomPeriodCycle: true,
                             cycleSettingsExtension: "",
-                            searchFilters: (searchFilters ?? SearchFilters())
-                                .copyWith(walletPks: walletPks),
+                            searchFilters: searchFilters ?? SearchFilters(),
                             forcedDateTimeRange: selectedDateTimeRange,
                             onlyIncomeAndExpense: true,
                           ),
@@ -871,7 +728,6 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                         cycleSettingsExtension: "",
                                         selectedDateTimeRange:
                                             selectedDateTimeRange),
-                                walletPks: walletPks,
                                 objectiveLoanPks: [null],
                               );
                               return AmountSpentEntryRow(
@@ -885,8 +741,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                 totalWithCountStream: database
                                     .watchTotalCountOfTransactionsWithSearchFilters(
                                   allWallets: Provider.of<AllWallets>(context),
-                                  followCustomPeriodCycle:
-                                      widget.wallet == null,
+                                  followCustomPeriodCycle: true,
                                   cycleSettingsExtension: "",
                                   searchFilters: rowFilters,
                                   forcedDateTimeRange: selectedDateTimeRange,
@@ -894,8 +749,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                               );
                             }),
                         AmountSpentEntryRow(
-                          openPage: widget.wallet == null &&
-                                  searchFilters?.isClear() == true &&
+                          openPage: searchFilters?.isClear() == true &&
                                   selectedDateTimeRange == null
                               ? CreditDebtTransactions(isCredit: true)
                               : TransactionsSearchPage(
@@ -908,7 +762,6 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                             cycleSettingsExtension: "",
                                             selectedDateTimeRange:
                                                 selectedDateTimeRange),
-                                    walletPks: walletPks,
                                     transactionTypes: [
                                       TransactionSpecialType.credit
                                     ],
@@ -922,10 +775,9 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                               database.watchTotalWithCountOfCreditDebt(
                             isCredit: true,
                             allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
+                            followCustomPeriodCycle: true,
                             cycleSettingsExtension: "",
-                            searchFilters: (searchFilters ?? SearchFilters())
-                                .copyWith(walletPks: walletPks),
+                            searchFilters: searchFilters ?? SearchFilters(),
                             forcedDateTimeRange: selectedDateTimeRange,
                             selectedTab: null,
                           ),
@@ -933,17 +785,15 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                               .watchTotalWithCountOfCreditDebtLongTermLoansOffset(
                             isCredit: true,
                             allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
+                            followCustomPeriodCycle: true,
                             cycleSettingsExtension: "",
-                            searchFilters: (searchFilters ?? SearchFilters())
-                                .copyWith(walletPks: walletPks),
+                            searchFilters: searchFilters ?? SearchFilters(),
                             forcedDateTimeRange: selectedDateTimeRange,
                             selectedTab: null,
                           ),
                         ),
                         AmountSpentEntryRow(
-                          openPage: widget.wallet == null &&
-                                  searchFilters?.isClear() == true &&
+                          openPage: searchFilters?.isClear() == true &&
                                   selectedDateTimeRange == null
                               ? CreditDebtTransactions(isCredit: false)
                               : TransactionsSearchPage(
@@ -956,7 +806,6 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                             cycleSettingsExtension: "",
                                             selectedDateTimeRange:
                                                 selectedDateTimeRange),
-                                    walletPks: walletPks,
                                     transactionTypes: [
                                       TransactionSpecialType.debt
                                     ],
@@ -970,10 +819,9 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                               database.watchTotalWithCountOfCreditDebt(
                             isCredit: false,
                             allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
+                            followCustomPeriodCycle: true,
                             cycleSettingsExtension: "",
-                            searchFilters: (searchFilters ?? SearchFilters())
-                                .copyWith(walletPks: walletPks),
+                            searchFilters: searchFilters ?? SearchFilters(),
                             forcedDateTimeRange: selectedDateTimeRange,
                             selectedTab: null,
                           ),
@@ -981,17 +829,15 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                               .watchTotalWithCountOfCreditDebtLongTermLoansOffset(
                             isCredit: false,
                             allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
+                            followCustomPeriodCycle: true,
                             cycleSettingsExtension: "",
-                            searchFilters: (searchFilters ?? SearchFilters())
-                                .copyWith(walletPks: walletPks),
+                            searchFilters: searchFilters ?? SearchFilters(),
                             forcedDateTimeRange: selectedDateTimeRange,
                             selectedTab: null,
                           ),
                         ),
                         AmountSpentEntryRow(
-                          openPage: widget.wallet == null &&
-                                  searchFilters?.isClear() == true &&
+                          openPage: searchFilters?.isClear() == true &&
                                   selectedDateTimeRange == null
                               ? UpcomingOverdueTransactions(
                                   overdueTransactions: false)
@@ -1017,7 +863,6 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                                       selectedDateTimeRange,
                                                 )?.end,
                                               ),
-                                    walletPks: walletPks,
                                     transactionTypes: [
                                       TransactionSpecialType.upcoming,
                                       TransactionSpecialType.repetitive,
@@ -1033,17 +878,14 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                               database.watchTotalWithCountOfUpcomingOverdue(
                             isOverdueTransactions: false,
                             allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
+                            followCustomPeriodCycle: true,
                             cycleSettingsExtension: "",
-                            searchFilters: searchFilters?.copyWith(
-                              walletPks: walletPks,
-                            ),
+                            searchFilters: searchFilters,
                             forcedDateTimeRange: selectedDateTimeRange,
                           ),
                         ),
                         AmountSpentEntryRow(
-                          openPage: widget.wallet == null &&
-                                  searchFilters?.isClear() == true &&
+                          openPage: searchFilters?.isClear() == true &&
                                   selectedDateTimeRange == null
                               ? UpcomingOverdueTransactions(
                                   overdueTransactions: true)
@@ -1069,7 +911,6 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                                 )?.start,
                                                 end: DateTime.now(),
                                               ),
-                                    walletPks: walletPks,
                                     transactionTypes: [
                                       TransactionSpecialType.upcoming,
                                       TransactionSpecialType.repetitive,
@@ -1085,11 +926,9 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                               database.watchTotalWithCountOfUpcomingOverdue(
                             isOverdueTransactions: true,
                             allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
+                            followCustomPeriodCycle: true,
                             cycleSettingsExtension: "",
-                            searchFilters: searchFilters?.copyWith(
-                              walletPks: walletPks,
-                            ),
+                            searchFilters: searchFilters,
                             forcedDateTimeRange: selectedDateTimeRange,
                           ),
                         ),
@@ -1100,105 +939,18 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                 ),
               ),
             ),
-            // Padding(
-            //   padding: const EdgeInsetsDirectional.only(bottom: 13, start: 13, end: 13),
-            //   child: Padding(
-            //     padding: EdgeInsetsDirectional.symmetric(
-            //       horizontal: getHorizontalPaddingConstrained(context),
-            //     ),
-            //     child: Row(
-            //       crossAxisAlignment: CrossAxisAlignment.center,
-            //       mainAxisAlignment: MainAxisAlignment.center,
-            //       children: [
-            //         Expanded(
-            //           child: TransactionsAmountBox(
-            //             onLongPress: () {
-            //               selectAllSpendingPeriod();
-            //             },
-            //             label: "expense".tr(),
-            //             textColor: getColor(context, "expenseAmount"),
-            //             totalWithCountStream:
-            //                 database.watchTotalWithCountOfWallet(
-            //               isIncome: false,
-            //               allWallets: Provider.of<AllWallets>(context),
-            //               followCustomPeriodCycle: widget.wallet == null,
-            //               cycleSettingsExtension: "",
-            //               searchFilters: (searchFilters ?? SearchFilters())
-            //                   .copyWith(walletPks: walletPks),
-            //               forcedDateTimeRange: selectedDateTimeRange,
-            //               onlyIncomeAndExpense: true,
-            //             ),
-            //             openPage: TransactionsSearchPage(
-            //               initialFilters: (searchFilters == null
-            //                       ? SearchFilters()
-            //                       : searchFilters)
-            //                   ?.copyWith(
-            //                 dateTimeRange:
-            //                     getDateTimeRangeForPassedSearchFilters(
-            //                         cycleSettingsExtension: "",
-            //                         selectedDateTimeRange:
-            //                             selectedDateTimeRange),
-            //                 walletPks: walletPks,
-            //                 expenseIncome: [ExpenseIncome.expense],
-            //               ),
-            //             ),
-            //           ),
-            //         ),
-            //         SizedBox(width: 13),
-            //         Expanded(
-            //           child: TransactionsAmountBox(
-            //             onLongPress: () {
-            //               selectAllSpendingPeriod();
-            //             },
-            //             label: "income".tr(),
-            //             textColor: getColor(context, "incomeAmount"),
-            //             totalWithCountStream:
-            //                 database.watchTotalWithCountOfWallet(
-            //               isIncome: true,
-            //               allWallets: Provider.of<AllWallets>(context),
-            //               followCustomPeriodCycle: widget.wallet == null,
-            //               cycleSettingsExtension: "",
-            //               searchFilters: (searchFilters ?? SearchFilters())
-            //                   .copyWith(walletPks: walletPks),
-            //               forcedDateTimeRange: selectedDateTimeRange,
-            //               onlyIncomeAndExpense: true,
-            //             ),
-            //             openPage: TransactionsSearchPage(
-            //               initialFilters: (searchFilters == null
-            //                       ? SearchFilters()
-            //                       : searchFilters)
-            //                   ?.copyWith(
-            //                 dateTimeRange:
-            //                     getDateTimeRangeForPassedSearchFilters(
-            //                         cycleSettingsExtension: "",
-            //                         selectedDateTimeRange:
-            //                             selectedDateTimeRange),
-            //                 walletPks: walletPks,
-            //                 expenseIncome: [ExpenseIncome.income],
-            //               ),
-            //             ),
-            //           ),
-            //         ),
-            //       ],
-            //     ),
-            //   ),
-            // ),
             WalletDetailsLineGraph(
-              walletPks: walletPks,
               followCustomPeriodCycle: true,
               cycleSettingsExtension: "",
-              searchFilters: (searchFilters ?? SearchFilters())
-                  .copyWith(walletPks: walletPks),
+              searchFilters: searchFilters ?? SearchFilters(),
               selectedDateTimeRange: selectedDateTimeRange,
             ),
           ],
         ),
       ),
       WalletDetailsCategorySelection(
-        walletPks: walletPks,
         searchFilters: searchFilters,
         selectedDateTimeRange: selectedDateTimeRange,
-        wallet: widget.wallet,
         listID: listID,
         getDateTimeRangeForPassedSearchFilters: () =>
             getDateTimeRangeForPassedSearchFilters(
@@ -1220,19 +972,15 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
         }
       },
       child: PageFramework(
-        appBarBackgroundColor:
-            enableDoubleColumn(context) == true && widget.wallet == null
-                ? Theme.of(context).colorScheme.secondaryContainer
-                : null,
-        appBarBackgroundColorStart:
-            enableDoubleColumn(context) == true && widget.wallet == null
-                ? Theme.of(context).colorScheme.secondaryContainer
-                : null,
+        appBarBackgroundColor: enableDoubleColumn(context)
+            ? Theme.of(context).colorScheme.secondaryContainer
+            : null,
+        appBarBackgroundColorStart: enableDoubleColumn(context)
+            ? Theme.of(context).colorScheme.secondaryContainer
+            : null,
         dragDownToDismiss: true,
-        dragDownToDismissEnabled:
-            enableDoubleColumn(context) && widget.wallet == null ? false : true,
-        expandedHeight:
-            enableDoubleColumn(context) && widget.wallet == null ? 56 : null,
+        dragDownToDismissEnabled: !enableDoubleColumn(context),
+        expandedHeight: enableDoubleColumn(context) ? 56 : null,
         backgroundColor: Theme.of(context).colorScheme.background,
         scrollController: _scrollController,
         key: pageState,
@@ -1245,105 +993,49 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
             ),
           ),
         ),
-        title:
-            widget.wallet == null ? "all-spending".tr() : widget.wallet!.name,
-        capitalizeTitle: widget.wallet == null,
-        actions: enableDoubleColumn(context) && widget.wallet == null
+        title: "all-spending".tr(),
+        actions: enableDoubleColumn(context)
             ? [
                 historySettingsButtonAlwaysShow,
                 selectFiltersButton,
                 SizedBox(width: 20),
               ]
             : [
-                if (widget.wallet != null)
-                  CustomPopupMenuButton(
-                    showButtons: enableDoubleColumn(context),
+                AppBarIconAppear(
+                  scrollController: _scrollController,
+                  child: CustomPopupMenuButton(
+                    showButtons: true,
                     keepOutFirst: true,
                     items: [
+                      // DropdownItemMenu(
+                      //   id: "select-period",
+                      //   label: "select-period-tooltip".tr(),
+                      //   icon: appStateSettings["outlinedIcons"]
+                      //       ? Icons.timelapse_outlined
+                      //       : Icons.timelapse_rounded,
+                      //   action: () async {
+                      //     selectAllSpendingPeriod();
+                      //   },
+                      // ),
                       DropdownItemMenu(
-                        id: "edit-account",
-                        label: "edit-account".tr(),
+                        id: "filters",
+                        label: "filters".tr(),
                         icon: appStateSettings["outlinedIcons"]
-                            ? Icons.edit_outlined
-                            : Icons.edit_rounded,
-                        action: () {
-                          pushRoute(
-                            context,
-                            AddWalletPage(
-                              wallet: widget.wallet,
-                              routesToPopAfterDelete:
-                                  RoutesToPopAfterDelete.All,
-                            ),
-                          );
+                            ? Icons.filter_alt_outlined
+                            : Icons.filter_alt_rounded,
+                        action: () async {
+                          selectAllSpendingFilters();
                         },
-                      ),
-                      DropdownItemMenu(
-                        id: "correct-total-balance",
-                        label: "correct-total-balance".tr(),
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.library_add_outlined
-                            : Icons.library_add_rounded,
-                        action: () {
-                          openBottomSheet(
-                            context,
-                            fullSnap: true,
-                            CorrectBalancePopup(wallet: widget.wallet!),
-                          );
-                        },
-                      ),
-                      DropdownItemMenu(
-                        id: "transfer-balance",
-                        label: "transfer-balance".tr(),
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.compare_arrows_outlined
-                            : Icons.compare_arrows_rounded,
-                        action: () {
-                          openBottomSheet(
-                            context,
-                            fullSnap: true,
-                            TransferBalancePopup(
-                                wallet: widget.wallet!, allowEditWallet: false),
-                          );
-                        },
+                        selected:
+                            searchFilters?.isClear(ignoreDateTimeRange: true) ==
+                                false,
                       ),
                     ],
                   ),
-                if (widget.wallet == null)
-                  AppBarIconAppear(
-                    scrollController: _scrollController,
-                    child: CustomPopupMenuButton(
-                      showButtons: true,
-                      keepOutFirst: true,
-                      items: [
-                        // DropdownItemMenu(
-                        //   id: "select-period",
-                        //   label: "select-period-tooltip".tr(),
-                        //   icon: appStateSettings["outlinedIcons"]
-                        //       ? Icons.timelapse_outlined
-                        //       : Icons.timelapse_rounded,
-                        //   action: () async {
-                        //     selectAllSpendingPeriod();
-                        //   },
-                        // ),
-                        DropdownItemMenu(
-                          id: "filters",
-                          label: "filters".tr(),
-                          icon: appStateSettings["outlinedIcons"]
-                              ? Icons.filter_alt_outlined
-                              : Icons.filter_alt_rounded,
-                          action: () async {
-                            selectAllSpendingFilters();
-                          },
-                          selected: searchFilters?.isClear(
-                                  ignoreDateTimeRange: true) ==
-                              false,
-                        ),
-                      ],
-                    ),
-                  ),
+                ),
               ],
         bodyBuilder: (scrollController, scrollPhysics, sliverAppBar) {
-          if (widget.wallet == null && enableDoubleColumn(context)) {
+          if (enableDoubleColumn(context)) {
             return FullPageDoubleColumnLayout(
               heightOfBanner: 56,
               sliverAppBar: sliverAppBar,
@@ -1411,24 +1103,9 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                       sliver: MultiSliver(
                         children: [
                           sliverAppBar,
-                          if (widget.wallet != null)
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: EdgeInsetsDirectional.symmetric(
-                                  horizontal:
-                                      getHorizontalPaddingConstrained(context),
-                                ),
-                                child: Padding(
-                                  padding:
-                                      const EdgeInsetsDirectional.only(top: 8),
-                                  child: totalNetContainer,
-                                ),
-                              ),
-                            ),
-                          if (widget.wallet == null)
-                            SliverToBoxAdapter(
-                                child: tabDateFilterSelectorHeader),
-                          if (searchFilters != null && widget.wallet == null)
+                          SliverToBoxAdapter(
+                              child: tabDateFilterSelectorHeader),
+                          if (searchFilters != null)
                             SliverToBoxAdapter(child: appliedFilterChipsWidget),
                         ],
                       ),
@@ -1452,19 +1129,18 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                             ],
                           ),
                         ),
-                        if (widget.wallet == null)
-                          ScrollbarWrap(
-                            child: CustomScrollView(
-                              slivers: [
-                                SliverPinnedOverlapInjector(
-                                  handle: NestedScrollView
-                                      .sliverOverlapAbsorberHandleFor(
-                                          contextPageView),
-                                ),
-                                ...historyTabPage,
-                              ],
-                            ),
+                        ScrollbarWrap(
+                          child: CustomScrollView(
+                            slivers: [
+                              SliverPinnedOverlapInjector(
+                                handle: NestedScrollView
+                                    .sliverOverlapAbsorberHandleFor(
+                                        contextPageView),
+                              ),
+                              ...historyTabPage,
+                            ],
                           ),
+                        ),
                       ],
                     );
                   },
@@ -1773,19 +1449,15 @@ class _SizeOutState extends State<SizeOut> {
 
 class WalletDetailsCategorySelection extends StatefulWidget {
   const WalletDetailsCategorySelection({
-    required this.walletPks,
     required this.searchFilters,
     required this.selectedDateTimeRange,
-    required this.wallet,
     required this.listID,
     required this.getDateTimeRangeForPassedSearchFilters,
     super.key,
   });
 
-  final List<String>? walletPks;
   final SearchFilters? searchFilters;
   final DateTimeRange? selectedDateTimeRange;
-  final TransactionWallet? wallet;
   final String listID;
   final DateTimeRange? Function() getDateTimeRangeForPassedSearchFilters;
 
@@ -1807,8 +1479,6 @@ class _WalletDetailsCategorySelectionState
           cycleSettingsExtension: "",
           selectedDateTimeRange: widget.selectedDateTimeRange,
           searchFilters: widget.searchFilters,
-          isAllSpending: widget.wallet == null,
-          walletPks: widget.walletPks,
           onSelectedCategory: (TransactionCategory? category) {
             // pageState.currentState?.scrollTo(500);
             setState(() {
@@ -1830,18 +1500,12 @@ class _WalletDetailsCategorySelectionState
       if (selectedCategory != null)
         TransactionEntries(
           enableFutureTransactionsCollapse: false,
-          // If the wallet is null, then we show use the spending time period
-          widget.wallet == null
-              ? getStartDateOfSelectedCustomPeriod("",
-                  forcedDateTimeRange: widget.selectedDateTimeRange)
-              : null,
-          widget.wallet == null
-              ? getEndDateOfSelectedCustomPeriod("",
-                  forcedDateTimeRange: widget.selectedDateTimeRange)
-              : null,
+          getStartDateOfSelectedCustomPeriod("",
+              forcedDateTimeRange: widget.selectedDateTimeRange),
+          getEndDateOfSelectedCustomPeriod("",
+              forcedDateTimeRange: widget.selectedDateTimeRange),
           categoryFks:
               selectedCategory != null ? [selectedCategory!.categoryPk] : [],
-          walletFks: widget.walletPks ?? [],
           limit: selectedCategory == null ? 0 : 10,
           listID: widget.listID,
           showNoResults: false,
@@ -1849,8 +1513,7 @@ class _WalletDetailsCategorySelectionState
           searchFilters: widget.searchFilters?.copyWith(
             positiveCashFlow: isIncome,
           ),
-          useHorizontalPaddingConstrained:
-              enableDoubleColumn(context) == false && widget.wallet == null,
+          useHorizontalPaddingConstrained: enableDoubleColumn(context) == false,
         ),
       // Animates the size when a category is deselected
       if (selectedCategory == null) SliverToBoxAdapter(child: SizeOut()),
@@ -1869,9 +1532,6 @@ class _WalletDetailsCategorySelectionState
                         ?.copyWith(
                       dateTimeRange:
                           widget.getDateTimeRangeForPassedSearchFilters(),
-                      walletPks: widget.wallet == null
-                          ? null
-                          : [widget.wallet?.walletPk ?? ""],
                       categoryPks: selectedCategory?.mainCategoryPk != null
                           ? [selectedCategory!.mainCategoryPk ?? ""]
                           : selectedCategory == null
@@ -1897,21 +1557,17 @@ class _WalletDetailsCategorySelectionState
 
 class WalletCategoryPieChart extends StatefulWidget {
   const WalletCategoryPieChart({
-    required this.walletPks,
     required this.onSelectedCategory,
     required this.onSelectedIncome,
     required this.cycleSettingsExtension,
-    required this.isAllSpending,
     this.searchFilters,
     this.selectedDateTimeRange,
     super.key,
   });
 
-  final List<String>? walletPks;
   final Function(TransactionCategory?) onSelectedCategory;
   final Function(bool) onSelectedIncome;
   final String cycleSettingsExtension;
-  final bool isAllSpending;
   final SearchFilters? searchFilters;
   final DateTimeRange? selectedDateTimeRange;
 
@@ -1946,8 +1602,7 @@ class _WalletCategoryPieChartState extends State<WalletCategoryPieChart> {
           padding: EdgeInsetsDirectional.symmetric(
               horizontal: getHorizontalPaddingConstrained(
             context,
-            enabled: enableDoubleColumn(context) == false ||
-                widget.isAllSpending == false,
+            enabled: enableDoubleColumn(context) == false,
           )),
           child: Padding(
             padding: const EdgeInsetsDirectional.symmetric(horizontal: 13),
@@ -1980,9 +1635,9 @@ class _WalletCategoryPieChartState extends State<WalletCategoryPieChart> {
             budgetTransactionFilters: null,
             memberTransactionFilters: null,
             allTime: true,
-            walletPks: widget.walletPks,
+            walletPks: null,
             isIncome: isIncome,
-            followCustomPeriodCycle: widget.isAllSpending,
+            followCustomPeriodCycle: true,
             cycleSettingsExtension: widget.cycleSettingsExtension,
             forcedDateTimeRange: widget.selectedDateTimeRange,
             countUnassignedTransactions: true,
@@ -2003,8 +1658,7 @@ class _WalletCategoryPieChartState extends State<WalletCategoryPieChart> {
                   CategoryEntry(
                     percentageOffset: totalSpentPercent,
                     useHorizontalPaddingConstrained:
-                        enableDoubleColumn(context) == false ||
-                            widget.isAllSpending == false,
+                        enableDoubleColumn(context) == false,
                     selectedSubCategoryPk: selectedCategory?.categoryPk,
                     expandSubcategories: showAllSubcategories ||
                         category.category.categoryPk ==
@@ -2095,8 +1749,7 @@ class _WalletCategoryPieChartState extends State<WalletCategoryPieChart> {
                     toggleAllSubCategories: toggleAllSubcategories,
                     showAllSubcategories: showAllSubcategories,
                     useHorizontalPaddingConstrained:
-                        enableDoubleColumn(context) == false &&
-                            widget.isAllSpending == true,
+                        enableDoubleColumn(context) == false,
                   ),
                   ...categoryEntries,
                   SizedBox(height: 10),
@@ -2114,13 +1767,11 @@ class _WalletCategoryPieChartState extends State<WalletCategoryPieChart> {
 class WalletDetailsLineGraph extends StatelessWidget {
   const WalletDetailsLineGraph({
     super.key,
-    required this.walletPks,
     required this.followCustomPeriodCycle,
     required this.cycleSettingsExtension,
     this.searchFilters,
     this.selectedDateTimeRange,
   });
-  final List<String>? walletPks;
   final bool followCustomPeriodCycle;
   final String cycleSettingsExtension;
   final SearchFilters? searchFilters;
@@ -2135,7 +1786,6 @@ class WalletDetailsLineGraph extends StatelessWidget {
     return PastSpendingGraph(
       allTimeUpToFirstTransaction: selectedDateTimeRange == null,
       isIncome: null,
-      walletPks: walletPks,
       followCustomPeriodCycle: followCustomPeriodCycle,
       cycleSettingsExtension: cycleSettingsExtension,
       forcedDateTimeRange: selectedDateTimeRange,
@@ -2583,64 +2233,64 @@ class _AllSpendingPastSpendingGraphState
               Container(
                 color: Theme.of(context).colorScheme.background,
                 child: Stack(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.symmetric(
-                            vertical: 7, horizontal: 0),
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 5),
-                          child: ClipRRect(
-                            child: BudgetHistoryLineGraph(
-                              forceMinYIfPositive:
-                                  widget.appStateSettingsNetAllSpendingTotal
-                                      ? null
-                                      : 0,
-                              showDateOnHover: true,
-                              onTouchedIndex: (index) {},
-                              color: dynamicPastel(
-                                context,
-                                Theme.of(context).colorScheme.primary,
-                                amountLight: 0.4,
-                                amountDark: 0.2,
-                              ),
-                              dateRanges: dateTimeRanges,
-                              lineColors: allSpots.length > 1
-                                  ? [
-                                      getColor(context, "expenseAmount"),
-                                      getColor(context, "incomeAmount"),
-                                    ]
-                                  : null,
-                              spots: allSpots,
-                              horizontalLineAt: null,
-                              budget: getCustomCycleTempBudget(""),
-                              extraCategorySpots: {},
-                              categoriesMapped: {},
-                              loadAllEvenIfZero: amountLoadedPressedOnce,
-                              setNoPastRegionsAreZero: (bool value) {
-                                amountLoadedPressedOnce = true;
-                              },
+                  children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                          vertical: 7, horizontal: 0),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 5),
+                        child: ClipRRect(
+                          child: BudgetHistoryLineGraph(
+                            forceMinYIfPositive:
+                                widget.appStateSettingsNetAllSpendingTotal
+                                    ? null
+                                    : 0,
+                            showDateOnHover: true,
+                            onTouchedIndex: (index) {},
+                            color: dynamicPastel(
+                              context,
+                              Theme.of(context).colorScheme.primary,
+                              amountLight: 0.4,
+                              amountDark: 0.2,
                             ),
+                            dateRanges: dateTimeRanges,
+                            lineColors: allSpots.length > 1
+                                ? [
+                                    getColor(context, "expenseAmount"),
+                                    getColor(context, "incomeAmount"),
+                                  ]
+                                : null,
+                            spots: allSpots,
+                            horizontalLineAt: null,
+                            budget: getCustomCycleTempBudget(""),
+                            extraCategorySpots: {},
+                            categoriesMapped: {},
+                            loadAllEvenIfZero: amountLoadedPressedOnce,
+                            setNoPastRegionsAreZero: (bool value) {
+                              amountLoadedPressedOnce = true;
+                            },
                           ),
                         ),
                       ),
-                      LoadMorePeriodsButton(
-                        onPressed: () {
-                          if (amountLoadedPressedOnce == false) {
-                            setState(() {
-                              amountLoadedPressedOnce = true;
-                            });
-                          } else {
-                            int amountMoreToLoad =
-                                getIsFullScreen(context) == false ? 3 : 5;
-                            loadLines(amountLoaded + amountMoreToLoad);
-                            setState(() {
-                              amountLoaded = amountLoaded + amountMoreToLoad;
-                            });
-                          }
-                        },
-                      ),
-                    ],
-                  ),
+                    ),
+                    LoadMorePeriodsButton(
+                      onPressed: () {
+                        if (amountLoadedPressedOnce == false) {
+                          setState(() {
+                            amountLoadedPressedOnce = true;
+                          });
+                        } else {
+                          int amountMoreToLoad =
+                              getIsFullScreen(context) == false ? 3 : 5;
+                          loadLines(amountLoaded + amountMoreToLoad);
+                          setState(() {
+                            amountLoaded = amountLoaded + amountMoreToLoad;
+                          });
+                        }
+                      },
+                    ),
+                  ],
+                ),
               ),
               Transform.translate(
                 offset: Offset(0, -1),

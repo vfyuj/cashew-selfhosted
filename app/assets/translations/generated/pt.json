@@ -1,4 +1,6 @@
 {
+  "changelog-2-1-0-account-title": "Compara uma conta com o teu banco",
+  "changelog-2-1-0-account-body": "Uma conta abre agora diretamente nas suas transações, com o saldo sempre à vista e a pesquisa na barra superior. Retirámos desta página o período, o resumo e os gráficos; estão em «Todos os gastos», onde podes filtrar por conta.",
   "changelog-2-0-0-online-title": "Um registo confirmado para a família",
   "changelog-2-0-0-online-body": "Agora mostramos cada alteração financeira após a confirmação pelo teu servidor, para que todos vejam os mesmos saldos.",
   "changelog-2-0-0-backup-title": "Cópias de segurança nas definições",

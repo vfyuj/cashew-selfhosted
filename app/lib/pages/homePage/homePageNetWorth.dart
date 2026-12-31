@@ -93,7 +93,6 @@ class HomePageNetWorth extends StatelessWidget {
                         //         : getColor(context, "expenseAmount"),
                         textColor: getColor(context, "black"),
                         openPage: WalletDetailsPage(
-                          wallet: null,
                           initialSearchFilters: SearchFilters(
                             dateTimeRange:
                                 getDateTimeRangeForPassedSearchFilters(

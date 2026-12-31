@@ -2,6 +2,7 @@ import 'package:cashew_selfhosted/colors.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/pages/upcomingOverdueTransactionsPage.dart';
+import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/widgets/openContainerNavigation.dart';
 import 'package:cashew_selfhosted/widgets/tappable.dart';
 import 'package:cashew_selfhosted/widgets/textWidgets.dart';
@@ -9,6 +10,16 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:cashew_selfhosted/widgets/countNumber.dart';
 import 'package:provider/provider.dart';
+
+/// Colour of a net total, following the "netTotalsColorful" setting. Rounded to
+/// [decimals] first, so an amount displayed as zero is never tinted.
+Color getNetTotalColor(BuildContext context, double amount,
+    {int decimals = 2}) {
+  if (appStateSettings["netTotalsColorful"] != true ||
+      double.tryParse(absoluteZero(amount).toStringAsFixed(decimals)) == 0)
+    return getColor(context, "black");
+  return getColor(context, amount > 0 ? "incomeAmount" : "expenseAmount");
+}
 
 // If you just added an upcoming transaction and mark it as paid, it will not show up here
 // This is because the query transactionsAmountStream needs to be updated to have the new DateTime.now(),
@@ -51,12 +62,8 @@ class TransactionsAmountBox extends StatelessWidget {
         button: (openContainer) {
           return Tappable(
             color: getColor(context, "lightDarkAccentHeavyLight"),
-            onTap: () {
-              if (openPage != null) openContainer();
-            },
-            onLongPress: () {
-              if (onLongPress != null) onLongPress!();
-            },
+            onTap: openPage == null ? null : () => openContainer(),
+            onLongPress: onLongPress == null ? null : () => onLongPress!(),
             child: Container(
               child: Padding(
                 padding: const EdgeInsetsDirectional.symmetric(

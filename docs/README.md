@@ -34,6 +34,7 @@ For the decisions behind the current behavior, see [online access](../specs/01-o
 | [app/sync-client.md](app/sync-client.md) | **Historical.** The device side of sync: cursors, the cycle, triggers, rebootstrap. |
 | [app/attachments.md](app/attachments.md) | Attaching files to transactions, authenticated preview, and why PDFs cannot currently open through the browser fallback. |
 | [app/budgets.md](app/budgets.md) | Short: budgets are upstream's, unmodified. Read it to find out what used to be here and where it went. |
+| [app/accounts.md](app/accounts.md) | Short: the page behind one account (pinned balance over its transactions) and how it differs from All Spending. |
 | [app/envelopes.md](app/envelopes.md) | The monthly plan per category — the fork's own table, how a month resolves, and the one-shot conversion from the old envelope budgets. |
 | [app/settings.md](app/settings.md) | Current personal preferences and the historical `AppSettings` sync rules. |
 
@@ -44,6 +45,7 @@ Not in here — these are for the person running the server, and they live at th
 - [`DEPLOYMENT.md`](../DEPLOYMENT.md) — deploying on a home server, upgrading, administrator bootstrap.
 - [`RUNNING_LOCALLY.md`](../RUNNING_LOCALLY.md) — building and running the app locally to test a change.
 - [`README.md`](../README.md) — what the fork is, and how someone installs it.
+- [2.1.0 release notes](releases/v2.1.0.md) — the new account page.
 - [2.0.0 release notes](releases/v2.0.0.md) — the upgrade warning, visible changes and operator checklist.
 
 ## Adding a page

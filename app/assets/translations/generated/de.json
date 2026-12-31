@@ -1,4 +1,6 @@
 {
+  "changelog-2-1-0-account-title": "Konto mit der Bank abgleichen",
+  "changelog-2-1-0-account-body": "Ein Konto öffnet sich jetzt direkt mit seinen Transaktionen, der Kontostand bleibt immer sichtbar und die Suche ist in der oberen Leiste. Zeitraum, Übersicht und Diagramme haben wir von dieser Seite entfernt; du findest sie unter „Alle Ausgaben“, wo du nach Konto filtern kannst.",
   "changelog-2-0-0-online-title": "Ein bestätigtes Haushaltsbuch",
   "changelog-2-0-0-online-body": "Wir zeigen finanzielle Änderungen erst nach der Bestätigung durch deinen Server an, damit alle im Haushalt dieselben Kontostände sehen.",
   "changelog-2-0-0-backup-title": "Sicherungen in den Einstellungen",

@@ -90,9 +90,7 @@ class _CheckWidgetLaunchState extends State<CheckWidgetLaunch> {
     } else if (widgetPayload == "netWorthLaunchWidget") {
       pushRoute(
         context,
-        WalletDetailsPage(
-          wallet: null,
-        ),
+        WalletDetailsPage(),
       );
     }
   }

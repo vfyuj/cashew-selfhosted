@@ -17,6 +17,7 @@ import 'package:cashew_selfhosted/widgets/watchAllWallets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:cashew_selfhosted/pages/walletDetailsPage.dart';
+import 'package:cashew_selfhosted/pages/walletTransactionsPage.dart';
 import 'package:cashew_selfhosted/colors.dart';
 import 'package:provider/provider.dart';
 import 'package:cashew_selfhosted/widgets/countNumber.dart';
@@ -37,7 +38,7 @@ class WalletEntry extends StatelessWidget {
       ),
       child: OpenContainerNavigation(
         borderRadius: 15,
-        openPage: WatchedWalletDetailsPage(
+        openPage: WatchedWalletTransactionsPage(
             walletPk: walletWithDetails.wallet.walletPk),
         button: (openContainer) {
           return Tappable(
@@ -158,7 +159,6 @@ class WalletEntryRow extends StatelessWidget {
       borderRadius: 0,
       openPage: isCurrencyRow
           ? WalletDetailsPage(
-              wallet: null,
               initialSearchFilters: SearchFilters(
                 walletPks: Provider.of<AllWallets>(context)
                     .list
@@ -168,7 +168,7 @@ class WalletEntryRow extends StatelessWidget {
                     .toList(),
               ),
             )
-          : WatchedWalletDetailsPage(
+          : WatchedWalletTransactionsPage(
               walletPk: walletWithDetails.wallet.walletPk),
       closedColor: getColor(context, "lightDarkAccentHeavyLight"),
       button: (openContainer) {

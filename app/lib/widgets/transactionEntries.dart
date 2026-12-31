@@ -56,6 +56,7 @@ class TransactionEntries extends StatefulWidget {
     this.onlyShowTransactionsBelongingToBudgetPk,
     this.budget,
     this.dateDividerColor,
+    this.futurePastDividerColor,
     this.transactionBackgroundColor,
     this.categoryTintColor,
     this.useHorizontalPaddingConstrained = true,
@@ -98,6 +99,8 @@ class TransactionEntries extends StatefulWidget {
   final String? onlyShowTransactionsBelongingToBudgetPk;
   final Budget? budget;
   final Color? dateDividerColor;
+  // Background of the "future" and "past transactions" rows
+  final Color? futurePastDividerColor;
   final Color? transactionBackgroundColor;
   final Color? categoryTintColor;
   final bool useHorizontalPaddingConstrained;
@@ -343,6 +346,7 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                                 false
                         ? PastTransactionsDivider(
                             listID: widget.listID,
+                            color: widget.futurePastDividerColor,
                             useHorizontalPaddingConstrained:
                                 widget.useHorizontalPaddingConstrained,
                           )
@@ -567,6 +571,7 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                       : EdgeInsetsDirectional.zero,
                   child: FutureTransactionsDivider(
                     listID: widget.listID,
+                    color: widget.futurePastDividerColor,
                     futureTransactionPks: futureTransactionPks,
                     useHorizontalPaddingConstrained:
                         widget.useHorizontalPaddingConstrained,
@@ -747,17 +752,20 @@ class PastTransactionsDivider extends StatelessWidget {
   const PastTransactionsDivider(
       {required this.listID,
       required this.useHorizontalPaddingConstrained,
+      this.color,
       super.key});
   final String? listID;
   final bool useHorizontalPaddingConstrained;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    Color color = appStateSettings["materialYou"]
-        ? dynamicPastel(
-            context, Theme.of(context).colorScheme.secondaryContainer,
-            amountDark: 0.5, amountLight: 0)
-        : getColor(context, "canvasContainer");
+    Color color = this.color ??
+        (appStateSettings["materialYou"]
+            ? dynamicPastel(
+                context, Theme.of(context).colorScheme.secondaryContainer,
+                amountDark: 0.5, amountLight: 0)
+            : getColor(context, "canvasContainer"));
     return ValueListenableBuilder(
         valueListenable: globalCollapsedFutureID
             .select((controller) => controller.value[listID ?? "0"]),
@@ -807,18 +815,21 @@ class FutureTransactionsDivider extends StatelessWidget {
       {required this.listID,
       required this.futureTransactionPks,
       required this.useHorizontalPaddingConstrained,
+      this.color,
       super.key});
   final String? listID;
   final Set<String> futureTransactionPks;
   final bool useHorizontalPaddingConstrained;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    Color color = appStateSettings["materialYou"]
-        ? dynamicPastel(
-            context, Theme.of(context).colorScheme.secondaryContainer,
-            amountDark: 0.5, amountLight: 0)
-        : getColor(context, "canvasContainer");
+    Color color = this.color ??
+        (appStateSettings["materialYou"]
+            ? dynamicPastel(
+                context, Theme.of(context).colorScheme.secondaryContainer,
+                amountDark: 0.5, amountLight: 0)
+            : getColor(context, "canvasContainer"));
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: 3),
       child: Tappable(
@@ -1006,7 +1017,6 @@ class TransactionsEntriesSpendingSummary extends StatelessWidget {
         child: OpenContainerNavigation(
           borderRadius: borderRadius,
           openPage: WalletDetailsPage(
-            wallet: null,
             initialSearchFilters: SearchFilters(
               dateTimeRange: dateTimeRange,
             ),

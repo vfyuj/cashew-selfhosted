@@ -157,7 +157,7 @@ class MorePages extends StatelessWidget {
               children: [
                 Expanded(
                   child: SettingsContainerOpenPage(
-                    openPage: WalletDetailsPage(wallet: null),
+                    openPage: WalletDetailsPage(),
                     title: navBarIconsData["allSpending"]!.labelLong.tr(),
                     icon: navBarIconsData["allSpending"]!.iconData,
                     description: appStateSettings["showExtraInfoText"] == false
