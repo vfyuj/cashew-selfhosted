@@ -1,4 +1,6 @@
 {
+  "changelog-2-2-0-home-title": "Nueva página de inicio predeterminada",
+  "changelog-2-2-0-home-body": "La página de inicio ahora muestra de forma predeterminada los sobres y el gráfico circular en lugar de los presupuestos y el gráfico de gastos. El gráfico circular, el valor neto, los ingresos y gastos y los préstamos abarcan los últimos 30 días. Lo que hayas configurado tú se mantiene igual, y puedes cambiar el resto en «Editar página de inicio».",
   "changelog-2-1-0-account-title": "Compara una cuenta con tu banco",
   "changelog-2-1-0-account-body": "Ahora una cuenta se abre directamente con sus transacciones, con el saldo siempre a la vista y la búsqueda en la barra superior. Hemos quitado de esta página el período, el resumen y los gráficos; los encontrarás en «Todos los gastos», donde puedes filtrar por cuenta.",
   "changelog-2-0-0-online-title": "Un registro confirmado para el hogar",

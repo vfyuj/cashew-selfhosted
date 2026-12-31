@@ -1,4 +1,6 @@
 {
+  "changelog-2-2-0-home-title": "Nova página inicial padrão",
+  "changelog-2-2-0-home-body": "A página inicial agora mostra por padrão os envelopes e o gráfico de pizza em vez dos orçamentos e do gráfico de gastos. O gráfico de pizza, o patrimônio líquido, as receitas e despesas e os empréstimos abrangem os últimos 30 dias. O que você configurou continua igual, e o resto pode ser alterado em \"Editar página inicial\".",
   "changelog-2-1-0-account-title": "Compara uma conta com o teu banco",
   "changelog-2-1-0-account-body": "Uma conta abre agora diretamente nas suas transações, com o saldo sempre à vista e a pesquisa na barra superior. Retirámos desta página o período, o resumo e os gráficos; estão em «Todos os gastos», onde podes filtrar por conta.",
   "changelog-2-0-0-online-title": "Um registo confirmado para a família",

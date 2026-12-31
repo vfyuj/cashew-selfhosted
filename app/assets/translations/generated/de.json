@@ -1,4 +1,6 @@
 {
+  "changelog-2-2-0-home-title": "Neue Standard-Startseite",
+  "changelog-2-2-0-home-body": "Die Startseite zeigt jetzt standardmäßig Umschläge und das Kuchendiagramm statt Budgets und Ausgabendiagramm. Kuchendiagramm, Reinvermögen, Einnahmen und Ausgaben sowie Kredite umfassen die letzten 30 Tage. Was du selbst eingestellt hast, bleibt unverändert; den Rest kannst du unter „Home bearbeiten“ ändern.",
   "changelog-2-1-0-account-title": "Konto mit der Bank abgleichen",
   "changelog-2-1-0-account-body": "Ein Konto öffnet sich jetzt direkt mit seinen Transaktionen, der Kontostand bleibt immer sichtbar und die Suche ist in der oberen Leiste. Zeitraum, Übersicht und Diagramme haben wir von dieser Seite entfernt; du findest sie unter „Alle Ausgaben“, wo du nach Konto filtern kannst.",
   "changelog-2-0-0-online-title": "Ein bestätigtes Haushaltsbuch",

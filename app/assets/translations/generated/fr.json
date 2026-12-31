@@ -1,4 +1,6 @@
 {
+  "changelog-2-2-0-home-title": "Nouvelle page d'accueil par défaut",
+  "changelog-2-2-0-home-body": "La page d'accueil affiche désormais par défaut les enveloppes et le graphique circulaire à la place des budgets et du graphique de dépenses. Le graphique circulaire, la valeur nette, les revenus et dépenses et les prêts couvrent les 30 derniers jours. Vos propres réglages restent inchangés, et vous pouvez modifier le reste dans « Modifier la page d'accueil ».",
   "changelog-2-1-0-account-title": "Comparer un compte avec votre banque",
   "changelog-2-1-0-account-body": "Un compte s'ouvre désormais directement sur ses transactions, avec le solde toujours visible et la recherche dans la barre du haut. Nous avons retiré de cette page la période, le résumé et les graphiques ; vous les trouverez dans « Toutes les dépenses », où vous pouvez filtrer par compte.",
   "changelog-2-0-0-online-title": "Un registre confirmé pour le foyer",

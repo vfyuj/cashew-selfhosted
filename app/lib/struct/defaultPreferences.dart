@@ -51,8 +51,8 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "showWalletSwitcherFullScreen": true,
     "showWalletList": false,
     "showWalletListFullScreen": false,
-    "showPinnedBudgets": true,
-    "showPinnedBudgetsFullScreen": true,
+    "showPinnedBudgets": false,
+    "showPinnedBudgetsFullScreen": false,
     "showEnvelopes": true,
     "showEnvelopesFullScreen": true,
     "showObjectives": false,
@@ -69,10 +69,10 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "showObjectiveLoansFullScreen": true,
     "showCreditDebt": false,
     "showCreditDebtFullScreen": true,
-    "showSpendingGraph": true,
-    "showSpendingGraphFullScreen": true,
-    "showPieChart": false,
-    "showPieChartFullScreen": false,
+    "showSpendingGraph": false,
+    "showSpendingGraphFullScreen": false,
+    "showPieChart": true,
+    "showPieChartFullScreen": true,
     "showHeatMap": false,
     "showHeatMapFullScreen": true,
     "showTransactionsList": true,
@@ -252,7 +252,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "customPeriodPastDays": 30,
     // For showing information within a certain cycle for pie chart
     // cycleSettingsExtension = "PieChart"
-    "selectedPeriodCycleTypePieChart": CycleType.allTime.index,
+    "selectedPeriodCycleTypePieChart": CycleType.pastDays.index,
     "cyclePeriodLengthPieChart": 1,
     "cycleReoccurrencePieChart": BudgetReoccurence.monthly.index,
     "cycleStartDatePieChart": DateTime.now().firstDayOfMonth().toString(),
@@ -262,7 +262,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "customPeriodPastDaysPieChart": 30,
     // For showing information within a certain cycle for net worth
     // cycleSettingsExtension = "NetWorth"
-    "selectedPeriodCycleTypeNetWorth": CycleType.allTime.index,
+    "selectedPeriodCycleTypeNetWorth": CycleType.pastDays.index,
     "cyclePeriodLengthNetWorth": 1,
     "cycleReoccurrenceNetWorth": BudgetReoccurence.monthly.index,
     "cycleStartDateNetWorth": DateTime.now().firstDayOfMonth().toString(),
@@ -272,7 +272,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "customPeriodPastDaysNetWorth": 30,
     // For showing information within a certain cycle for income and expenses (allSpendingSummary)
     // cycleSettingsExtension = "AllSpendingSummary"
-    "selectedPeriodCycleTypeAllSpendingSummary": CycleType.allTime.index,
+    "selectedPeriodCycleTypeAllSpendingSummary": CycleType.pastDays.index,
     "cyclePeriodLengthAllSpendingSummary": 1,
     "cycleReoccurrenceAllSpendingSummary": BudgetReoccurence.monthly.index,
     "cycleStartDateAllSpendingSummary":
@@ -283,6 +283,8 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "customPeriodPastDaysAllSpendingSummary": 30,
     // For showing information within a certain cycle for overdue and upcoming (overdueUpcoming)
     // cycleSettingsExtension = "OverdueUpcoming"
+    // All time, unlike the other sections: a window over past days would hide
+    // every upcoming transaction, since those are dated in the future.
     "selectedPeriodCycleTypeOverdueUpcoming": CycleType.allTime.index,
     "cyclePeriodLengthOverdueUpcoming": 1,
     "cycleReoccurrenceOverdueUpcoming": BudgetReoccurence.monthly.index,
@@ -294,7 +296,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "customPeriodPastDaysOverdueUpcoming": 30,
     // For showing information within a certain cycle for credits and debts (loans) (creditDebts)
     // cycleSettingsExtension = "CreditDebts"
-    "selectedPeriodCycleTypeCreditDebts": CycleType.allTime.index,
+    "selectedPeriodCycleTypeCreditDebts": CycleType.pastDays.index,
     "cyclePeriodLengthCreditDebts": 1,
     "cycleReoccurrenceCreditDebts": BudgetReoccurence.monthly.index,
     "cycleStartDateCreditDebts": DateTime.now().firstDayOfMonth().toString(),

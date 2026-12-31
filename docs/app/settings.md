@@ -4,6 +4,8 @@ The signed-in app loads an allowlisted profile from `GET /ledger`. Each field ha
 
 The allowlist covers language, theme, accent, home sections, chart choices, hidden and selected accounts, account order, and the home greeting. The greeting defaults to the server account name. An edited nickname stays in the personal profile across restarts and account switches. Device settings such as the server address and session token are not profile fields. The three automatic payment switches belong to the household ledger and require a financial command.
 
+Defaults are in [`defaultPreferences.dart`](../../app/lib/struct/defaultPreferences.dart) and are not stored on the server. A field the person never changed follows the app's current default, so changing a default also changes the home page of existing accounts. The home page starts with envelopes and the pie chart on, and pinned budgets and the spending graph off. Every home section with a period picker starts on the last 30 days, except overdue and upcoming: it stays on all time, because a window over past days would hide future transactions. The All Spending page has its own period, which still starts on all time.
+
 The field list is in [`perUserViewSettings.dart`](../../app/lib/struct/perUserViewSettings.dart), with matching validation in [`preferences.dart`](../../server/lib/src/ledger/preferences.dart). The [online ledger guide](../server/ledger.md) covers connection and migration behavior; [personal views](../../specs/06-shared-household-data.md) explains the ownership decision.
 
 ---

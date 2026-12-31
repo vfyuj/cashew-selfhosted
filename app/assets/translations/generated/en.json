@@ -1,4 +1,6 @@
 {
+  "changelog-2-2-0-home-title": "A new default home page",
+  "changelog-2-2-0-home-body": "The home page now starts with envelopes and the pie chart instead of budgets and the spending graph. The pie chart, net worth, income and expenses, and loans cover the last 30 days. Anything you set yourself stays as it was, and you can change the rest in Edit Home Page.",
   "changelog-2-1-0-account-title": "Check an account against your bank",
   "changelog-2-1-0-account-body": "An account now opens straight to its transactions, with the balance always in view and search in the top bar. We moved the period, summary and charts out of this page; you'll find them in All Spending, where you can filter by account.",
   "changelog-2-0-0-online-title": "One confirmed household ledger",

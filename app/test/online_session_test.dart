@@ -125,14 +125,14 @@ void main() {
           'content-type': 'application/json'
         },
         body: jsonEncode({
-          'values': {'showPieChart': true},
+          'values': {'showPieChart': false},
           'versions': {'showPieChart': 0}
         }));
     expect(update.statusCode, 200);
-    for (int i = 0; i < 80 && appStateSettings['showPieChart'] != true; i++) {
+    for (int i = 0; i < 80 && appStateSettings['showPieChart'] != false; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
-    expect(appStateSettings['showPieChart'], true);
+    expect(appStateSettings['showPieChart'], false);
     final added = await http.post(Uri.parse('$url/admin/users'),
         headers: {
           'authorization': 'Bearer ${first.sessionToken}',
@@ -174,7 +174,7 @@ void main() {
     expect(LedgerBackups().canRestore, isFalse);
     await expectLater(LedgerBackups().preview(portable), throwsStateError);
     expect(appStateSettings['theme'], 'system');
-    expect(appStateSettings['showPieChart'], false);
+    expect(appStateSettings['showPieChart'], true);
     expect((await database.tryGetTransactionFromPk('item'))!.amount, -22.15);
     expect(appStateSettings['hiddenWalletPks'], isEmpty);
     expect(appStateSettings['locale'], 'System');
@@ -224,7 +224,7 @@ void main() {
         stale.apply(),
         throwsA(isA<StateError>()
             .having((e) => e.message, 'message', 'ledger-conflict')));
-    expect(appStateSettings['showPieChart'], true);
+    expect(appStateSettings['showPieChart'], false);
     expect(database.serverBalances['0'], -22.15);
     expect((await adminBackups.server.listFiles()).length, 2);
     expect((await adminBackups.preview(portable)).changes, isEmpty);
