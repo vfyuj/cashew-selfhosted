@@ -29,9 +29,11 @@ class HomePageEnvelopes extends StatefulWidget {
 }
 
 class _HomePageEnvelopesState extends State<HomePageEnvelopes> {
-  // Both sides of the ledger in one query: the card decides what a number means
-  // from its category's income flag, not from the query.
+  // One query per side of the ledger, as the envelopes page has. A single
+  // unfiltered one nets money coming in against an expense category's spending,
+  // so the same envelope showed two different totals on the two screens.
   Stream<List<CategoryWithTotal>>? _spent;
+  Stream<List<CategoryWithTotal>>? _received;
   AllWallets? _spentForWallets;
   // The month the query was built for. build() reads "now" every frame, so
   // without this an app left open across midnight on the 1st drew the new
@@ -58,18 +60,23 @@ class _HomePageEnvelopesState extends State<HomePageEnvelopes> {
     _spentForMonth = month;
     final DateTimeRange range = envelopeMonthRange(month);
     try {
-      _spent = database.watchTotalSpentInEachCategoryInTimeRangeFromCategories(
-        allWallets: allWallets,
-        start: range.start,
-        end: range.end,
-        categoryFks: null,
-        categoryFksExclude: null,
-        budgetTransactionFilters: null,
-        memberTransactionFilters: null,
-      );
+      Stream<List<CategoryWithTotal>> watchTotals({required bool income}) =>
+          database.watchTotalSpentInEachCategoryInTimeRangeFromCategories(
+            allWallets: allWallets,
+            start: range.start,
+            end: range.end,
+            categoryFks: null,
+            categoryFksExclude: null,
+            budgetTransactionFilters: null,
+            memberTransactionFilters: null,
+            isIncome: income,
+          );
+      _spent = watchTotals(income: false);
+      _received = watchTotals(income: true);
     } catch (e) {
       print("Error building the home page envelope query: " + e.toString());
       _spent = null;
+      _received = null;
     }
   }
 
@@ -102,37 +109,57 @@ class _HomePageEnvelopesState extends State<HomePageEnvelopes> {
 
           return StreamBuilder<List<CategoryWithTotal>>(
             stream: _spent,
-            builder: (context, spentSnapshot) {
-              final Map<String, double> spentByCategoryPk = {
-                for (CategoryWithTotal entry in spentSnapshot.data ?? [])
-                  entry.category.categoryPk: entry.total,
-              };
+            builder: (context, spentSnapshot) =>
+                StreamBuilder<List<CategoryWithTotal>>(
+              stream: _received,
+              builder: (context, receivedSnapshot) {
+                final Map<String, double> totalByCategoryPk = {
+                  for (CategoryWithTotal entry in spentSnapshot.data ?? [])
+                    if (entry.category.income == false)
+                      entry.category.categoryPk: entry.total,
+                  for (CategoryWithTotal entry in receivedSnapshot.data ?? [])
+                    if (entry.category.income)
+                      entry.category.categoryPk: entry.total,
+                };
 
-              Widget cardFor(TransactionCategory category) {
-                // Expenses are stored signed negative, so flip them for an
-                // expense category and leave income as it comes.
-                final double raw = spentByCategoryPk[category.categoryPk] ?? 0;
-                return EnvelopeEntry(
-                  category: category,
-                  month: month,
-                  plan: plan,
-                  spent: category.income ? raw : -raw,
-                  // Narrow, like the pinned budgets carousel: the slide is
-                  // already inset by the viewport fraction, and the card's own
-                  // margin on top of that would close the gap the next card
-                  // shows through.
-                  horizontalPadding: 3,
+                Widget cardFor(TransactionCategory category) {
+                  // Expenses are stored signed negative, so flip them for an
+                  // expense category and leave income as it comes.
+                  final double raw =
+                      totalByCategoryPk[category.categoryPk] ?? 0;
+                  return EnvelopeEntry(
+                    category: category,
+                    month: month,
+                    plan: plan,
+                    spent: category.income ? raw : -raw,
+                    // Narrow, like the pinned budgets carousel: the slide is
+                    // already inset by the viewport fraction, and the card's own
+                    // margin on top of that would close the gap the next card
+                    // shows through.
+                    margin:
+                        const EdgeInsetsDirectional.symmetric(horizontal: 3),
+                  );
+                }
+
+                return HomePageCardCarousel(
+                  // Same as the goal and loan cards.
+                  listItemWidth: 400,
+                  // Every card, stacked, so the tallest sets the height: a card
+                  // whose figures had to shrink is slightly shorter, and measuring
+                  // only that one would cut off the others' bottoms.
+                  measureChild: Stack(
+                    children: [
+                      for (TransactionCategory category in planned)
+                        cardFor(category)
+                    ],
+                  ),
+                  items: [
+                    for (TransactionCategory category in planned)
+                      cardFor(category)
+                  ],
                 );
-              }
-
-              return HomePageCardCarousel(
-                measureChild: cardFor(planned.first),
-                items: [
-                  for (TransactionCategory category in planned)
-                    cardFor(category)
-                ],
-              );
-            },
+              },
+            ),
           );
         },
       ),

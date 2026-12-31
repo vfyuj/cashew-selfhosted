@@ -139,7 +139,7 @@ class EnvelopePlan {
   });
 
   /// Envelope-eligible main categories, in the order the query returned them --
-  /// `Categories.order`, which the household shares and Edit Envelopes writes.
+  /// `Categories.order`, which the household shares and the categories screen writes.
   final List<TransactionCategory> categories;
   final Map<String, List<CategoryEnvelope>> envelopesByCategoryPk;
 

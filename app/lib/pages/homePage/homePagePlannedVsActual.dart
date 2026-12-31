@@ -6,27 +6,30 @@ import 'package:cashew_selfhosted/pages/transactionFilters.dart';
 import 'package:cashew_selfhosted/pages/transactionsSearchPage.dart';
 import 'package:cashew_selfhosted/struct/categoryEnvelopes.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
-import 'package:cashew_selfhosted/widgets/countNumber.dart';
+import 'package:cashew_selfhosted/struct/settings.dart';
+import 'package:cashew_selfhosted/widgets/budgetContainer.dart'
+    show BudgetProgress;
 import 'package:cashew_selfhosted/widgets/envelopePlanBuilder.dart';
+import 'package:cashew_selfhosted/widgets/labelledAmountRow.dart';
 import 'package:cashew_selfhosted/widgets/openContainerNavigation.dart';
 import 'package:cashew_selfhosted/widgets/tappable.dart';
-import 'package:cashew_selfhosted/widgets/transactionEntry/incomeAmountArrow.dart';
 import 'package:cashew_selfhosted/widgets/textWidgets.dart';
 import 'package:cashew_selfhosted/widgets/util/keepAliveClientMixin.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-// One month's cash flow, as two cards tagged Planned and Actual:
-//   Planned = the envelopes set for that month (struct/categoryEnvelopes.dart),
-//     income and expense side by side
-//   Actual  = income and expenses recorded in that calendar month
+// One month's cash flow, recorded against planned, in one card:
+//   planned = the envelopes set for that month (struct/categoryEnvelopes.dart)
+//   actual  = income and expenses recorded in that calendar month
 //
-// Income and expenses are shown as two separate figures rather than pre-netted
-// into one: testers couldn't tell what a single "planned minus actual" number
-// meant. The subtraction still appears, but demoted to a quiet third line under
-// a rule, so the card reads top-down like a receipt instead of asking anyone to
-// reconstruct the arithmetic.
+// Read the way an envelope card is: the actual figure in bold, the planned one
+// faint beside it, a bar for how far along it is. Two cards tagged Planned and
+// Actual left the reader to make that comparison across them.
+//
+// Income and expenses are two separate figures rather than pre-netted into one:
+// testers couldn't tell what a single "planned minus actual" number meant. The
+// subtraction still appears, but as a quieter line underneath.
 //
 // "Actual" deliberately queries with an explicit forcedDateTimeRange rather than
 // following AllSpendingSummary's customisable period-cycle settings - this
@@ -51,94 +54,48 @@ class HomePagePlannedVsActual extends StatelessWidget {
     final DateTime periodStart = envelopePeriodStart(month ?? DateTime.now());
     final DateTimeRange thisMonth = envelopeMonthRange(periodStart);
 
-    Widget plannedCardFor(EnvelopePlan plan) => _CashFlowCard(
-          tag: "planned".tr(),
-          expenses: plan.totalPlanned(income: false, periodStart: periodStart),
-          income: plan.totalPlanned(income: true, periodStart: periodStart),
-          openPage: EnvelopesPage(backButton: true),
+    Stream<TotalWithCount?> watchActual({required bool income}) =>
+        database.watchTotalWithCountOfWallet(
+          isIncome: income,
+          allWallets: allWallets,
+          onlyIncomeAndExpense: true,
+          forcedDateTimeRange: thisMonth,
         );
 
-    final Widget plannedCard = plan != null
-        ? plannedCardFor(plan!)
-        : EnvelopePlanBuilder(
-            builder: (context, plan) => plannedCardFor(plan),
-          );
-
-    final Widget actualCard = StreamBuilder<TotalWithCount?>(
-      stream: database.watchTotalWithCountOfWallet(
-        isIncome: true,
-        allWallets: allWallets,
-        onlyIncomeAndExpense: true,
-        forcedDateTimeRange: thisMonth,
-      ),
-      builder: (context, incomeSnapshot) {
-        return StreamBuilder<TotalWithCount?>(
-          stream: database.watchTotalWithCountOfWallet(
-            isIncome: false,
-            allWallets: allWallets,
-            onlyIncomeAndExpense: true,
-            forcedDateTimeRange: thisMonth,
-          ),
-          builder: (context, expenseSnapshot) {
-            return _CashFlowCard(
-              tag: "actual".tr(),
+    Widget cardFor(EnvelopePlan plan) => StreamBuilder<TotalWithCount?>(
+          stream: watchActual(income: true),
+          builder: (context, incomeSnapshot) => StreamBuilder<TotalWithCount?>(
+            stream: watchActual(income: false),
+            builder: (context, expenseSnapshot) => _CashFlowCard(
+              income: incomeSnapshot.data?.total ?? 0,
               // Expense amounts are stored signed negative (see
               // determineBudgetPolarity), so negate rather than take the
               // absolute value: a month whose refunds outweigh its spending
               // should read as a negative expense, not flip to a positive one.
               expenses: -(expenseSnapshot.data?.total ?? 0),
-              income: incomeSnapshot.data?.total ?? 0,
-              openPage: TransactionsSearchPage(
-                initialFilters:
-                    SearchFilters().copyWith(dateTimeRange: thisMonth),
-              ),
-            );
-          },
+              plannedIncome:
+                  plan.totalPlanned(income: true, periodStart: periodStart),
+              plannedExpenses:
+                  plan.totalPlanned(income: false, periodStart: periodStart),
+              // One step deeper each time: the home page leads to the plan
+              // behind the totals, the plan to the transactions behind it.
+              openPage: this.plan == null
+                  ? EnvelopesPage(backButton: true)
+                  : TransactionsSearchPage(
+                      initialFilters:
+                          SearchFilters().copyWith(dateTimeRange: thisMonth),
+                    ),
+            ),
+          ),
         );
-      },
-    );
 
     return KeepAliveClientMixin(
       child: Padding(
         padding:
             const EdgeInsetsDirectional.only(bottom: 13, start: 13, end: 13),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Side by side, each card is half of this - and the header row
-            // (title plus tag) needs real width before the title starts
-            // wrapping into a column of single words. Below the threshold,
-            // stack them full width instead of letting both get squeezed.
-            if (constraints.maxWidth < 500) {
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  plannedCard,
-                  SizedBox(height: 13),
-                  actualCard,
-                ],
-              );
-            }
-            // Deliberately no IntrinsicHeight here, however tempting it is for
-            // making the pair exactly the same height. The amounts use
-            // AutoSizeText, which is built on LayoutBuilder, and LayoutBuilder
-            // reports an intrinsic height of 0 - it asserts in debug builds and
-            // silently returns 0.0 in release ones. The labelled rows survive
-            // that because their label is plain text and sets the row height,
-            // but the unlabelled subtraction row measures as zero, so
-            // IntrinsicHeight hands the card ~20px less than it needs and the
-            // last line is clipped down to a sliver in release builds only.
-            // Both cards have identical structure, so plain layout already
-            // gives them matching heights.
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: plannedCard),
-                SizedBox(width: 13),
-                Expanded(child: actualCard),
-              ],
-            );
-          },
-        ),
+        child: plan != null
+            ? cardFor(plan!)
+            : EnvelopePlanBuilder(builder: (context, plan) => cardFor(plan)),
       ),
     );
   }
@@ -146,37 +103,30 @@ class HomePagePlannedVsActual extends StatelessWidget {
 
 class _CashFlowCard extends StatelessWidget {
   const _CashFlowCard({
-    required this.tag,
-    required this.expenses,
     required this.income,
+    required this.expenses,
+    required this.plannedIncome,
+    required this.plannedExpenses,
     required this.openPage,
   });
 
-  final String tag;
-  final double expenses;
   final double income;
+  final double expenses;
+  final double plannedIncome;
+  final double plannedExpenses;
   final Widget openPage;
 
   @override
   Widget build(BuildContext context) {
-    // The app's own surface token: pure white with Material You off, and a
-    // lightened accent pastel with it on - so the card follows the theme
-    // instead of being tinted or stepped off the background by hand. It is what
-    // TransactionsAmountBox and the rest of the home page cards already use.
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final AllWallets allWallets = Provider.of<AllWallets>(context);
     final Color fillColor = getColor(context, "lightDarkAccentHeavyLight");
-    final Color dividerColor = isDark
-        ? Colors.white.withOpacity(0.09)
-        : Colors.black.withOpacity(0.08);
-    final double borderRadius = getPlatform() == PlatformOS.isIOS ? 12 : 18;
-
-    // Income is always green and expenses always red, arrow included, so the
-    // two rows read the same way here as they do in the transactions list -
-    // they label a direction rather than reporting a result. The one figure
-    // that does report a result is the subtraction below them, and it stays
-    // neutral unless it goes negative.
+    final Color black = getColor(context, "black");
     final double net = income - expenses;
+    final bool hasPlan = plannedIncome != 0 || plannedExpenses != 0;
+    const double borderRadius = 20;
 
+    // Type sizes, spacing and surface are those of the goal, loan and envelope
+    // cards.
     return Container(
       decoration:
           BoxDecoration(boxShadow: boxShadowCheck(boxShadowGeneral(context))),
@@ -192,81 +142,102 @@ class _CashFlowCard extends StatelessWidget {
               openContainer();
             },
             child: Padding(
-              padding: const EdgeInsetsDirectional.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TextFont(
-                          text: "monthly-cash-flow".tr(),
-                          fontSize: 19,
-                          fontWeight: FontWeight.bold,
-                          maxLines: 2,
-                        ),
-                      ),
-                      SizedBox(width: 10),
-                      Padding(
-                        // Nudge the pill down to sit on the title's baseline
-                        // rather than on the top of its line box.
-                        padding: const EdgeInsetsDirectional.only(top: 2),
-                        child: Container(
-                          padding: const EdgeInsetsDirectional.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .secondaryContainer,
-                            borderRadius: BorderRadius.circular(9),
+              padding: const EdgeInsetsDirectional.only(
+                  start: 30, end: 20, top: 18, bottom: 23),
+              child: LayoutBuilder(builder: (context, constraints) {
+                final Widget incomeSide = _CashFlowSide(
+                  label: "income".tr(),
+                  amount: income,
+                  planned: plannedIncome,
+                  color: getColor(context, "incomeAmount"),
+                );
+                final Widget expenseSide = _CashFlowSide(
+                  label: "expenses".tr(),
+                  amount: expenses,
+                  planned: plannedExpenses,
+                  color: getColor(context, "expenseAmount"),
+                );
+                return Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              TextFont(
+                                text: "monthly-cash-flow".tr(),
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                maxLines: 1,
+                                autoSizeText: true,
+                                minFontSize: 17,
+                              ),
+                              // Doubles as the key to the "a / b" figures below.
+                              if (hasPlan)
+                                TextFont(
+                                  text: "actual".tr() +
+                                      " / " +
+                                      "planned".tr().toLowerCase(),
+                                  fontSize: 15,
+                                  textColor: black.withOpacity(0.65),
+                                  maxLines: 1,
+                                ),
+                            ],
                           ),
-                          child: TextFont(
-                            text: tag,
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            maxLines: 1,
-                            textColor: Theme.of(context)
+                        ),
+                        SizedBox(width: 5),
+                        Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color:
+                                Theme.of(context).colorScheme.secondaryContainer,
+                          ),
+                          child: Icon(
+                            appStateSettings["outlinedIcons"]
+                                ? Icons.swap_vert_outlined
+                                : Icons.swap_vert_rounded,
+                            size: 28,
+                            color: Theme.of(context)
                                 .colorScheme
                                 .onSecondaryContainer,
                           ),
                         ),
+                      ],
+                    ),
+                    SizedBox(height: 4),
+                    if (constraints.maxWidth < 500) ...[
+                      incomeSide,
+                      SizedBox(height: 12),
+                      expenseSide,
+                    ] else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: incomeSide),
+                          SizedBox(width: 40),
+                          Expanded(child: expenseSide),
+                        ],
                       ),
-                    ],
-                  ),
-                  SizedBox(height: 22),
-                  _CashFlowRow(
-                    label: "income".tr(),
-                    amount: income,
-                    amountColor: getColor(context, "incomeAmount"),
-                    isIncome: true,
-                  ),
-                  SizedBox(height: 16),
-                  _CashFlowRow(
-                    label: "expenses".tr(),
-                    amount: expenses,
-                    amountColor: getColor(context, "expenseAmount"),
-                    isIncome: false,
-                  ),
-                  SizedBox(height: 14),
-                  Container(height: 1, color: dividerColor),
-                  SizedBox(height: 10),
-                  // The subtraction, unlabelled and deliberately quiet - it
-                  // lines up under the two amounts above it like the total of
-                  // a receipt column. No arrow: it is a balance, not a
-                  // direction, and it only takes on colour when it goes
-                  // negative and there is something to flag.
-                  _CashFlowRow(
-                    label: null,
-                    amount: net,
-                    amountColor: net < 0
-                        ? getColor(context, "expenseAmount")
-                        : getColor(context, "textLight"),
-                    fontSize: 15,
-                  ),
-                ],
-              ),
+                    SizedBox(height: 12),
+                    // A balance, not a direction: it only takes on colour when
+                    // it goes negative and there is something to flag.
+                    LabelledAmountRow(
+                      label: "net-total".tr(),
+                      amount: convertToMoney(allWallets, net),
+                      amountColor:
+                          net < 0 ? getColor(context, "expenseAmount") : null,
+                      target: hasPlan
+                          ? convertToMoney(
+                              allWallets, plannedIncome - plannedExpenses)
+                          : null,
+                      fontSize: 18,
+                    ),
+                  ],
+                );
+              }),
             ),
           );
         },
@@ -275,77 +246,48 @@ class _CashFlowCard extends StatelessWidget {
   }
 }
 
-class _CashFlowRow extends StatelessWidget {
-  const _CashFlowRow({
+class _CashFlowSide extends StatelessWidget {
+  const _CashFlowSide({
     required this.label,
     required this.amount,
-    required this.amountColor,
-    this.isIncome,
-    this.fontSize = 20,
+    required this.planned,
+    required this.color,
   });
 
-  final String? label;
+  final String label;
   final double amount;
-  final Color amountColor;
-  // null leaves the arrow off entirely, for the subtraction row.
-  final bool? isIncome;
-  final double fontSize;
+  final double planned;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    final AllWallets allWallets = Provider.of<AllWallets>(context);
+    return Column(
       children: [
-        if (label != null)
-          TextFont(
-            text: label!,
-            fontSize: 16,
-            maxLines: 1,
-            textColor: getColor(context, "textLight"),
-          ),
-        if (label != null) SizedBox(width: 10),
-        // Expanded rather than Flexible: the amount takes all the space the
-        // label leaves and right-aligns inside it, so the figures line up in a
-        // column - including the unlabelled subtraction row, which would
-        // otherwise sit against the left edge.
-        Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (isIncome != null)
-                // Same widget, colour and proportions the transactions list
-                // uses at this text size (transactionEntryAmount.dart).
-                IncomeOutcomeArrow(
-                  isIncome: isIncome!,
-                  color: amountColor,
-                  width: 15,
-                  iconSize: 24,
-                ),
-              Flexible(
-                child: CountNumber(
-                  count: amount,
-                  duration: Duration(milliseconds: 1000),
-                  initialCount: 0,
-                  textBuilder: (number) {
-                    return TextFont(
-                      text: convertToMoney(
-                          Provider.of<AllWallets>(context), number,
-                          finalNumber: amount),
-                      textColor: amountColor,
-                      fontWeight: FontWeight.bold,
-                      textAlign: TextAlign.end,
-                      autoSizeText: true,
-                      fontSize: fontSize,
-                      maxFontSize: fontSize,
-                      minFontSize: 10,
-                      maxLines: 1,
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+        LabelledAmountRow(
+          label: label,
+          amount: convertToMoney(allWallets, amount),
+          amountColor: color,
+          target: planned > 0 ? convertToMoney(allWallets, planned) : null,
         ),
+        // Nothing planned means nothing to measure against, and an empty bar
+        // would read as "0% of the plan".
+        if (planned > 0) ...[
+          SizedBox(height: 8),
+          BudgetProgress(
+            color: color,
+            percent: amount / planned * 100,
+            yourPercent: 0,
+            ghostPercent: 0,
+            todayPercent: -1,
+            showToday: false,
+            padding: EdgeInsetsDirectional.zero,
+            enableShake: false,
+            backgroundColor: appStateSettings["materialYou"] == false
+                ? null
+                : Theme.of(context).colorScheme.secondaryContainer,
+          ),
+        ],
       ],
     );
   }

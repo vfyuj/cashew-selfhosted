@@ -21,15 +21,16 @@ class HomePageCardCarousel extends StatefulWidget {
     required this.items,
     required this.measureChild,
     this.listItemPadding = EdgeInsetsDirectional.zero,
+    this.listItemWidth = 500,
     super.key,
   });
 
   /// The cards, already padded however this row wants them spaced.
   final List<Widget> items;
 
-  /// One representative card, built off screen purely to be measured. Give it
-  /// the same content as a real one: a shorter stand-in measures short and
-  /// clips the real cards.
+  /// Built off screen purely to be measured. Must be as tall as the tallest
+  /// real card, or the taller ones are clipped: one representative card when
+  /// they are all the same height, a [Stack] of all of them when they are not.
   final Widget measureChild;
 
   /// Space around each card in the wide-screen list. The carousel branch does
@@ -38,11 +39,16 @@ class HomePageCardCarousel extends StatefulWidget {
   /// peek in and say there is more to swipe to.
   final EdgeInsetsDirectional listItemPadding;
 
+  /// Width of each card in the wide-screen list.
+  final double listItemWidth;
+
   @override
   State<HomePageCardCarousel> createState() => _HomePageCardCarouselState();
 }
 
 class _HomePageCardCarouselState extends State<HomePageCardCarousel> {
+  static const double _viewportFraction = 0.95;
+
   double height = 0;
 
   @override
@@ -64,7 +70,14 @@ class _HomePageCardCarouselState extends State<HomePageCardCarousel> {
                   if (size.height == height) return;
                   setState(() => height = size.height);
                 },
-                child: widget.measureChild,
+                // At the width the real cards get, or text that wraps there
+                // would not wrap here and the measurement would come up short.
+                child: getIsFullScreen(context)
+                    ? SizedBox(width: widget.listItemWidth, child: widget.measureChild)
+                    : FractionallySizedBox(
+                        widthFactor: _viewportFraction,
+                        child: widget.measureChild,
+                      ),
               ),
             ),
           ),
@@ -83,7 +96,7 @@ class _HomePageCardCarouselState extends State<HomePageCardCarousel> {
                       for (Widget item in widget.items)
                         Padding(
                           padding: widget.listItemPadding,
-                          child: SizedBox(width: 500, child: item),
+                          child: SizedBox(width: widget.listItemWidth, child: item),
                         )
                     ],
                   ),
@@ -94,7 +107,7 @@ class _HomePageCardCarouselState extends State<HomePageCardCarousel> {
                     enableInfiniteScroll: false,
                     enlargeCenterPage: true,
                     enlargeStrategy: CenterPageEnlargeStrategy.zoom,
-                    viewportFraction: 0.95,
+                    viewportFraction: _viewportFraction,
                     clipBehavior: Clip.none,
                     enlargeFactor: 0.3,
                   ),

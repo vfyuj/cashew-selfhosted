@@ -14,7 +14,7 @@ One row per category per month, in the fork-owned `CategoryEnvelopes` table
 | Period | One calendar month. There is no other option, so there is no cycle to configure. |
 | Which categories | Main categories, minus the balance-correction category `"0"` (corrections and transfers are not planned spending). Subcategories roll up into their parent. |
 | Income or expense | Read from `Categories.income`. **Never stored on the envelope.** |
-| Order | `Categories.order`, the household's own column — the same order the categories screen has, dragged into shape on Edit Envelopes. Shared, not personal: everyone with the same data sees the same order. |
+| Order | `Categories.order`, the household's own column — the same order the categories screen has, which is where it is changed. Shared, not personal: everyone with the same data sees the same order. |
 | Visibility | The category list's. Envelopes have no list of their own to hide from. |
 | Amount | `RealColumn`, plus the account whose currency it is counted in (`walletFk`). Zero is a real answer, meaning "nothing planned". |
 
@@ -65,13 +65,14 @@ There is no reconciler here, because there is nothing to reconcile.
 
 ## The screen
 
-A card per category, not a table row: the app's plain surface (white, or the lightened accent under
-Material You) with a shadow tinted to the category's own colour, so the list reads as a row of
-envelopes rather than a spreadsheet. Inside each card: the category, the two figures that describe
-it, the planned amount as a tap target of its own, and the **budget card's own `BudgetProgress`
-bar** — reused directly from `widgets/budgetContainer.dart`, so the percent label, the overspend
-shake and the "today" marker behave exactly as they do on a budget. The marker only appears on the
-current month; a month that has ended has no today to mark.
+A card per category, laid out like the goal and loan card (`ObjectiveContainer`) so the home page
+reads as one set: the name in bold with the quieter of the two figures under it, the category icon on
+the right, then the leading figure in bold beside the planned amount, and the **budget card's own
+`BudgetProgress` bar** — reused directly from `widgets/budgetContainer.dart`, percent label and
+overspend shake included. The leading figure is plain until the plan is passed, then red (spending) or
+green (income). Tapping the figures sets the amount; a category with no plan says "Set Amount" there.
+The card has no "today" marker, because its label needs empty space above the bar; the detail page
+shows it for the current month.
 
 **Which of the two figures leads is the reader's choice**, exactly as it is on a budget:
 `showTotalSpentForEnvelope` (device-local, like `showTotalSpentForBudget`) swaps between leading with
@@ -80,24 +81,14 @@ the emphasis and never hides a number. One helper decides it for every screen �
 `envelopeHeadline` in `pages/envelopesPage.dart` — so the card and the detail page cannot disagree.
 A category with no plan at all always leads with what moved: there is no "remaining" to lead with.
 
-The pencil in the corner opens **Edit Envelopes** (`pages/editEnvelopesPage.dart`): drag to reorder,
-and a corner button for the total-type setting. It is deliberately smaller than Edit Budgets —
-there is no add button and no delete, because an envelope exists because a category exists. Tapping a
-row opens the category, which is where a name, colour or icon actually lives. The setting sheet is
-upstream's own `TotalSpentToggle` pointed at the envelope key rather than a second copy of it.
+Cards are arranged as on the goals and loans pages: a grid on wide screens, one column on a phone.
+Spending and income stay two labelled sections.
 
-**Reordering writes `Categories.order`**, so it rides the ordinary change feed, everyone sharing the
-data ends up with the same order, and the screen redraws itself — the order is a query, not a
-setting, so there is nothing to store, refresh or reconcile. The visible consequence is deliberate:
-this is the *same* order the categories screen has. A per-account order was built first and
-withdrawn; the reasoning, and why the per-user settings mechanism could not carry it, is in
-[settings.md](settings.md).
-
-The screen draws the two sides of the ledger as two lists, because a drag that moved a category
-across the divide would look like it had done nothing. Each list rearranges only the order slots its
-own categories already hold (`reorderCategoriesWithinTheirSlots`), so reordering expenses cannot
-disturb the income categories or the balance-correction category sitting between them. `moveCategory`
-is the wrong tool for that — it shifts everything between the two positions by one.
+**There is no screen for editing envelopes**, because an envelope exists because a category exists.
+The button in the corner opens Edit Categories, where the name, colour, icon and order live. The order
+is `Categories.order`, shared by everyone with the same data; a per-account order was built first and
+withdrawn, for the reasons in [settings.md](settings.md). Which figure leads is swapped by tapping the
+total on an envelope's own page.
 
 Tapping the card opens `pages/envelopeDetailsPage.dart` — that category, that month, **shaped like
 the budget page**:
@@ -135,19 +126,15 @@ The amount is set from the card, or from **Set amount** in the detail page's cor
 the category.
 
 **The two sides of the ledger do not read the same way, and that is deliberate** (`envelopeActionWord`
-/ `envelopeStatusWord` / `envelopeStatusColor` / `envelopeStatusSpans` in `pages/envelopesPage.dart`).
+/ `envelopeStatusWord` / `envelopeStatusColor` in `pages/envelopesPage.dart`).
 Money going out is *spent in total*, what is left is *left*, and passing the plan is *overspent*, in
 red. Money coming in is *received*, what has not arrived yet is *still to come*, and passing the plan
 is *above plan*, in green — being paid more than you expected is not an overspend, and colouring it
 like one is telling the household that good news is a problem.
 
-The expense side is also punctuated differently, for a reason worth keeping: two full sentences with
-the leading clause in bold, rather than one comma-spliced phrase. "6,428 overspent, 37,232 spent"
-reads as though the second number were another slice of the first; a full stop makes them the two
-separate statements they are. *Overspent* rather than a bare *over* because the figure beside it is
-what the category went over **by**, and *in total* because the other figure is the whole month's
-spending, not a part of the plan. The income side keeps its comma and its words: "received" was never
-ambiguous. Both sides bold the leading clause, which is presentation rather than wording.
+The words are chosen to keep the two figures apart: *overspent* rather than a bare *over*, because the
+figure beside it is what the category went over **by**, and *in total* because the other figure is the
+whole month's spending, not a part of the plan. "Received" was never ambiguous.
 
 ## Elsewhere in the app
 
@@ -157,9 +144,12 @@ ambiguous. Both sides bold the leading clause, which is presentation rather than
   `"envelopes"`). It shows **only envelopes with an amount set for this month**: every main category
   has an envelope, which is right for the envelopes page and wrong here, where a household with twenty categories would get twenty cards to swipe
   through, most of them empty.
-- **Planned vs Actual** (`pages/homePage/homePagePlannedVsActual.dart`) reads envelope totals for its
-  Planned card and the month's transactions for its Actual one. It sits on the home page and at the
-  top of the envelopes page, following whichever month is on screen. It takes an already-built plan
+- **Planned vs Actual** (`pages/homePage/homePagePlannedVsActual.dart`, shown as *Monthly Cash Flow*)
+  is one card in the style of the envelope card: for income and for expenses, the month's recorded
+  total in bold beside the planned one, with a bar for how far along it is, and the net of both
+  underneath. A side with nothing planned has no bar. It sits on the home page, where it opens the
+  envelopes page, and at the top of the envelopes page, where it follows the month on screen and opens
+  that month's transactions. It takes an already-built plan
   when it is given one: the envelopes page builds a single `EnvelopePlanBuilder` for the whole screen
   and hands it down, because each builder holds two live queries and three side by side meant six
   subscriptions for one screen's worth of the same two answers.

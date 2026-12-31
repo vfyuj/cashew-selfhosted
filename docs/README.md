@@ -45,6 +45,7 @@ Not in here — these are for the person running the server, and they live at th
 - [`DEPLOYMENT.md`](../DEPLOYMENT.md) — deploying on a home server, upgrading, administrator bootstrap.
 - [`RUNNING_LOCALLY.md`](../RUNNING_LOCALLY.md) — building and running the app locally to test a change.
 - [`README.md`](../README.md) — what the fork is, and how someone installs it.
+- [2.3.0 release notes](releases/v2.3.0.md) — redesigned envelopes and cash flow, matching envelope totals.
 - [2.2.1 release notes](releases/v2.2.1.md) — the Android system bar fix.
 - [2.2.0 release notes](releases/v2.2.0.md) — the new home page defaults.
 - [2.1.0 release notes](releases/v2.1.0.md) — the new account page.

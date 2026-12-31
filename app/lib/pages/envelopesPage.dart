@@ -1,9 +1,8 @@
 import 'package:cashew_selfhosted/colors.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
-import 'package:cashew_selfhosted/pages/addBudgetPage.dart' show ColumnSliver;
 import 'package:cashew_selfhosted/pages/addCategoryPage.dart';
-import 'package:cashew_selfhosted/pages/editEnvelopesPage.dart';
+import 'package:cashew_selfhosted/pages/editCategoriesPage.dart';
 import 'package:cashew_selfhosted/pages/envelopeDetailsPage.dart';
 import 'package:cashew_selfhosted/pages/homePage/homePagePlannedVsActual.dart';
 import 'package:cashew_selfhosted/struct/categoryEnvelopes.dart';
@@ -15,6 +14,7 @@ import 'package:cashew_selfhosted/widgets/categoryIcon.dart';
 import 'package:cashew_selfhosted/widgets/envelopePlanBuilder.dart';
 import 'package:cashew_selfhosted/widgets/framework/pageFramework.dart';
 import 'package:cashew_selfhosted/widgets/framework/popupFramework.dart';
+import 'package:cashew_selfhosted/widgets/labelledAmountRow.dart';
 import 'package:cashew_selfhosted/widgets/navigationSidebar.dart';
 import 'package:cashew_selfhosted/widgets/openBottomSheet.dart';
 import 'package:cashew_selfhosted/widgets/openPopup.dart';
@@ -22,7 +22,6 @@ import 'package:cashew_selfhosted/widgets/selectAmount.dart';
 import 'package:cashew_selfhosted/widgets/settingsContainers.dart';
 import 'package:cashew_selfhosted/widgets/sliverStickyLabelDivider.dart';
 import 'package:cashew_selfhosted/widgets/tappable.dart';
-import 'package:cashew_selfhosted/widgets/tappableTextEntry.dart';
 import 'package:cashew_selfhosted/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -37,9 +36,8 @@ import 'package:sliver_tools/sliver_tools.dart';
 // category itself.
 //
 // There is no list of envelopes to create or delete either: an envelope appears
-// the moment a category does and disappears with it. What the pencil in the
-// corner opens is a reorder screen and nothing more (editEnvelopesPage.dart),
-// and the order it writes is that member's own -- not the household's.
+// the moment a category does and disappears with it. So the button in the corner
+// opens the categories, which is also where their order is changed.
 class EnvelopesPage extends StatefulWidget {
   const EnvelopesPage({required this.backButton, Key? key}) : super(key: key);
   final bool backButton;
@@ -57,9 +55,8 @@ class EnvelopesPageState extends State<EnvelopesPage> {
     pageState.currentState?.scrollToTop();
   }
 
-  // The order and the total type are settings, not queries, so nothing else
-  // tells this page to redraw when one of them changes. updateSettings calls
-  // this through pagesNeedingRefresh: [4] (struct/settings.dart).
+  // The total type is a setting, not a query, so nothing else tells this page
+  // to redraw when it changes. updateSettings calls this through pagesNeedingRefresh: [4] (struct/settings.dart).
   void refreshState() {
     setState(() {});
   }
@@ -82,14 +79,14 @@ class EnvelopesPageState extends State<EnvelopesPage> {
       actions: [
         IconButton(
           padding: EdgeInsetsDirectional.all(15),
-          tooltip: "edit-envelopes".tr(),
+          tooltip: "edit-categories".tr(),
           onPressed: () {
-            pushRoute(context, EditEnvelopesPage());
+            pushRoute(context, EditCategoriesPage());
           },
           icon: Icon(
             appStateSettings["outlinedIcons"]
-                ? Icons.edit_outlined
-                : Icons.edit_rounded,
+                ? Icons.category_outlined
+                : Icons.category_rounded,
             color: Theme.of(context).colorScheme.onSecondaryContainer,
           ),
         ),
@@ -200,45 +197,6 @@ String envelopeActionWord(bool income) =>
 String envelopeStatusWord({required bool income, required bool beyondPlan}) {
   if (beyondPlan) return income ? "above-plan".tr() : "overspent".tr();
   return income ? "still-to-come".tr() : "remaining".tr();
-}
-
-/// The two clauses of an envelope's status line, the second one quieter.
-///
-/// Two sentences on the expense side rather than one comma-spliced phrase: "6,428
-/// overspent, 37,232 spent" invited reading the second number as part of the
-/// first. A full stop, and the leading clause in bold, make them two separate
-/// statements -- which is what they are.
-List<TextSpan> envelopeStatusSpans(
-  BuildContext context, {
-  required EnvelopeHeadline headline,
-  required bool income,
-  required bool hasPlan,
-  required AllWallets allWallets,
-  required double fontSize,
-}) {
-  final TextStyle style = TextStyle(
-    color: headline.color,
-    fontFamily: appStateSettings["font"],
-    fontFamilyFallback: const ['Inter'],
-    fontSize: fontSize,
-  );
-  return [
-    TextSpan(
-      text: convertToMoney(allWallets, headline.amount) +
-          " " +
-          headline.word.toLowerCase(),
-      style: style.copyWith(fontWeight: FontWeight.bold),
-    ),
-    // Only a category with a plan has a second figure to report against it.
-    if (hasPlan)
-      TextSpan(
-        text: (income ? ", " : ". ") +
-            convertToMoney(allWallets, headline.trailingAmount) +
-            " " +
-            headline.trailingWord.toLowerCase(),
-        style: style,
-      ),
-  ];
 }
 
 Color envelopeStatusColor(BuildContext context,
@@ -407,22 +365,43 @@ class _EnvelopeSectionState extends State<EnvelopeSection> {
           planned += plan.amountFor(category.categoryPk, widget.month) ?? 0;
         }
 
+        Widget cardFor(TransactionCategory category) => EnvelopeEntry(
+              key: ValueKey(category.categoryPk),
+              category: category,
+              month: widget.month,
+              plan: plan,
+              spent: spentByCategoryPk[category.categoryPk] ?? 0,
+            );
+
         return SliverStickyLabelDivider(
           info: widget.income ? "income".tr() : "expense".tr(),
           extraInfo: convertToMoney(allWallets, planned),
-          sliver: ColumnSliver(
-            children: [
-              SizedBox(height: 5),
-              for (TransactionCategory category in categories)
-                EnvelopeEntry(
-                  key: ValueKey(category.categoryPk),
-                  category: category,
-                  month: widget.month,
-                  plan: plan,
-                  spent: spentByCategoryPk[category.categoryPk] ?? 0,
-                ),
-              SizedBox(height: 5),
-            ],
+          // The same grid and spacing as the goal and loan lists (ObjectiveList).
+          sliver: SliverPadding(
+            padding: const EdgeInsetsDirectional.symmetric(
+                vertical: 7, horizontal: 13),
+            sliver: enableDoubleColumn(context)
+                ? SliverGrid(
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 500,
+                      mainAxisExtent: 160,
+                      mainAxisSpacing: 15,
+                      crossAxisSpacing: 15,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => cardFor(categories[index]),
+                      childCount: categories.length,
+                    ),
+                  )
+                : SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => Padding(
+                        padding: const EdgeInsetsDirectional.only(bottom: 16),
+                        child: cardFor(categories[index]),
+                      ),
+                      childCount: categories.length,
+                    ),
+                  ),
           ),
         );
       },
@@ -436,7 +415,7 @@ class EnvelopeEntry extends StatelessWidget {
     required this.month,
     required this.plan,
     required this.spent,
-    this.horizontalPadding = 13,
+    this.margin = EdgeInsetsDirectional.zero,
     super.key,
   });
 
@@ -445,10 +424,8 @@ class EnvelopeEntry extends StatelessWidget {
   final EnvelopePlan plan;
   final double spent;
 
-  /// Space around the card. The list wants the page's own margin; a carousel
-  /// wants almost none, because the gap between slides is what lets the next
-  /// card peek in at the edge and say there is more to swipe to.
-  final double horizontalPadding;
+  /// Space around the card, for a parent that has no spacing of its own.
+  final EdgeInsetsDirectional margin;
 
   @override
   Widget build(BuildContext context) {
@@ -459,45 +436,27 @@ class EnvelopeEntry extends StatelessWidget {
     final EnvelopeHeadline headline = envelopeHeadline(context,
         income: category.income, spent: spent, planned: amount);
 
-    // The month on screen, and how far into it we are. A month that has ended
-    // or has not started gets no "today" marker, because there is no today in
-    // it to mark -- the same reason the budget card only shows it on the
-    // current period.
-    final DateTime now = DateTime.now();
-    final DateTimeRange monthRange = envelopeMonthRange(month);
-    final bool isCurrentMonth =
-        month.year == now.year && month.month == now.month;
-
     final Color categoryColor = HexColor(category.colour,
         defaultColor: Theme.of(context).colorScheme.primary);
-    final double borderRadius = getPlatform() == PlatformOS.isIOS ? 14 : 20;
+    final bool beyondPlan = amount != null && spent > amount;
+    final Color black = getColor(context, "black");
+    const double borderRadius = 20;
 
+    // Laid out like ObjectiveContainer (the goal and loan card) -- same type
+    // sizes, spacing, icon and surface -- so the home page reads as one set.
     return Padding(
-      padding: EdgeInsetsDirectional.symmetric(
-          horizontal: horizontalPadding, vertical: 6),
+      padding: margin,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(borderRadius),
-          // The envelope itself is the app's plain surface -- white, or the
-          // lightened accent under Material You. What tells the categories
-          // apart is the shadow underneath, tinted to the category's own colour
-          // so the card looks lit from below rather than painted over.
-          boxShadow: boxShadowCheck([
-            BoxShadow(
-              color: categoryColor.withOpacity(
-                  Theme.of(context).brightness == Brightness.light ? 0.4 : 0.5),
-              blurRadius: 15,
-              spreadRadius: -4,
-              offset: Offset(0, 5),
-            ),
-          ]),
+          borderRadius: BorderRadiusDirectional.circular(borderRadius),
+          boxShadow: boxShadowCheck(boxShadowGeneral(context)),
         ),
         child: Tappable(
           color: getColor(context, "lightDarkAccentHeavyLight"),
           borderRadius: borderRadius,
           // The card opens the category's month: what was spent, split by
           // subcategory, and the transactions behind it. Setting the amount is
-          // the number on the right, which has its own tap target.
+          // the figure on the right, which has its own tap target.
           onTap: () {
             pushRoute(
               context,
@@ -514,87 +473,89 @@ class EnvelopeEntry extends StatelessWidget {
             );
           },
           child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 16, vertical: 13),
+            padding: const EdgeInsetsDirectional.only(
+                start: 30, end: 20, top: 18, bottom: 23),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              // Only matters on wide screens, where the home page row and the
+              // envelopes grid both give every card a fixed height.
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Row(
                   children: [
-                    CategoryIcon(
-                      category: category,
-                      categoryPk: category.categoryPk,
-                      size: 26,
-                      sizePadding: 14,
-                      margin: EdgeInsetsDirectional.zero,
-                      canEditByLongPress: false,
-                    ),
-                    SizedBox(width: 13),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           TextFont(
-                              text: category.name, fontSize: 17, maxLines: 1),
-                          SizedBox(height: 1),
-                          TextFont(
-                            // Which figure leads is the reader's choice; see
-                            // envelopeHeadline.
-                            text: "",
-                            richTextSpan: envelopeStatusSpans(
-                              context,
-                              headline: headline,
-                              income: category.income,
-                              hasPlan: amount != null,
-                              allWallets: allWallets,
-                              fontSize: 14,
-                            ),
-                            fontSize: 14,
-                            // Two lines, because the planned amount sits beside
-                            // it and a long currency plus two clauses will not
-                            // fit on one. Truncating here hides the number the
-                            // line exists to show.
-                            maxLines: 2,
-                            textColor: headline.color,
+                            text: category.name,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            // One line, shrinking first: on the home page the
+                            // tallest card sets the height of all of them, so
+                            // one wrapped name would pad out every other card.
+                            maxLines: 1,
+                            autoSizeText: true,
+                            minFontSize: 17,
+                            overflow: TextOverflow.ellipsis,
                           ),
+                          // The figure that does not lead; see envelopeHeadline.
+                          // Without a plan there is only one figure.
+                          if (amount != null)
+                            TextFont(
+                              text: convertToMoney(
+                                      allWallets, headline.trailingAmount) +
+                                  " " +
+                                  headline.trailingWord.toLowerCase(),
+                              fontSize: 15,
+                              textColor: black.withOpacity(0.65),
+                              maxLines: 1,
+                            ),
                         ],
                       ),
                     ),
-                    SizedBox(width: 10),
-                    TappableTextEntry(
-                      title: convertToMoney(allWallets, amountOrZero),
-                      placeholder: convertToMoney(allWallets, 0),
-                      // An amount carried forward from an earlier month is
-                      // still the plan for this one, so it shows as a real
-                      // number. Only a category with no plan at all reads as a
-                      // placeholder.
-                      showPlaceHolderWhenTextEquals:
-                          amount == null ? convertToMoney(allWallets, 0) : null,
-                      onTap: () => enterEnvelopeAmountPopup(
-                          context, category, month, plan),
-                      fontSize: 23,
-                      fontWeight: FontWeight.bold,
-                      internalPadding: EdgeInsetsDirectional.symmetric(
-                          vertical: 2, horizontal: 4),
-                      padding: EdgeInsetsDirectional.symmetric(
-                          vertical: 6, horizontal: 3),
+                    SizedBox(width: 5),
+                    CategoryIcon(
+                      category: category,
+                      categoryPk: category.categoryPk,
+                      size: 30,
+                      sizePadding: 20,
+                      borderRadius: 100,
+                      margin: EdgeInsetsDirectional.zero,
+                      canEditByLongPress: false,
                     ),
                   ],
                 ),
+                SizedBox(height: 4),
+                LabelledAmountRow(
+                  label: headline.word.capitalizeFirst,
+                  amount: convertToMoney(allWallets, headline.amount),
+                  amountColor: beyondPlan
+                      ? envelopeStatusColor(context,
+                          income: category.income, beyondPlan: true)
+                      : null,
+                  // An amount carried forward from an earlier month is still the
+                  // plan for this one. Only a category with no plan at all
+                  // invites setting one.
+                  target: amount == null
+                      ? "set-amount".tr()
+                      : convertToMoney(allWallets, amount),
+                  onTap: () =>
+                      enterEnvelopeAmountPopup(context, category, month, plan),
+                ),
                 SizedBox(height: 8),
-                // The budget card's own progress bar, reused rather than
-                // reimplemented: same colours, same percent label inside it,
-                // same shake when the category goes over.
+                // No "today" marker here: its label needs 20px of empty space
+                // above the bar. The detail page shows it.
                 BudgetProgress(
                   color: categoryColor,
                   percent: percent,
                   yourPercent: 0,
                   ghostPercent: 0,
-                  todayPercent: isCurrentMonth
-                      ? getPercentBetweenDates(monthRange, now)
-                      : -1,
-                  showToday: isCurrentMonth,
+                  todayPercent: -1,
+                  showToday: false,
                   padding: EdgeInsetsDirectional.zero,
+                  backgroundColor: appStateSettings["materialYou"] == false
+                      ? null
+                      : Theme.of(context).colorScheme.secondaryContainer,
                 ),
               ],
             ),
