@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:drift/drift.dart' show ApplyInterceptor;
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -138,6 +140,8 @@ Future<void> publishBackupRestore(
   }
 }
 
+Json _decode(Uint8List bytes) => jsonDecode(utf8.decode(bytes)) as Json;
+
 class _LedgerSession {
   final SelfHostedSession session;
   _LedgerSession(this.session);
@@ -152,10 +156,36 @@ class _LedgerSession {
   bool refreshing = false, pending = false, initializing = true;
   int? owner, household;
   Future<void> settingsQueue = Future.value();
+  int writing = 0;
   bool get current =>
       identical(_active, this) && identical(session, selfHostedSession);
   void guard() {
     if (!current) throw StateError('session changed');
+  }
+
+  /// The server wakes every device of the household, including the one that
+  /// wrote, usually before its reply to the write arrives. Refreshing at that
+  /// moment still asks for the old revision, so it would download the whole
+  /// snapshot and redraw the app over our own change. Wait for the reply.
+  Future<T> _holdRefresh<T>(Future<T> write) async {
+    writing++;
+    try {
+      return await write;
+    } finally {
+      writing--;
+      // A refresh already running picks up [pending] itself when it ends.
+      if (!refreshing) _runPendingRefresh();
+    }
+  }
+
+  void _runPendingRefresh() {
+    if (pending &&
+        writing == 0 &&
+        current &&
+        ledgerState.value == ConnectionStateLedger.ready) {
+      pending = false;
+      scheduleMicrotask(refresh);
+    }
   }
 
   void stop() {
@@ -229,7 +259,12 @@ class _LedgerSession {
       fail(ConnectionStateLedger.login);
       throw StateError('session expired');
     }
-    final result = jsonDecode(utf8.decode(response.bodyBytes)) as Json;
+    // A household snapshot is megabytes of JSON, long enough to drop frames.
+    // Ordinary replies are smaller than the cost of starting an isolate.
+    final bytes = response.bodyBytes;
+    final result =
+        bytes.length < 50000 ? _decode(bytes) : await compute(_decode, bytes);
+    guard();
     if (response.statusCode != 200) {
       // Only a definitive rejection permits keeping the old screen. A timeout
       // still needs the usual pending-command lookup on reconnect.
@@ -263,7 +298,7 @@ class _LedgerSession {
     // that affect financial automation use the same queue as Drift commits.
     final result = writes.then((_) => _submit(changes, automation: automation));
     writes = result.catchError((_) {});
-    return result;
+    return _holdRefresh(result);
   }
 
   Future<void> _submit(Changes changes,
@@ -330,7 +365,7 @@ class _LedgerSession {
       }
     });
     settingsQueue = result.then((_) {});
-    return result;
+    return _holdRefresh(result);
   }
 
   void _balances(Json body) {
@@ -340,7 +375,7 @@ class _LedgerSession {
 
   Future<void> refresh() async {
     if (!current) return;
-    if (refreshing) {
+    if (refreshing || writing > 0) {
       pending = true;
       return;
     }
@@ -375,6 +410,7 @@ class _LedgerSession {
         pending = true;
         return;
       }
+      bool replaced = false;
       if (result['tables'] != null && incoming > revision) {
         await projection.replace(db, result['tables'], () {
           guard();
@@ -383,6 +419,7 @@ class _LedgerSession {
           _balances(result);
           revision = incoming;
         }, removed: result['removed']);
+        replaced = true;
       }
       guard();
       if (initializing) {
@@ -445,13 +482,18 @@ class _LedgerSession {
         guard();
         if (color != null) appStateSettings['accentColor'] = color;
       }
-      if (changed || result['tables'] != null) {
+      if (changed || replaced) {
         final wallets = await db.getAllWallets();
         guard();
         if (!wallets
             .any((w) => w.walletPk == appStateSettings['selectedWalletPk'])) {
           appStateSettings['selectedWalletPk'] = wallets.first.walletPk;
+          changed = true;
         }
+      }
+      // Database streams already redraw whatever shows the replaced rows. Only
+      // settings and rates, which no stream carries, need the whole app rebuilt.
+      if (changed) {
         db.markTablesUpdated([db.wallets]);
         selectedWalletPkController.add(SelectedWalletPk(
             selectedWalletPk: appStateSettings['selectedWalletPk']));
@@ -480,12 +522,7 @@ class _LedgerSession {
       _networkError();
     } finally {
       refreshing = false;
-      if (pending &&
-          current &&
-          ledgerState.value == ConnectionStateLedger.ready) {
-        pending = false;
-        scheduleMicrotask(refresh);
-      }
+      _runPendingRefresh();
     }
   }
 }

@@ -33,6 +33,8 @@ If acknowledgement is lost, the client keeps only the pending ID for this server
 
 The first message on `/sync-stream` carries the session token. The server replies with `ready` or closes with code 4001. A `changed` message contains no financial or profile data. Household commits wake the dataset. Profile writes wake only the user's sessions. The client refreshes over authenticated HTTP.
 
+The writing device receives its own `changed` message too, usually before the reply to its write. The client holds refreshes until that reply arrives. Otherwise it would still name the old revision, download the full snapshot and rebuild the whole app during the form's closing animation. A snapshot redraws through database streams. Only changed settings or rates rebuild the app. On native platforms SQLite and large JSON decoding run outside the UI isolate. The web build has no such isolate, so another member's edit still loads on its main thread.
+
 The active client also checks every five seconds and on resume. Lost or repeated notifications are harmless because the snapshot is versioned. The interval is a polling schedule, not a delivery guarantee. The [socket registries](../server/lib/src/sync/sync_hub.dart) live in one process. Run one server per data directory.
 
 ## Amounts and automation

@@ -1,7 +1,7 @@
 import 'package:cashew_selfhosted/database/onlineProjection.dart';
+import 'package:cashew_selfhosted/database/platform/shared.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -15,7 +15,7 @@ void main() {
       sent.add(changes);
     });
     final db =
-        FinanceDatabase(NativeDatabase.memory().interceptWith(projection));
+        FinanceDatabase(memoryExecutor().interceptWith(projection));
     addTearDown(db.close);
     await projection.install(db);
     final wallet = TransactionWallet(

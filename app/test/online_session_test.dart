@@ -9,6 +9,7 @@ import 'package:cashew_selfhosted/struct/liveSyncClient.dart';
 import 'package:cashew_selfhosted/struct/selfHostedClient.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
+import 'package:cashew_selfhosted/widgets/watchAllWallets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -76,6 +77,23 @@ void main() {
         income: false,
         paid: true,
         skipPaid: false);
+    // The server also wakes the device that wrote. That must not redraw the
+    // whole app on top of the closing form. Give the socket time to connect.
+    await Future<void>.delayed(const Duration(seconds: 1));
+    int rebuilds = 0;
+    final rebuilt = selectedWalletPkController.stream.listen((_) => rebuilds++);
+    for (int i = 0; i < 5; i++) {
+      await database.createOrUpdateTransaction(
+          expense.copyWith(transactionPk: 'own-$i', amount: -1));
+      expect(
+          await updateSettings('customPeriodPastDaysPieChart', 10 + i,
+              updateGlobalState: false),
+          true);
+    }
+    await database.deleteTransactions([for (int i = 0; i < 5; i++) 'own-$i']);
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(rebuilds, 0);
+    await rebuilt.cancel();
     await database.createOrUpdateTransaction(expense);
     expect(database.serverBalances['0'], -22.15);
     final personal = {
