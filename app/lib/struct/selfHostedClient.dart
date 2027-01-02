@@ -341,8 +341,6 @@ class ServerExchangeRates {
       );
 }
 
-class InvalidLoginException implements Exception {}
-
 /// Turns a successful login/setup response into the signed-in local state.
 /// Shared by [selfHostedLogin] and [selfHostedSetup] so the session, the
 /// settings writes and the profile cache can never drift apart.
@@ -772,7 +770,7 @@ class SelfHostedClient {
       });
 
   /// With [shareHousehold] the new account joins this administrator's dataset
-  /// and sees the same transactions, budgets and wallets. Without it the
+  /// and sees the same transactions, plans and accounts. Without it the
   /// account is isolated, which is the default and what every account was
   /// before households existed. Settable only here, at creation.
   Future<CreatedUser> createUser({
@@ -848,11 +846,6 @@ class SelfHostedClient {
         _throwUnlessOk(response);
       });
 }
-
-/// True when [url] points at the signed-in server's own attachment namespace,
-/// i.e. the app can fetch it with the session rather than opening a browser.
-bool isSelfHostedAttachmentUrl(String url) =>
-    attachmentFilenameFromUrl(url) != null;
 
 /// Uploads an attachment and returns its URL. Throws [SelfHostedSignedOutException]
 /// when signed out -- unlike sync there is no local fallback for "store this

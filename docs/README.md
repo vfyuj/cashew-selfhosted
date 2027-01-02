@@ -30,14 +30,14 @@ For the decisions behind the current behavior, see [online access](../specs/01-o
 
 | Page | Open it when |
 |---|---|
-| [app/database.md](app/database.md) | **Historical.** Anything near the Drift schema. Explains the upstream-compatibility invariant and the tables the fork owns. |
-| [app/sync-client.md](app/sync-client.md) | **Historical.** The device side of sync: cursors, the cycle, triggers, rebootstrap. |
-| [app/attachments.md](app/attachments.md) | Attaching files to transactions, authenticated preview, and why PDFs cannot currently open through the browser fallback. |
-| [app/budgets.md](app/budgets.md) | Short: budgets are upstream's, unmodified. Read it to find out what used to be here and where it went. |
-| [app/accounts.md](app/accounts.md) | Short: the page behind one account (pinned balance over its transactions) and how it differs from All Spending. |
-| [app/envelopes.md](app/envelopes.md) | The monthly plan per category — the fork's own table, how a month resolves, and the one-shot conversion from the old envelope budgets. |
-| [app/loans.md](app/loans.md) | How a loan is stored, what remains, when one counts as closed, paying it off or forgiving it. |
-| [app/settings.md](app/settings.md) | Current personal preferences and the historical `AppSettings` sync rules. |
+| [app/screens.md](app/screens.md) | You are looking for a screen, or adding one: folders, layers, where data comes from, how saving works, links from outside. |
+| [app/database.md](app/database.md) | Anything near a table: the format v49, reading older files and those of the original Cashew, and how to change a table. |
+| [app/sync-client.md](app/sync-client.md) | The connection to the ledger: reading, sending a command, lost answers, states. |
+| [app/settings.md](app/settings.md) | Who owns a setting, where it is saved, and adding one. |
+| [app/accounts.md](app/accounts.md) | The primary account, balances, hiding, archiving, merging, transfers, decimal places. |
+| [app/envelopes.md](app/envelopes.md) | The monthly plan per category and how a month resolves. |
+| [app/loans.md](app/loans.md) | How loans and goals are stored, what remains, finishing one. |
+| [app/attachments.md](app/attachments.md) | Files of transactions: adding, opening, when they are deleted. |
 
 ## Operations
 

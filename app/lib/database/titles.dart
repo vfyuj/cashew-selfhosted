@@ -227,7 +227,7 @@ List<Map<String, dynamic>> convertTitles(
       name = name.trim().isEmpty ? note : '${name.trim()} — $note';
     }
     row['name'] = name;
-    row['note'] = '';
+    row.remove('note');
   }
   return attachments.values.toList();
 }

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:cashew_selfhosted/database/tables.dart';
+import 'package:cashew_selfhosted/struct/navigation.dart' show runAppStartup;
 import 'package:cashew_selfhosted/ui/accounts/account_form.dart';
 import 'package:cashew_selfhosted/ui/accounts/account_page.dart';
 import 'package:cashew_selfhosted/ui/accounts/account_wide.dart';
@@ -45,8 +46,6 @@ import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:cashew_selfhosted/ui/transactions/many.dart';
 import 'package:cashew_selfhosted/ui/transactions/search.dart';
 import 'package:cashew_selfhosted/ui/transactions/transactions.dart';
-import 'package:cashew_selfhosted/widgets/navigationFramework.dart'
-    show runAppStartup;
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

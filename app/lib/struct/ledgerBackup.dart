@@ -123,12 +123,15 @@ Future<Json> readBackup(Uint8List bytes) async {
         for (final column in names) {
           if (present.contains(column)) {
             selection.add('"$column"');
-          } else if ((legacyEnvelope && column == 'wallet_fk') ||
-              (name == 'transactions' && column == 'budget_fks_exclude')) {
+          } else if (legacyEnvelope && column == 'wallet_fk') {
             selection.add('NULL AS "$column"');
           } else {
             throw FormatException('$name.$column');
           }
+        }
+        // A title and a note were two fields before v49. See titles.dart.
+        if (name == 'transactions' && present.contains('note')) {
+          selection.add('"note"');
         }
         final rows = (await executor
                 .runSelect('SELECT ${selection.join(',')} FROM "$name"', []))
@@ -159,6 +162,12 @@ Future<Json> readBackup(Uint8List bytes) async {
         }
         result[name] = rows;
       }
+      // Budgets are not part of the app since v49. Their number is, so that
+      // whoever restores the file hears that they stay behind.
+      if (tables.contains('budgets')) {
+        result['budgets'] =
+            (await executor.runSelect('SELECT 1 FROM budgets', [])).length;
+      }
       if ((result['wallets'] as List).isEmpty)
         throw const FormatException('wallets');
     } finally {
@@ -181,8 +190,8 @@ String backupName(String kind, {String extension = 'sqlite'}) =>
 class BackupRepairs {
   int clearedLinks = 0;
   int recoveredCategories = 0;
-  int orphanLimits = 0;
   int orphanPlans = 0;
+  int budgets = 0;
   int reassignedWallets = 0;
 
   Future<bool> prepare(
@@ -193,10 +202,10 @@ class BackupRepairs {
     List<Json> rows(String name) => (tables[name] as List).cast<Json>();
     Set<String> keys(String name) =>
         {for (final row in rows(name)) row[ledgerTables[name]!] as String};
+    budgets = tables.remove('budgets') as int? ?? 0;
     final wallets = keys('wallets');
     final categories = keys('categories');
     final objectives = keys('objectives');
-    final budgets = keys('budgets');
     void optional(Json row, String field, Set<String> available) {
       if (row[field] != null && !available.contains(row[field])) {
         row[field] = null;
@@ -212,13 +221,6 @@ class BackupRepairs {
       optional(row, 'objective_loan_fk', objectives);
       optional(row, 'sub_category_fk', categories);
     }
-    // A spending limit without its budget cannot be attached to another
-    // budget by guessing. Report the count explicitly before confirmation.
-    rows('category_budget_limits').removeWhere((limit) {
-      if (budgets.contains(limit['budget_fk'])) return false;
-      orphanLimits++;
-      return true;
-    });
     // A plan for a category nothing else remembers says nothing either.
     final used = {
       ...categories,
@@ -229,18 +231,13 @@ class BackupRepairs {
       orphanPlans++;
       return true;
     });
-    for (final name in [
-      'transactions',
-      'category_envelopes',
-      'category_budget_limits',
-      'associated_titles'
-    ]) {
+    for (final name in ['transactions', 'category_envelopes']) {
       for (final row in rows(name)) {
         final id = row['category_fk'] as String;
         if (name == 'transactions' && id == '0') continue;
         if (!categories.add(id)) continue;
         if (id.isEmpty) throw const FormatException('category_fk');
-        // Retain the old key, so transactions, envelopes and titles still
+        // Retain the old key, so transactions and envelopes still
         // belong together even though the original name was deleted.
         recoveredCategories++;
         final placeholder = <String, dynamic>{
@@ -265,9 +262,7 @@ class BackupRepairs {
     final missing = <String, List<Json>>{};
     for (final name in [
       'transactions',
-      'budgets',
       'objectives',
-      'category_budget_limits',
       'category_envelopes',
       'scanner_templates'
     ]) {

@@ -14,7 +14,7 @@ import 'package:cashew_selfhosted/ui/record/draft.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/parts/form.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
-import 'package:cashew_selfhosted/widgets/util/saveFile.dart';
+import 'package:cashew_selfhosted/struct/saveFile.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -149,13 +149,8 @@ class _CsvPageState extends State<CsvPage> {
                 leading:
                     const UiIconDisc(asset: 'note.png', color: UiColors.peach),
                 title: 'ui-csv-example'.tr(),
-                onTap: () => saveFile(
-                    boxContext: context,
-                    dataStore: utf8.encode(csvExample(DateTime.now())),
-                    dataString: null,
-                    fileName: 'cashew-example.csv',
-                    successMessage: 'backup-saved-success'.tr(),
-                    errorMessage: 'error-saving'.tr())),
+                onTap: () => saveFile(context, 'cashew-example.csv',
+                    utf8.encode(csvExample(DateTime.now())))),
           ]),
           UiExplain('ui-csv-about'.tr()),
         ]),

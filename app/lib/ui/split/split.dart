@@ -141,7 +141,6 @@ class _SplitPageState extends State<SplitPage> {
               iconName: 'bill.png',
               dateCreated: ledger.now,
               income: true,
-              pinned: false,
               archived: false,
               walletFk: ledger.mainWalletPk,
             ),

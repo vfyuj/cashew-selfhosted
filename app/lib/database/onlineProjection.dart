@@ -1,16 +1,13 @@
 import 'dart:async';
 import 'package:drift/drift.dart';
 import 'tables.dart';
-import '../pages/activityPage.dart';
+import '../struct/trash.dart';
 
 const ledgerTables = {
   'wallets': 'wallet_pk',
   'categories': 'category_pk',
   'objectives': 'objective_pk',
   'transactions': 'transaction_pk',
-  'budgets': 'budget_pk',
-  'category_budget_limits': 'category_limit_pk',
-  'associated_titles': 'associated_title_pk',
   'scanner_templates': 'scanner_template_pk',
   'category_envelopes': 'envelope_pk',
   'archived_categories': 'category_pk',
@@ -137,24 +134,20 @@ class OnlineProjection extends QueryInterceptor {
         () => db.transaction(() async {
               before();
               await _untrack(db);
-              await db.customStatement('DELETE FROM delete_logs');
+              await db.customStatement('DELETE FROM deleted_transactions');
               await db.customStatement('DELETE FROM app_settings');
               for (final table in ledgerTables.keys.toList().reversed) {
                 await db.customStatement('DELETE FROM $table');
               }
               await insertLedgerRows(db, tables);
-              recentlyDeletedTransactions.clear();
+              recentlyDeleted.clear();
               for (final item in removed.reversed) {
                 final tx =
                     db.transactions.map(Map<String, Object?>.from(item['row']));
-                addTransactionToRecentlyDeleted(tx, save: false);
+                rememberDeleted(tx);
                 await db.customStatement(
-                    'INSERT INTO delete_logs VALUES(?,?,?,?)', [
-                  'removed-${tx.transactionPk}',
-                  tx.transactionPk,
-                  DeleteLogType.Transaction.index,
-                  item['time']
-                ]);
+                    'INSERT OR REPLACE INTO deleted_transactions VALUES(?,?)',
+                    [tx.transactionPk, item['time']]);
               }
               await _track(db);
               removedAttachments.clear();

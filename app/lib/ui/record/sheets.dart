@@ -245,7 +245,7 @@ class EveryPicker extends StatelessWidget {
         const SizedBox(height: 10),
         UiChoices(
           [
-            for (final unit in BudgetReoccurence.values.skip(1))
+            for (final unit in RepeatUnit.values.skip(1))
               (unit, uiCount('ui-unit-${unit.name}', every.number))
           ],
           value: every.unit,

@@ -52,7 +52,6 @@ void main() {
             'category_fk': '0',
             'income': 1,
             'name': '',
-            'note': '',
             'amount': v,
             'date_created': 1,
             'paid': 1,

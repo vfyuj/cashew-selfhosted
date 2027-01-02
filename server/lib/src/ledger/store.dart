@@ -217,21 +217,26 @@ class Ledger {
     final version = revision;
     if (version == null) return;
     final names = [for (final w in rows('wallets')) w['name'] as String];
-    final live = rows('transactions');
+    final live = [
+      for (final row in db.select(
+          'SELECT * FROM finance_transactions WHERE dataset_id=?', [id]))
+        Json.from(row)
+    ];
     for (final file in convertTitles(live, names)) {
       db.execute('INSERT INTO finance_attachments VALUES(?,?,?,?,?)',
           [id, ...columns['attachments']!.keys.map((k) => file[k])]);
     }
     for (final row in live) {
       db.execute(
-          'UPDATE finance_transactions SET name=?,note=? WHERE dataset_id=? AND transaction_pk=?',
-          [row['name'], row['note'], id, row['transaction_pk']]);
+          'UPDATE finance_transactions SET name=? WHERE dataset_id=? AND transaction_pk=?',
+          [row['name'], id, row['transaction_pk']]);
     }
     for (final item in db.select(
         'SELECT transaction_pk,payload FROM removed_transactions WHERE dataset_id=?',
         [id])) {
       final row = jsonDecode(item['payload']) as Json;
       final files = convertTitles([row], names);
+      row.removeWhere((k, _) => !columns['transactions']!.containsKey(k));
       db.execute(
           'UPDATE removed_transactions SET payload=?,attachments=? WHERE dataset_id=? AND transaction_pk=?',
           [jsonEncode(row), jsonEncode(files), id, item['transaction_pk']]);
@@ -315,20 +320,15 @@ class Ledger {
         [id]).isEmpty) throw LedgerError('wallet_required');
     for (final (child, field, parent) in const [
       ('transactions', 'wallet_fk', 'wallets'),
-      ('budgets', 'wallet_fk', 'wallets'),
       ('objectives', 'wallet_fk', 'wallets'),
       ('scanner_templates', 'wallet_fk', 'wallets'),
-      ('category_budget_limits', 'wallet_fk', 'wallets'),
       ('transactions', 'objective_fk', 'objectives'),
       ('transactions', 'objective_loan_fk', 'objectives'),
       ('transactions', 'category_fk', 'categories'),
       ('transactions', 'sub_category_fk', 'categories'),
       ('categories', 'main_category_pk', 'categories'),
-      ('category_budget_limits', 'category_fk', 'categories'),
-      ('category_budget_limits', 'budget_fk', 'budgets'),
       ('category_envelopes', 'category_fk', 'categories'),
       ('category_envelopes', 'wallet_fk', 'wallets'),
-      ('associated_titles', 'category_fk', 'categories'),
     ]) {
       final key = columns[parent]!.keys.first;
       final special = switch (child) {

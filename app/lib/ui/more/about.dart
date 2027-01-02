@@ -1,33 +1,25 @@
-import 'package:cashew_selfhosted/functions.dart' show openUrl;
-import 'package:cashew_selfhosted/pages/translationEditorPage.dart';
+import 'package:cashew_selfhosted/struct/changelog.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
+import 'package:cashew_selfhosted/ui/more/translations.dart';
 import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
-import 'package:cashew_selfhosted/widgets/showChangelog.dart'
-    show getChangelogString;
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-/// What changed, as (version, title and text of each change). A change
-/// without a title has an empty one.
-List<(String, List<(String, String)>)> changelog(String source) {
-  final versions = <(String, List<(String, String)>)>[];
-  var title = '';
-  for (final line in source.split('\n').map((l) => l.trim())) {
-    if (line.startsWith('< ')) {
-      versions.add((line.substring(2), []));
-      title = '';
-    } else if (line.startsWith('## ')) {
-      title = line.substring(3);
-    } else if (line.isNotEmpty && versions.isNotEmpty) {
-      versions.last.$2.add((title, line));
-      title = '';
-    }
-  }
-  return versions;
+/// Opens the news once after an update that has some.
+void showWhatsNew(BuildContext context) {
+  final now = packageInfoGlobal?.version ?? '';
+  final seen = '${appStateSettings['lastLoginVersion']}';
+  if (now.isEmpty || seen == now) return;
+  updateSettings('lastLoginVersion', now, updateGlobalState: false);
+  if (hasNews(seen, now)) UiGo.layer(context, const WhatsNewPage());
 }
+
+void _open(String link) =>
+    launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -63,7 +55,7 @@ class AboutPage extends StatelessWidget {
                 title: 'ui-source'.tr(),
                 subtitle: 'ui-license'.tr(),
                 onTap: () =>
-                    openUrl('https://github.com/vfyuj/cashew-selfhosted')),
+                    _open('https://github.com/vfyuj/cashew-selfhosted')),
             UiRow(
                 title: 'ui-libraries'.tr(),
                 onTap: () => showLicensePage(
@@ -73,12 +65,12 @@ class AboutPage extends StatelessWidget {
             UiRow(
                 title: 'ui-grown-from'.tr(),
                 subtitle: 'ui-original-author'.tr(args: ['James Kokoska']),
-                onTap: () => openUrl('https://github.com/jameskokoska/Cashew')),
+                onTap: () => _open('https://github.com/jameskokoska/Cashew')),
             UiRow(
                 title: 'ui-fix-translation'.tr(),
                 subtitle: 'ui-fix-translation-about'.tr(),
                 onTap: () =>
-                    UiGo.layer(context, const TranslationEditorPage())),
+                    UiGo.layer(context, const TranslationsPage())),
           ]),
         ]),
       );
@@ -91,7 +83,7 @@ class WhatsNewPage extends StatelessWidget {
   Widget build(BuildContext context) => UiLayer(
         title: 'ui-whats-new'.tr(),
         child: Column(children: [
-          for (final (version, changes) in changelog(getChangelogString()))
+          for (final (version, changes) in changelog())
             UiBox(title: version, children: [
               for (final (title, text) in changes)
                 Padding(

@@ -90,7 +90,7 @@ void main() {
     test('a repeating one is recorded today and planned once more', () async {
       final form = draft(RecordKind.expense, '9')
         ..regularity = Regularity.subscription
-        ..every = const Every(2, BudgetReoccurence.weekly);
+        ..every = const Every(2, RepeatUnit.weekly);
       final keys = await form.save(await ledger());
       await form.save(await ledger());
       final after = await ledger();
@@ -183,7 +183,7 @@ void main() {
 
   test('word forms', () async {
     // Only the shape: the languages are checked on the screens below.
-    expect(const Every(1, BudgetReoccurence.monthly).label, 'ui-every-monthly');
+    expect(const Every(1, RepeatUnit.monthly).label, 'ui-every-monthly');
   });
 
   Future<void> tapText(WidgetTester tester, String text) async {

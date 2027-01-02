@@ -295,7 +295,6 @@ Future<List<String>> importCsv(
         income: main?.income ?? income,
         iconName: 'image.png',
         mainCategoryPk: main?.categoryPk,
-        methodAdded: MethodAdded.csv,
       );
       await database.createOrUpdateCategory(made);
       categories.add(made);
@@ -332,7 +331,6 @@ Future<List<String>> importCsv(
         transactionPk: key,
         name: e.title,
         amount: e.amount,
-        note: '',
         categoryFk: main.categoryPk,
         subCategoryFk: sub?.categoryPk,
         walletFk: (await wallet(e.account)).walletPk,
@@ -341,7 +339,6 @@ Future<List<String>> importCsv(
         income: income,
         paid: true,
         skipPaid: false,
-        methodAdded: MethodAdded.csv,
       ).toCompanion(true));
     }
     await database.createBatchTransactionsOnly(rows);

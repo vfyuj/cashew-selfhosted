@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:cashew_selfhosted/main.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/languageMap.dart';
-import 'package:cashew_selfhosted/widgets/framework/pageFramework.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -82,11 +81,6 @@ Future<void> setTranslationOverride(
   await persistTranslationOverrides();
 }
 
-Future<void> clearTranslationOverridesForLocale(String localeKey) async {
-  translationOverrides.remove(localeKey);
-  await persistTranslationOverrides();
-}
-
 Future<void> clearAllTranslationOverrides() async {
   translationOverrides.clear();
   await persistTranslationOverrides();
@@ -162,5 +156,4 @@ Future<void> applyTranslationOverridesNow(BuildContext context) async {
     ignorePluralRules: true,
   );
   appStateKey.currentState?.refreshAppState();
-  refreshPageFrameworks();
 }

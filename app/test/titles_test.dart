@@ -18,7 +18,7 @@ void main() {
       final row = Map<String, dynamic>.from(example['row']);
       final files =
           convertTitles([row], List<String>.from(examples['wallets']));
-      expect(row, {...example['row'], 'name': example['name'], 'note': ''},
+      expect(row, {...example['row'], 'name': example['name']}..remove('note'),
           reason: example['case']);
       expect([for (final f in files) f['file']], example['files'],
           reason: example['case']);

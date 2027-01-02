@@ -6,8 +6,6 @@ import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
-import 'package:cashew_selfhosted/widgets/walletEntry.dart'
-    show setPrimaryWallet;
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 
@@ -71,7 +69,7 @@ class AccountPlaces {
     final ordered = await updateSettings('walletOrder', [...order, ...rest],
         updateGlobalState: main == ledger.mainWalletPk);
     if (!ordered || main == ledger.mainWalletPk) return ordered;
-    return setPrimaryWallet(main);
+    return updateSettings('selectedWalletPk', main, updateGlobalState: true);
   }
 }
 

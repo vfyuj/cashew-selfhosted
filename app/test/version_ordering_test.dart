@@ -1,4 +1,4 @@
-import 'package:cashew_selfhosted/widgets/showChangelog.dart';
+import 'package:cashew_selfhosted/struct/changelog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Guards the ordering that decides whether the changelog popup appears.
@@ -58,19 +58,20 @@ void main() {
     });
   });
 
-  group('changelog sections', () {
-    test('every section heading parses to a real version', () {
-      final headings = getChangelogString()
-          .split('\n')
-          .map((line) => line.trim())
-          .where((line) => line.startsWith('< '))
-          .map((line) => line.replaceAll('< ', ''));
-
-      expect(headings, isNotEmpty);
-      for (final heading in headings) {
-        expect(v(heading), greaterThan(0),
-            reason: '"$heading" would be treated as version 0 and always show');
+  group('the changelog', () {
+    test('every section heading is a real version', () {
+      expect(changelog(), isNotEmpty);
+      for (final (version, changes) in changelog()) {
+        expect(v(version), greaterThan(0), reason: version);
+        expect(changes, isNotEmpty, reason: version);
       }
+    });
+
+    test('opens once, after an update that has something to tell', () {
+      expect(hasNews('2.3.1', '2.4.0'), isTrue);
+      expect(hasNews('2.4.0', '2.4.0'), isFalse);
+      expect(hasNews('2.3.0', '2.3.1'), isFalse, reason: 'no section');
+      expect(hasNews('', '2.4.0'), isFalse, reason: 'the first start');
     });
   });
 }

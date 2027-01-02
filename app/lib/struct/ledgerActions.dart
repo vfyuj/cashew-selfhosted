@@ -1,12 +1,10 @@
 import 'package:cashew_selfhosted/database/onlineProjection.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
-import 'package:cashew_selfhosted/pages/activityPage.dart';
+import 'package:cashew_selfhosted/struct/trash.dart';
 import 'package:cashew_selfhosted/struct/currencyFunctions.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/selfHostedClient.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
-import 'package:cashew_selfhosted/struct/upcomingTransactionsFunctions.dart'
-    show updatePredictableKey;
 import 'package:drift/drift.dart';
 
 // What the interface does to several rows at once. Every function is a single
@@ -46,10 +44,10 @@ DateTime? nextOccurrence(Transaction t) {
   DateTime at(int years, int months, int days) => DateTime(d.year + years,
       d.month + months, d.day + days, d.hour, d.minute, d.second);
   final next = switch (t.reoccurrence) {
-    BudgetReoccurence.yearly => at(every, 0, 0),
-    BudgetReoccurence.monthly => at(0, every, 0),
-    BudgetReoccurence.weekly => at(0, 0, every * 7),
-    BudgetReoccurence.daily => at(0, 0, every),
+    RepeatUnit.yearly => at(every, 0, 0),
+    RepeatUnit.monthly => at(0, every, 0),
+    RepeatUnit.weekly => at(0, 0, every * 7),
+    RepeatUnit.daily => at(0, 0, every),
     _ => null,
   };
   if (next == null || (t.endDate?.isBefore(next) ?? false)) return null;
@@ -97,10 +95,10 @@ Future<void> _settle(List<Transaction> sides,
     final date = nextOccurrence(side);
     if (date == null) return;
     await database.createOrUpdateTransaction(side.copyWith(
-      transactionPk: updatePredictableKey(side.transactionPk),
+      transactionPk: nextPaymentKey(side.transactionPk),
       pairedTransactionFk: Value(side.pairedTransactionFk == null
           ? null
-          : updatePredictableKey(side.pairedTransactionFk!)),
+          : nextPaymentKey(side.pairedTransactionFk!)),
       dateCreated: date,
       createdAnotherFutureTransaction: const Value(false),
     ));
@@ -176,22 +174,13 @@ Future<void> restoreDeleted(Iterable<Transaction> deleted) =>
               .into(database.attachments)
               .insertOnConflictUpdate(file);
         }
-        await (database.delete(database.deleteLogs)
-              ..where((log) => log.entryPk.equals(key)))
+        await (database.delete(database.deletedTransactions)
+              ..where((t) => t.transactionPk.equals(key)))
             .go();
       }
     }).then((_) {
       final keys = deleted.map((t) => t.transactionPk).toSet();
-      recentlyDeletedTransactions.removeWhere((e) => keys.contains(e.key));
-    });
-
-Stream<Map<String, List<Attachment>>> watchAttachments() =>
-    database.select(database.attachments).watch().map((rows) {
-      final result = <String, List<Attachment>>{};
-      for (final row in rows) {
-        (result[row.transactionFk] ??= []).add(row);
-      }
-      return result;
+      recentlyDeleted.removeWhere((t) => keys.contains(t.transactionPk));
     });
 
 /// Makes [files] the whole list of a transaction's attachments. Returns the
@@ -226,11 +215,6 @@ Future<void> deleteUnusedFiles(Iterable<String> files) async {
     } catch (_) {}
   }
 }
-
-Stream<Set<String>> watchArchivedWallets() => database
-    .select(database.archivedWallets)
-    .watch()
-    .map((rows) => {for (final row in rows) row.walletPk});
 
 /// Payments planned from an archived account move to the main one, and
 /// transfers planned to or from it stop.
@@ -282,7 +266,6 @@ Future<void> correctBalance(String walletPk, double difference,
       await database.createOrUpdateTransaction(Transaction(
         transactionPk: key,
         name: '',
-        note: '',
         amount: difference,
         categoryFk: '0',
         walletFk: walletPk,
@@ -310,18 +293,6 @@ Future<void> _moveSums(String from, String to) async {
     await db.createOrUpdateObjective(
         o.copyWith(walletFk: to, amount: await sum(o.amount)));
   }
-  for (final l in await (db.select(db.categoryBudgetLimits)
-        ..where((t) => t.walletFk.equals(from)))
-      .get()) {
-    await db.createOrUpdateCategoryLimit(
-        l.copyWith(walletFk: to, amount: await sum(l.amount)));
-  }
-  for (final b in await (db.select(db.budgets)
-        ..where((t) => t.walletFk.equals(from)))
-      .get()) {
-    await db.update(db.budgets).replace(b.copyWith(
-        walletFk: to, amount: await sum(b.amount), dateTimeModified: now));
-  }
   await (db.update(db.scannerTemplates)..where((t) => t.walletFk.equals(from)))
       .write(ScannerTemplatesCompanion(
           walletFk: Value(to), dateTimeModified: now));
@@ -329,7 +300,6 @@ Future<void> _moveSums(String from, String to) async {
 
 Future<void> _dropWallet(String walletPk) async {
   await unarchiveWallet(walletPk);
-  await database.createDeleteLog(DeleteLogType.TransactionWallet, walletPk);
   await (database.delete(database.wallets)
         ..where((w) => w.walletPk.equals(walletPk)))
       .go();
@@ -339,7 +309,10 @@ Future<void> _dropWallet(String walletPk) async {
 Future<void> mergeWallets(String from, String to) =>
     database.transaction(() async {
       if (from == to) throw StateError('the same account');
-      await database.transferTransactionsOnly(from, to);
+      await (database.update(database.transactions)
+            ..where((t) => t.walletFk.equals(from)))
+          .write(TransactionsCompanion(
+              walletFk: Value(to), dateTimeModified: Value(DateTime.now())));
       await _moveSums(from, to);
       await _dropWallet(from);
     });
@@ -366,7 +339,7 @@ Future<List<String>> deleteWalletWithAll(String walletPk, String heir) =>
         await db.createOrUpdateTransaction(
             other.copyWith(pairedTransactionFk: const Value(null)));
       }
-      await db.deleteWalletsTransactions(walletPk);
+      await db.deleteTransactions(keys);
       await _moveSums(walletPk, heir);
       await _dropWallet(walletPk);
       return [for (final f in files) f.file];
@@ -421,6 +394,15 @@ Future<List<String>> deleteCategoryWithAll(TransactionCategory category) =>
       ])
             ..where(db.transactions.categoryFk.equals(category.categoryPk)))
           .get();
-      await db.deleteCategory(category.categoryPk, category.order);
+      await db.deleteCategory(category.categoryPk);
       return [for (final f in files) f.readTable(db.attachments).file];
     });
+
+/// The key of the payment planned after [key]. It is the same on every device
+/// and on the server, so two of them never plan the same payment twice.
+String nextPaymentKey(String key) {
+  final match = RegExp(r'::predict::(\d+)$').firstMatch(key);
+  return match == null
+      ? '$key::predict::1'
+      : '${key.substring(0, match.start)}::predict::${int.parse(match[1]!) + 1}';
+}

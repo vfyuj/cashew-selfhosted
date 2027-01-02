@@ -32,12 +32,12 @@ claims no authorship over them and asks no CLA of its own.
   `de`, `es`, `fr`, `pt`, `uk` and `zh`. Both still translated upstream's English:
   one described creating a budget on a screen that now sets up accounts, the other
   promised that data would be synced with Google Drive.
-- **Ongoing** — `en.json` carries ~109 keys that upstream has no equivalent for,
-  covering self-hosted accounts, server setup and onboarding.
+- **2027-01-02** — Rewrote the texts for the 3.0 interface in all 8 languages (most keys begin with
+  `ui-`) and removed about 1,300 that nothing used any more.
 
 ## How strings are changed now
 
-**In the app.** Settings → Language → *Edit translations* is a searchable list of
+**In the app.** Settings → About → *Edit translations* is a searchable list of
 every key with its English source and the current translation, editable in place.
 Edits apply immediately and are stored on the device — they never touch these
 files directly and never sync to the server.
@@ -54,11 +54,8 @@ shadowing the shipped values.
 
 **By hand.** Flat `key: string` JSON, one file per language, two-space indent, no
 trailing newline, non-ASCII written literally rather than escaped. Every key must
-exist in `en.json` — `app/test/translation_keys_test.dart` fails the build
-otherwise. The other 7 locales technically fall back to English when a key is
-missing, but that's a safety net for a missed key, not a target: every interface
-change should add or edit the key in all 8 files, not just `en.json` (see
-`CLAUDE.md` § Translations).
+exist in all 8 files and be used by the code: `app/test/translation_keys_test.dart` fails
+otherwise (see `CLAUDE.md` § Translations).
 
 ## Why the format is what it is
 

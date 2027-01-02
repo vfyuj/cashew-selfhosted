@@ -1,4 +1,5 @@
-import 'package:cashew_selfhosted/pages/activityPage.dart';
+import 'package:cashew_selfhosted/struct/changelog.dart';
+import 'package:cashew_selfhosted/struct/trash.dart';
 import 'package:cashew_selfhosted/struct/csvExport.dart';
 import 'package:cashew_selfhosted/struct/currencyFunctions.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
@@ -266,8 +267,8 @@ void main() {
         .transactions
         .firstWhere((t) => t.paid && t.categoryFk != '0')
         .copyWith(transactionPk: 'gone');
-    addTransactionToRecentlyDeleted(gone, save: false);
-    addTearDown(recentlyDeletedTransactions.clear);
+    rememberDeleted(gone);
+    addTearDown(recentlyDeleted.clear);
     await showWithLedger(
         tester, LogPage(removedAt: Stream.value({'gone': demoNow})),
         ledger: writtenLedger());

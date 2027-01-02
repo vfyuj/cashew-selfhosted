@@ -11,13 +11,23 @@ const legacyTables = {
   'TransactionWallet': 'wallets',
   'TransactionCategory': 'categories',
   'Transaction': 'transactions',
-  'TransactionAssociatedTitle': 'associated_titles',
-  'Budget': 'budgets',
-  'CategoryBudgetLimit': 'category_budget_limits',
   'CategoryEnvelope': 'category_envelopes',
   'Objective': 'objectives',
   'ScannerTemplate': 'scanner_templates'
 };
+
+/// What the feed may also hold, and the app no longer has.
+const droppedLegacyTables = {
+  'AppSetting',
+  'TransactionAssociatedTitle',
+  'Budget',
+  'CategoryBudgetLimit'
+};
+
+/// The fields of [table] worth reading from an older source. The note is merged
+/// into the title once every difference has been decided.
+Iterable<String> _readable(String table) =>
+    [...columns[table]!.keys, if (table == 'transactions') 'note'];
 
 String signature(Object? value) =>
     sha256.convert(utf8.encode(jsonEncode(value))).toString();
@@ -34,7 +44,7 @@ class ImportReview {
     for (final r in ledger.db.select(
         'SELECT * FROM sync_records WHERE dataset_id=? ORDER BY table_name,pk',
         [ledger.id])) {
-      if (r['table_name'] == 'AppSetting') continue;
+      if (droppedLegacyTables.contains(r['table_name'])) continue;
       final table = legacyTables[r['table_name']];
       if (table == null) throw LedgerError('unknown_feed_table');
       final payload =
@@ -46,7 +56,7 @@ class ImportReview {
 
   Json _fromFeed(String table, Json payload) {
     final row = <String, dynamic>{};
-    for (final key in columns[table]!.keys) {
+    for (final key in _readable(table)) {
       final name =
           key.replaceAllMapped(RegExp('_([a-z])'), (m) => m[1]!.toUpperCase());
       dynamic v = payload[name];
@@ -62,9 +72,7 @@ class ImportReview {
     'date_created',
     'date_time_modified',
     'end_date',
-    'start_date',
     'original_date_due',
-    'shared_date_updated',
     'period_start'
   };
 
@@ -104,7 +112,12 @@ class ImportReview {
       if (optionalExportTables.contains(table) &&
           source.select('PRAGMA table_info("$table")').isEmpty) continue;
       final fields = columns[table]!;
-      final names = fields.keys.map((n) => '"$n"').join(',');
+      // A v49 export has no note: its titles are already whole.
+      final present = {
+        for (final r in source.select('PRAGMA table_info("$table")')) r['name']
+      };
+      final names =
+          _readable(table).where(present.contains).map((n) => '"$n"').join(',');
       for (final row in source.select(
           'SELECT $names FROM $table ORDER BY "${fields.keys.first}"')) {
         _add(label, table, row[fields.keys.first] as String, Map.from(row));
@@ -116,10 +129,10 @@ class ImportReview {
     const deletedTables = [
       'wallets',
       'categories',
-      'budgets',
-      'category_budget_limits',
+      null,
+      null,
       'transactions',
-      'associated_titles',
+      null,
       'scanner_templates',
       'objectives',
       null,

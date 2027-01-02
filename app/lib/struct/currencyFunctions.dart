@@ -133,97 +133,19 @@ double? amountRatioFromToCurrency(
   return exchangeRateFromUSDToTarget * exchangeRateFromCurrentToUSD;
 }
 
-// assume selected wallets currency
-String getCurrencyString(AllWallets allWallets, {String? currencyKey}) {
-  String? selectedWalletCurrency =
-      allWallets.indexedByPk[appStateSettings["selectedWalletPk"]]?.currency;
-  return currencyKey != null
-      ? (currenciesJSON[currencyKey]?["Symbol"] ?? "")
-      : selectedWalletCurrency == null
-          ? ""
-          : (currenciesJSON[selectedWalletCurrency]?["Symbol"] ?? "");
-}
-
-/// Whether [currencyKey] has a known rate at all.
-///
-/// Worth asking before showing a converted figure. [getCurrencyExchangeRate]
-/// answers 1 for a currency it has never heard of, which is indistinguishable
-/// from a currency genuinely at par with the primary one -- so a device that
-/// has never reached the server draws rubles as dinars one for one rather than
-/// admitting it does not know. Callers that can say "not available" should.
-bool isCurrencyExchangeRateKnown(
-  String? currencyKey, {
-  Map<String, dynamic>? appStateSettingsPassed,
-}) {
-  if (currencyKey == null || currencyKey == "") return true;
-  final settings = appStateSettingsPassed ?? appStateSettings;
-  return (selfHostedSession == null && settings["customCurrencyAmounts"]?[currencyKey] != null) ||
-      settings["cachedCurrencyExchange"]?[currencyKey] != null;
-}
-
 double getCurrencyExchangeRate(
   String? currencyKey, {
   Map<String, dynamic>? appStateSettingsPassed,
 }) {
   if (currencyKey == null || currencyKey == "") return 1;
   final settings = appStateSettingsPassed ?? appStateSettings;
-  final dynamic pinned = settings["customCurrencyAmounts"]?[currencyKey];
   final dynamic served = settings["cachedCurrencyExchange"]?[currencyKey];
-
-  // Device pins are for legacy data only. The active household reads the
-  // deployment's effective rates, including administrator overrides.
-  if (selfHostedSession == null && pinned != null) return pinned.toDouble();
   if (served != null) return served.toDouble();
   return 1;
-}
-
-double budgetAmountToPrimaryCurrency(AllWallets allWallets, Budget budget) {
-  return budget.amount *
-      (amountRatioToPrimaryCurrencyGivenPk(allWallets, budget.walletFk));
-}
-
-double objectiveAmountToPrimaryCurrency(
-    AllWallets allWallets, Objective objective) {
-  return objective.amount *
-      (amountRatioToPrimaryCurrencyGivenPk(allWallets, objective.walletFk));
-}
-
-double categoryBudgetLimitToPrimaryCurrency(
-    AllWallets allWallets, CategoryBudgetLimit limit) {
-  return limit.amount *
-      (amountRatioToPrimaryCurrencyGivenPk(allWallets, limit.walletFk));
 }
 
 double envelopeAmountToPrimaryCurrency(
     AllWallets allWallets, CategoryEnvelope envelope) {
   return envelope.amount *
       (amountRatioToPrimaryCurrencyGivenPk(allWallets, envelope.walletFk));
-}
-
-// Positive (input)
-double getAmountRatioWalletTransferTo(AllWallets allWallets, String walletToPk,
-    {String? enteredAmountWalletPk}) {
-  return amountRatioFromToCurrency(
-        allWallets
-            .indexedByPk[
-                enteredAmountWalletPk ?? appStateSettings["selectedWalletPk"]]!
-            .currency!,
-        allWallets.indexedByPk[walletToPk]!.currency!,
-      ) ??
-      1;
-}
-
-// Negative (output)
-double getAmountRatioWalletTransferFrom(
-    AllWallets allWallets, String walletFromPk,
-    {String? enteredAmountWalletPk}) {
-  return -1 *
-      (amountRatioFromToCurrency(
-            allWallets
-                .indexedByPk[enteredAmountWalletPk ??
-                    appStateSettings["selectedWalletPk"]]!
-                .currency!,
-            allWallets.indexedByPk[walletFromPk]!.currency!,
-          ) ??
-          1);
 }

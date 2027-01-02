@@ -5,8 +5,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-String globalAppName = "Cashew";
-
 Map<String, dynamic> languageNamesJSON = {};
 loadLanguageNamesJSON() async {
   languageNamesJSON = await json
@@ -101,3 +99,7 @@ class InitializeLocalizations extends StatelessWidget {
 
 // Language names can be found in
 // /budget/assets/static/language-names.json
+
+/// The name of a language in that language.
+String languageDisplayFilter(String languageKey) =>
+    toBeginningOfSentenceCase('${languageNamesJSON[languageKey] ?? languageKey}');

@@ -4,12 +4,12 @@ A new user must reach an authenticated, loaded ledger before opening financial s
 
 ## Bootstrap and sign-in
 
-1. The [app gate](../app/lib/main.dart) tries the saved session. Without a usable session the [setup wizard](../app/lib/pages/serverSetupWizardPage.dart) asks for a server. Web initially probes its own origin and offers an advanced URL field. Native starts with the server address.
+1. The [app gate](../app/lib/main.dart) tries the saved session. Without a usable session the [entry screen](../app/lib/ui/entry/entry.dart) asks for a server. Web first tries its own origin and lets the person type another address.
 2. Public `GET /auth/setup-state` reports whether the instance has any users. A failed probe allows retry or a different URL. There is no bypass to a local budget.
 3. With zero users, `POST /auth/setup` creates the administrator and returns a session. The server checks the user count and inserts in one transaction. Once an account exists, another setup attempt gets `409`. Keep the instance private until the owner completes setup because the first visitor could claim it.
-4. An existing instance offers sign-in. After either flow the app calls `connectLedger()`. A ready snapshot opens the application. The initial connection marks onboarding complete and handles a new household as described in [01](01-online-ledger.md#first-connection). Old onboarding flags alone cannot open the app.
+4. An existing instance offers sign-in. After either flow the app calls `connectLedger()`. A ready snapshot opens the application. The initial connection handles a new household as described in [01](01-online-ledger.md#first-connection).
 
-The account page holds the profile, password, logout and administrator controls. Use **Settings → Backups, Import & Export** for household recovery.
+The card of the person under **More** opens the profile, password and sign-out. Administrators also find the other people there. Use **Settings → Backups** for household recovery.
 
 ## Provisioning and membership
 

@@ -1,6 +1,6 @@
 # 11. Redesign (3.0.0)
 
-The interface is rebuilt in `app/lib/ui/`, next to the old one. Old pages are removed once every screen has a replacement. The household ledger, its commands and the calculations stay; this spec lists what the redesign changes and the older rules it replaces.
+The interface is rebuilt in `app/lib/ui/` and the old one is removed. The household ledger, its commands and the calculations stay; this spec lists what the redesign changes and the older rules it replaces.
 
 ## Decisions
 
@@ -24,6 +24,7 @@ The interface is rebuilt in `app/lib/ui/`, next to the old one. Old pages are re
 |---|---|
 | Upstream's tables stay identical, column for column | The household file has its own format, v49. Files of the original Cashew and of versions 46–48 are converted on import |
 | A conflict appears whenever another person changed anything | The app refreshes and repeats the command when the edited record itself did not change; otherwise it shows both versions |
+| The app migrates a device database with Drift | The live database is always new. A file is read, never opened in place |
 | Losing the connection replaces the whole app with an error screen | The state lies over the open screen |
 
 The [online rule](01-online-ledger.md) is unchanged: only commands confirmed by the server change finances.
@@ -38,6 +39,10 @@ cd app && REDESIGN_SHOTS=/tmp/shots flutter test test/ui
 
 Each screen is also checked at a width of 360, with a large system font, with long German text, without data and as an ordinary member.
 
+## Left for later
+
+- **Reading notifications of other apps** works only in an Android build, which is no longer released. Its core stays in [`notificationScanning.dart`](../app/lib/struct/notificationScanning.dart), and its templates stay in the household data. The two pages that managed the templates (`autoTransactionsPageNotifications.dart` and `addEmailTemplate.dart`) were removed with the old interface. They are in the history of version 2.4.0. Returning the feature means drawing one page for the templates and deciding how an Android app is distributed.
+
 ## Acceptance
 
 - [x] Theme and shared parts
@@ -50,5 +55,5 @@ Each screen is also checked at a width of 360, with a large system font, with lo
 - [x] Loans, scheduled payments, reports, goals, splitting a bill
 - [x] Management and sign-in
 - [x] Wide screens
-- [ ] Old interface removed
+- [x] Old interface removed
 - [ ] Rehearsal on a copy of real data, accepted by the owner

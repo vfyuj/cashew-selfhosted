@@ -1,8 +1,7 @@
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/ledgerActions.dart';
-import 'package:cashew_selfhosted/pages/activityPage.dart'
-    show getTransactionFromRecentlyDeleted;
+import 'package:cashew_selfhosted/struct/trash.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
@@ -70,11 +69,8 @@ class LogPage extends StatefulWidget {
 
 class _LogPageState extends State<LogPage> {
   late final _removedAt = widget.removedAt ??
-      (database.select(database.deleteLogs)
-            ..where((l) => l.type.equalsValue(DeleteLogType.Transaction)))
-          .watch()
-          .map((rows) =>
-              {for (final row in rows) row.entryPk: row.dateTimeModified});
+      database.select(database.deletedTransactions).watch().map((rows) =>
+          {for (final row in rows) row.transactionPk: row.deletedAt});
 
   Future<void> _return(LogLine line) async {
     final ledger = Ledger.read(context);
@@ -102,7 +98,7 @@ class _LogPageState extends State<LogPage> {
         builder: (context, snapshot) {
           final ledger = Ledger.of(context);
           final lines = logLines(ledger, snapshot.data ?? const {},
-              getTransactionFromRecentlyDeleted);
+              deletedTransaction);
           return UiLayer(
             title: 'ui-log'.tr(),
             child: lines.isEmpty

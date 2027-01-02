@@ -152,7 +152,6 @@ class DemoHousehold {
       dateCreated: DateTime(2026, 10),
       endDate: DateTime(2027, 6),
       income: true,
-      pinned: true,
       archived: false,
       walletFk: '0',
     ),
@@ -170,7 +169,6 @@ class DemoHousehold {
         iconName: '$icon.png',
         dateCreated: DateTime(2026, 9),
         income: lent,
-        pinned: true,
         archived: false,
         walletFk: wallet,
       );
@@ -185,7 +183,7 @@ class DemoHousehold {
         String? loan,
         String? goal,
         TransactionSpecialType? type,
-        BudgetReoccurence? every,
+        RepeatUnit? every,
         bool paid = true,
         bool skipped = false,
         DateTime? end,
@@ -196,7 +194,6 @@ class DemoHousehold {
         pairedTransactionFk: pair,
         name: _t(en, ru),
         amount: amount,
-        note: '',
         categoryFk: category,
         subCategoryFk: sub,
         walletFk: '$wallet',
@@ -256,8 +253,8 @@ class DemoHousehold {
     add('Laptop', 'Ноутбук', 'e5', DateTime(2026, 10, 1), -640, loan: 'l3');
 
     // Scheduled payments.
-    const monthly = BudgetReoccurence.monthly,
-        yearly = BudgetReoccurence.yearly,
+    const monthly = RepeatUnit.monthly,
+        yearly = RepeatUnit.yearly,
         repeating = TransactionSpecialType.repetitive,
         subscription = TransactionSpecialType.subscription;
     add('Insurance', 'Страховка', 'e10', jan(15), -240,

@@ -1,4 +1,3 @@
-import 'package:cashew_selfhosted/colors.dart' show toHexString;
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/ledgerActions.dart';
@@ -71,7 +70,7 @@ class _AccountFormState extends State<AccountForm> {
       name: name,
       iconName: Value(_icon),
       colour: Value(
-          _recolored || _old == null ? toHexString(_color) : _old!.colour),
+          _recolored || _old == null ? uiHex(_color) : _old!.colour),
       currency: Value(_currency),
     );
     final saved = await uiCommit(

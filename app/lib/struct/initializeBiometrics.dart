@@ -1,8 +1,6 @@
 import 'package:animations/animations.dart';
-import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/ui/entry/entry.dart';
-import 'package:cashew_selfhosted/widgets/openPopup.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +11,6 @@ enum AuthResult {
   authenticated,
   unauthenticated,
   error,
-  errorBackupRestoreLaunch,
 }
 
 bool authAvailable = false;
@@ -48,13 +45,9 @@ Future<AuthResult> checkBiometrics({
           : AuthResult.unauthenticated;
     }
 
-    return isDatabaseImportedOnThisSession
-        ? AuthResult.errorBackupRestoreLaunch
-        : AuthResult.error;
+    return AuthResult.error;
   } catch (e) {
-    return isDatabaseImportedOnThisSession
-        ? AuthResult.errorBackupRestoreLaunch
-        : AuthResult.error;
+    return AuthResult.error;
   }
 }
 
@@ -76,39 +69,11 @@ class _InitializeBiometricsState extends State<InitializeBiometrics> {
     });
   }
 
-  _biometricCheck() async {
-    AuthResult result = await checkBiometrics();
+  Future<void> _biometricCheck() async {
+    final result = await checkBiometrics();
+    if (!mounted) return;
     setState(() {
       authResult = result;
-    });
-    if (authResult == AuthResult.errorBackupRestoreLaunch) {
-      // Allow bypass on initial backup restore launch
-      _biometricErrorPopup();
-      setState(() {
-        authResult = AuthResult.authenticated;
-      });
-    }
-  }
-
-  _biometricErrorPopup() {
-    // Wait so that we get a context on the navigatorKey
-    // Since Initialize biometrics does not have access to Material navigator in the widget tree
-    // because we want to keep the app fully locked
-    Future.delayed(Duration(milliseconds: 500), () {
-      openPopup(
-        null,
-        barrierDismissible: false,
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.warning_outlined
-            : Icons.warning_rounded,
-        title: "biometrics-error".tr(),
-        description: "biometrics-error-description".tr(),
-        onSubmitLabel: "ok".tr(),
-        onSubmit: () {
-          updateSettings("requireAuth", false, updateGlobalState: false);
-          popRoute(null);
-        },
-      );
     });
   }
 
@@ -119,8 +84,7 @@ class _InitializeBiometricsState extends State<InitializeBiometrics> {
     }
     Widget child = EntryLock(
       key: const ValueKey(0),
-      failed: authResult == AuthResult.error ||
-          authResult == AuthResult.errorBackupRestoreLaunch,
+      failed: authResult == AuthResult.error,
       onUnlock: authResult == AuthResult.waiting
           ? null
           : () {

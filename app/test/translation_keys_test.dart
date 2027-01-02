@@ -1,92 +1,103 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cashew_selfhosted/database/tables.dart';
+import 'package:cashew_selfhosted/ui/home/blocks.dart';
+import 'package:cashew_selfhosted/ui/transactions/filter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Guards the one direction of translation-key drift that is always a bug: a
-/// `.tr()` call whose key has no entry in en.json.
-///
-/// easy_localization does not fail on a missing key -- it logs, tries the
-/// fallback, and then renders the raw key. So `"remain".tr()` on a screen
-/// nobody opens during review ships as the literal text "remain" and stays
-/// broken until a user reports it. Five keys were in exactly that state when
-/// this test was written.
-///
-/// This lives in test/ rather than tool/ so CI catches it with no workflow
-/// change -- `flutter test` already runs in .github/workflows/ci.yml.
+/// easy_localization does not fail on a missing key. It shows the key itself,
+/// so a mistake ships as "ui-returned" on a screen nobody opened in review.
+/// Every key is checked both ways: what the code asks for exists in all eight
+/// languages, and nothing is kept that the code never asks for.
 void main() {
-  // `"key".tr(` -- the only call shape this app uses. There is no
-  // `context.tr()`, no generated LocaleKeys, and no interpolated key anywhere.
-  final RegExp trCall = RegExp(r'"([^"\n]{1,80})"\s*\.tr\(');
+  final languages = {
+    for (final file in Directory('assets/translations/generated').listSync())
+      file.uri.pathSegments.last.split('.').first:
+          (jsonDecode(File(file.path).readAsStringSync()) as Map)
+              .cast<String, String>()
+  };
+  final english = languages['en']!;
+  final code = [
+    for (final file in Directory('lib').listSync(recursive: true))
+      if (file is File &&
+          file.path.endsWith('.dart') &&
+          !file.path.endsWith('.g.dart'))
+        file.readAsStringSync()
+  ].join('\n');
 
-  // Two kinds of string reach `.tr()`, and only one of them is a key:
-  //
-  //   "no-accounts-found".tr()      <- a key, must exist in en.json
-  //   "Colorful Net Totals".tr()    <- a raw English debug label in
-  //                                    lib/pages/debugPage.dart, deliberately
-  //                                    absent from en.json and rendered by the
-  //                                    missing-key passthrough
-  //
-  // Matching the kebab-case key shape separates them without an allowlist that
-  // would need maintaining.
-  final RegExp keyShaped = RegExp(r'^[a-z0-9][a-z0-9-]*$');
+  /// Keys put together from a part that is known and a part that is not.
+  final composed = [
+    for (final match in RegExp(r"'([a-z][a-z0-9-]*-|)\$(?:\{[^}]*\}|\w+)(-[a-z-]+)?'")
+        .allMatches(code))
+      if ('${match[1]}${match[2] ?? ''}'.length > 3)
+        RegExp('^${match[1]}[a-zA-Z0-9-]+${match[2] ?? ''}\$')
+  ];
 
-  late Map<String, dynamic> english;
-  late Map<String, List<String>> literalKeys;
-
-  setUpAll(() {
-    // `flutter test` runs with the package root as cwd, so these are the real
-    // source files rather than a bundled asset snapshot.
-    english = json.decode(
-      File('assets/translations/generated/en.json').readAsStringSync(),
-    ) as Map<String, dynamic>;
-
-    literalKeys = {};
-    for (final FileSystemEntity entity
-        in Directory('lib').listSync(recursive: true)) {
-      if (entity is! File || entity.path.endsWith('.dart') == false) continue;
-      final List<String> lines = entity.readAsLinesSync();
-      for (int i = 0; i < lines.length; i++) {
-        // Commented-out code still contains `.tr()` calls that nothing runs.
-        if (lines[i].trimLeft().startsWith('//')) continue;
-        for (final RegExpMatch match in trCall.allMatches(lines[i])) {
-          final String key = match.group(1)!;
-          if (keyShaped.hasMatch(key) == false) continue;
-          literalKeys.putIfAbsent(key, () => []).add('${entity.path}:${i + 1}');
-        }
+  test('the eight languages have the same keys', () {
+    expect(languages.keys.toSet(),
+        {'en', 'ru', 'de', 'es', 'fr', 'pt', 'uk', 'zh'});
+    for (final MapEntry(key: name, value: texts) in languages.entries) {
+      expect(texts.keys.toSet().difference(english.keys.toSet()), isEmpty,
+          reason: name);
+      expect(english.keys.toSet().difference(texts.keys.toSet()), isEmpty,
+          reason: name);
+      for (final key in english.keys) {
+        expect(_places(texts[key]!), _places(english[key]!),
+            reason: '$name: $key');
       }
     }
   });
 
-  test('every translated key in lib/ exists in en.json', () {
-    final Map<String, List<String>> missing = {
-      for (final MapEntry<String, List<String>> entry in literalKeys.entries)
-        if (english.containsKey(entry.key) == false) entry.key: entry.value,
-    };
-
-    expect(
-      missing,
-      isEmpty,
-      reason: 'These keys are passed to .tr() but have no entry in '
-          'assets/translations/generated/en.json, so they render as the raw '
-          'key string:\n'
-          '${missing.entries.map((e) => '  ${e.key}  (${e.value.join(', ')})').join('\n')}',
-    );
+  test('keys put together from parts exist', () {
+    for (final part in composed) {
+      expect(english.keys.where(part.hasMatch), isNotEmpty,
+          reason: part.pattern);
+    }
+    for (final unit in RepeatUnit.values) {
+      if (unit == RepeatUnit.custom) continue;
+      for (final start in ['ui-every', 'ui-every-n', 'ui-unit']) {
+        expect(english, contains('$start-${unit.name}'));
+      }
+    }
+    for (final status in PaymentStatus.values) {
+      expect(english, contains('ui-status-${status.name}'));
+    }
+    for (final block in HomeBlock.values) {
+      expect(english, contains('${block.title}-about'));
+    }
   });
 
-  test('reports keys in en.json that no literal call site uses', () {
-    // Deliberately does not fail. Around 84 call sites translate a variable
-    // holding a literal -- `getLabel: (item) => item.tr()` over a list of
-    // strings -- which no regex over the source can see, so a chunk of this
-    // list is always false positives. It is printed because the genuinely dead
-    // upstream keys in it are worth noticing, not because it should gate CI.
-    final List<String> orphans = english.keys
-        .where((String key) => literalKeys.containsKey(key) == false)
-        .toList()
-      ..sort();
+  test('every key the code asks for exists', () {
+    final asked = {
+      for (final match in RegExp(
+              r"""["']([a-z0-9][a-z0-9-]*)["']\s*\.tr\(|["']((?:ui|changelog)-[a-z0-9-]+)["']""")
+          .allMatches(code.replaceAll(RegExp(r'^\s*//.*$', multiLine: true), '')))
+        match[1] ?? match[2]!,
+      for (final match
+          in RegExp(r'^\s*(?:## )?(changelog-[a-z0-9-]+)$', multiLine: true)
+              .allMatches(code))
+        match[1]!
+    };
+    expect(asked, hasLength(greaterThan(500)));
+    expect(asked.difference(english.keys.toSet()), isEmpty);
+  });
 
-    print('${orphans.length} of ${english.length} en.json keys have no literal '
-        '.tr() call site (expect false positives -- see the comment above).');
-    expect(english, isNotEmpty);
+  test('no key is left that the code never asks for', () {
+    expect([
+      for (final key in english.keys)
+        if (!composed.any((c) => c.hasMatch(key)) &&
+            !code.contains("'$key'") &&
+            !code.contains('"$key"') &&
+            !RegExp('^\\s*(## )?$key\$', multiLine: true).hasMatch(code))
+          key
+    ], isEmpty);
   });
 }
+
+/// How many values a text takes. Forms for different counts stand side by side,
+/// and a form for one may leave the number out.
+int _places(String text) => text
+    .split('|')
+    .map((form) => '{}'.allMatches(form).length)
+    .reduce((a, b) => a > b ? a : b);

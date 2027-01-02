@@ -1,6 +1,6 @@
 import 'package:cashew_selfhosted/struct/ledgerBackup.dart';
 import 'dart:typed_data';
-import 'package:cashew_selfhosted/pages/activityPage.dart';
+import 'package:cashew_selfhosted/struct/trash.dart';
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 // Run against a fresh disposable server only. The test creates its first account.
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
@@ -9,7 +9,7 @@ import 'package:cashew_selfhosted/struct/liveSyncClient.dart';
 import 'package:cashew_selfhosted/struct/selfHostedClient.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
-import 'package:cashew_selfhosted/widgets/watchAllWallets.dart';
+import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -47,9 +47,7 @@ void main() {
     final url = 'http://127.0.0.1:$port';
     SharedPreferences.setMockInitialValues({});
     sharedPreferences = await SharedPreferences.getInstance();
-    appStateSettings = await getDefaultPreferences();
-    expect(appStateSettings['autoBackups'], true);
-    expect(appStateSettings['autoBackupsFrequency'], 1);
+    appStateSettings = getDefaultPreferences();
     expect(LedgerBackups.defaultFrequencyDays, 1);
     expect(
         await selfHostedSetup(
@@ -70,23 +68,24 @@ void main() {
         transactionPk: 'item',
         name: 'Item',
         amount: -22.15,
-        note: '',
         categoryFk: categories.first.categoryPk,
         walletFk: '0',
         dateCreated: DateTime(2026),
         income: false,
         paid: true,
         skipPaid: false);
-    // The server also wakes the device that wrote. That must not redraw the
-    // whole app on top of the closing form. Give the socket time to connect.
+    // The server also wakes the device that wrote. That must not replace every
+    // table under the closing form. Give the socket time to connect.
     await Future<void>.delayed(const Duration(seconds: 1));
     int rebuilds = 0;
-    final rebuilt = selectedWalletPkController.stream.listen((_) => rebuilds++);
+    final rebuilt = database
+        .tableUpdates(TableUpdateQuery.onTable(database.appSettings))
+        .listen((_) => rebuilds++);
     for (int i = 0; i < 5; i++) {
       await database.createOrUpdateTransaction(
           expense.copyWith(transactionPk: 'own-$i', amount: -1));
       expect(
-          await updateSettings('customPeriodPastDaysPieChart', 10 + i,
+          await updateSettings('mainWalletPlace', 10 + i,
               updateGlobalState: false),
           true);
     }
@@ -98,18 +97,11 @@ void main() {
     expect(database.serverBalances['0'], -22.15);
     final personal = {
       'username': 'My budget',
-      'theme': 'dark',
       'locale': 'ru',
-      'accentSystemColor': false,
-      'accentColor': '0xff112233',
-      'selectedPeriodCycleTypeNetWorth': 2,
-      'customPeriodPastDaysNetWorth': 14,
-      'walletFilter3': ['0'],
+      'firstDayOfWeek': 1,
+      'currencyDecimals': {'eur': 0},
+      'homeBlocks': ['envelopes', 'recent'],
       'hiddenWalletPks': ['0'],
-      'showWalletListFullScreen': true,
-      'homePageOrder':
-          (appStateSettings['homePageOrder'] as List).reversed.toList(),
-      'homePageOrderFullScreen': appStateSettings['homePageOrderFullScreen'],
     };
     for (final e in personal.entries) {
       expect(
@@ -143,14 +135,14 @@ void main() {
           'content-type': 'application/json'
         },
         body: jsonEncode({
-          'values': {'showPieChart': false},
-          'versions': {'showPieChart': 0}
+          'values': {'alwaysShowDecimals': true},
+          'versions': {'alwaysShowDecimals': 0}
         }));
     expect(update.statusCode, 200);
-    for (int i = 0; i < 80 && appStateSettings['showPieChart'] != false; i++) {
+    for (int i = 0; i < 80 && appStateSettings['alwaysShowDecimals'] != true; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
-    expect(appStateSettings['showPieChart'], false);
+    expect(appStateSettings['alwaysShowDecimals'], true);
     final added = await http.post(Uri.parse('$url/admin/users'),
         headers: {
           'authorization': 'Bearer ${first.sessionToken}',
@@ -191,8 +183,8 @@ void main() {
     expect(await LedgerBackups().server.listFiles(), isEmpty);
     expect(LedgerBackups().canRestore, isFalse);
     await expectLater(LedgerBackups().preview(portable), throwsStateError);
-    expect(appStateSettings['theme'], 'system');
-    expect(appStateSettings['showPieChart'], true);
+    expect(appStateSettings['firstDayOfWeek'], -1);
+    expect(appStateSettings['alwaysShowDecimals'], false);
     expect((await database.tryGetTransactionFromPk('item'))!.amount, -22.15);
     expect(appStateSettings['hiddenWalletPks'], isEmpty);
     expect(appStateSettings['locale'], 'System');
@@ -221,7 +213,7 @@ void main() {
     }
     expect(database.serverBalances['0'], -23.5);
     expect((await database.tryGetTransactionFromPk('item'))!.amount, -23.5);
-    await database.deleteTransaction('item');
+    await database.deleteTransactions(['item']);
     await disconnectLedger();
     selfHostedSession = first;
     await sharedPreferences.setString(
@@ -229,7 +221,7 @@ void main() {
     await connectLedger();
     expect(appStateSettings['username'], 'My budget');
     expect(await database.tryGetTransactionFromPk('item'), isNull);
-    expect(getTransactionFromRecentlyDeleted('item')?.amount, -23.5);
+    expect(deletedTransaction('item')?.amount, -23.5);
     expect(recoveredCommand.value, true);
     expect(database.serverBalances['0'], 0);
     final adminBackups = LedgerBackups();
@@ -242,7 +234,7 @@ void main() {
         stale.apply(),
         throwsA(isA<StateError>()
             .having((e) => e.message, 'message', 'ledger-conflict')));
-    expect(appStateSettings['showPieChart'], false);
+    expect(appStateSettings['alwaysShowDecimals'], true);
     expect(database.serverBalances['0'], -22.15);
     expect((await adminBackups.server.listFiles()).length, 2);
     expect((await adminBackups.preview(portable)).changes, isEmpty);
@@ -281,11 +273,10 @@ void main() {
         (await fetchBackupSnapshot())['revision'], beforeRestore['revision']);
     expect(sharedPreferences.containsKey('ledgerPending:$url:${first.email}'),
         false);
-    final legacy = await legacyBackup(48, customize: (db) async {
-      await db.customStatement(
-          "UPDATE transactions SET objective_fk='deleted', sub_category_fk='gone', category_fk='removed'");
-      await db.customStatement("UPDATE category_envelopes SET wallet_fk='old'");
-    });
+    final legacy = await legacyBackup(48, customize: [
+      "UPDATE transactions SET objective_fk='deleted', sub_category_fk='gone', category_fk='removed'",
+      "UPDATE category_envelopes SET wallet_fk='old'",
+    ]);
     final repaired = await adminBackups.preview(legacy,
         chooseWallet: (wallets, count) async => 'cash');
     expect(repaired.repairs.clearedLinks, 2);
@@ -306,11 +297,13 @@ void main() {
       expect(database.serverBalances['cash'], -22.15);
       expect(appStateSettings['locale'], 'ru');
     }
-    await database.deleteTransaction('item');
+    await database.deleteTransactions(['item']);
     process.kill();
     await process.exitCode;
     await expectLater(
-        database.createOrUpdateTransaction(expense)!, throwsA(anything));
+        database.createOrUpdateTransaction(expense.copyWith(
+            categoryFk: 'food', walletFk: 'cash')),
+        throwsA(anything));
     expect(ledgerState.value,
         anyOf(ConnectionStateLedger.unknown, ConnectionStateLedger.offline));
     expect(await database.tryGetTransactionFromPk('item'), isNull);

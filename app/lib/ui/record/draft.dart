@@ -18,7 +18,7 @@ class Every {
   const Every(this.number, this.unit, [this.end]);
 
   final int number;
-  final BudgetReoccurence unit;
+  final RepeatUnit unit;
   final DateTime? end;
 
   /// "Every month", "Every 2 weeks".
@@ -92,7 +92,7 @@ class RecordDraft {
       ];
     if (isRepeating(out)) {
       draft.every = Every(out.periodLength ?? 1,
-          out.reoccurrence ?? BudgetReoccurence.monthly, out.endDate);
+          out.reoccurrence ?? RepeatUnit.monthly, out.endDate);
     }
     draft.input = CalculatorInput.of(out.amount.abs(),
         decimals: draft.inputDigits(ledger));
@@ -113,7 +113,7 @@ class RecordDraft {
   CalculatorInput input = const CalculatorInput('');
   DateTime date;
   Regularity regularity = Regularity.once;
-  Every every = const Every(1, BudgetReoccurence.monthly);
+  Every every = const Every(1, RepeatUnit.monthly);
 
   /// Lent or borrowed money: a loan of its own, or part of [loanPk].
   bool isLoan = false;
@@ -287,7 +287,6 @@ class RecordDraft {
                   transactionPk: key,
                   name: '',
                   amount: 0,
-                  note: '',
                   categoryFk: category,
                   walletFk: wallet,
                   dateCreated: date,

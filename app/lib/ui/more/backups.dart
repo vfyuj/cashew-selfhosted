@@ -18,7 +18,7 @@ import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/record/draft.dart' show uiCount;
 import 'package:cashew_selfhosted/ui/theme.dart';
-import 'package:cashew_selfhosted/widgets/util/saveFile.dart';
+import 'package:cashew_selfhosted/struct/saveFile.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -120,13 +120,8 @@ class _BackupsPageState extends State<BackupsPage> {
         : '${ledger.dayOf(time)}, ${DateFormat.Hm(ledger.locale).format(time)}';
   }
 
-  Future<void> _save(String name, List<int> bytes) => saveFile(
-      boxContext: context,
-      dataStore: bytes,
-      dataString: null,
-      fileName: name,
-      successMessage: 'backup-saved-success'.tr(),
-      errorMessage: 'error-saving'.tr());
+  Future<void> _save(String name, List<int> bytes) =>
+      saveFile(context, name, bytes);
 
   void _menu(SyncFile file) => showUiMenu(context, _when(file), [
         if (_backups.canRestore)
@@ -316,6 +311,7 @@ class RestoreQuestion extends StatelessWidget {
                 ('backup-categories', repairs.recoveredCategories),
                 ('backup-plans', repairs.orphanPlans),
                 ('backup-reassigned', repairs.reassignedWallets),
+                ('backup-budgets', repairs.budgets),
               ])
                 if (count > 0) key.tr(args: ['$count']),
             ].join('\n'),

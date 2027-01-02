@@ -8,7 +8,7 @@ import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
-import 'package:cashew_selfhosted/widgets/util/saveFile.dart';
+import 'package:cashew_selfhosted/struct/saveFile.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -146,15 +146,7 @@ Future<void> openStoredFile(BuildContext context, String file) async {
   final isPicture = RegExp(r'\.(jpe?g|png|gif|webp|bmp)$', caseSensitive: false)
       .hasMatch(file);
   if (!isPicture) {
-    await saveFile(
-      boxContext: context,
-      dataStore: bytes,
-      dataString: null,
-      fileName: fileLabel(file),
-      successMessage: fileLabel(file),
-      errorMessage: 'ui-file-missing'.tr(),
-    );
-    return;
+    return saveFile(context, fileLabel(file), bytes);
   }
   await showUiSheet<void>(
     context,

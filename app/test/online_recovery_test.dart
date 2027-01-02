@@ -73,7 +73,7 @@ void main() {
     });
     SharedPreferences.setMockInitialValues({});
     sharedPreferences = await SharedPreferences.getInstance();
-    appStateSettings = await getDefaultPreferences();
+    appStateSettings = getDefaultPreferences();
     expect(
         await selfHostedSetup(
             serverUrl: 'http://127.0.0.1:${proxy.port}',
@@ -96,7 +96,6 @@ void main() {
       transactionPk: pk,
       name: pk,
       amount: amount,
-      note: '',
       categoryFk: '1',
       walletFk: '0',
       dateCreated: DateTime(2026),
@@ -214,7 +213,7 @@ void main() {
   test('a refused write is only refused', () async {
     await expectLater(
         database.customStatement(
-            "INSERT INTO transactions(transaction_pk,name,amount,note,category_fk,wallet_fk,date_created,paid) VALUES('bad','',-1,'','nowhere','0',1,1)"),
+            "INSERT INTO transactions(transaction_pk,name,amount,category_fk,wallet_fk,date_created,paid) VALUES('bad','',-1,'nowhere','0',1,1)"),
         throwsA(isA<WriteRefused>()));
     expect(ledgerState.value, ConnectionStateLedger.ready);
     expect(await database.tryGetTransactionFromPk('bad'), isNull);

@@ -22,7 +22,6 @@ void main() {
         transactionPk: pk,
         name: pk,
         amount: amount,
-        note: '',
         categoryFk: category,
         walletFk: wallet,
         dateCreated: due,
@@ -31,7 +30,7 @@ void main() {
         skipPaid: false,
         type: type,
         periodLength: 1,
-        reoccurrence: BudgetReoccurence.monthly,
+        reoccurrence: RepeatUnit.monthly,
         pairedTransactionFk: pair,
         createdAnotherFutureTransaction: false,
       );
@@ -151,9 +150,16 @@ void main() {
           'attachments/out:c.png'
         });
     await restoreDeleted(sides);
-    expect((await watchAttachments().first)['out']!.map((a) => a.file),
+    expect((await database.select(database.attachments).get())
+            .where((a) => a.transactionFk == 'out')
+            .map((a) => a.file),
         unorderedEquals(['b.pdf', 'c.png']));
   });
+
+  Future<Set<String>> archived() async => {
+        for (final row in await database.select(database.archivedWallets).get())
+          row.walletPk
+      };
 
   test('archiving moves payments to the main account and stops transfers',
       () async {
@@ -168,10 +174,10 @@ void main() {
     expect((await get('old'))!.walletFk, 'usd');
     expect(await get('in'), isNull);
     expect(await get('out'), isNull);
-    expect(await watchArchivedWallets().first, {'usd'});
+    expect(await archived(), {'usd'});
     expect(sent, hasLength(1));
     await unarchiveWallet('usd');
-    expect(await watchArchivedWallets().first, isEmpty);
+    expect(await archived(), isEmpty);
     await expectLater(archiveWallet('main'), throwsStateError);
   });
 
@@ -189,12 +195,12 @@ void main() {
     expect(changes['new']!.containsKey('was'), true);
     expect(changes['new']!['was'], isNull);
     sent.clear();
-    await database.deleteTransaction('new');
+    await database.deleteTransactions(['new']);
     expect(sent.single.single['was']['amount'], -1);
     sent.clear();
     await database.transaction(() async {
       await add(payment('short', -1));
-      await database.deleteTransaction('short');
+      await database.deleteTransactions(['short']);
     });
     expect(sent, isEmpty);
   });

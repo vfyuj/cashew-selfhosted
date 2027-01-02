@@ -34,7 +34,6 @@ Future<void> addLoan({
         transactionPk: recordPk,
         name: '',
         amount: loan.income ? -sum : sum,
-        note: '',
         categoryFk: '0',
         walletFk: walletPk,
         dateCreated: loan.dateCreated,
@@ -62,7 +61,6 @@ Future<void> splitSingleLoan(Transaction single,
       emojiIconName: category?.emojiIconName,
       dateCreated: single.dateCreated,
       income: !single.income,
-      pinned: false,
       archived: false,
       walletFk: single.walletFk,
     ),
@@ -97,11 +95,11 @@ Future<List<String>> deleteLoan(Objective loan) =>
       ];
       await deleteWithSides(own);
       await database.deleteObjective(
-          null, await database.getObjectiveInstance(loan.objectivePk));
+          await database.getObjectiveInstance(loan.objectivePk));
       return files;
     });
 
 /// Transactions of a goal stay, only the goal goes.
 Future<void> deleteGoal(Objective goal) => database.transaction(() async =>
     database.deleteObjective(
-        null, await database.getObjectiveInstance(goal.objectivePk)));
+        await database.getObjectiveInstance(goal.objectivePk)));

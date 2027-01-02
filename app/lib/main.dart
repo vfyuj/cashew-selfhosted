@@ -1,113 +1,92 @@
-import 'package:cashew_selfhosted/functions.dart';
-import 'package:cashew_selfhosted/pages/autoTransactionsPageNotifications.dart';
-import 'package:cashew_selfhosted/ui/entry/entry.dart';
-import 'package:cashew_selfhosted/ui/theme.dart';
+import 'dart:async';
+import 'dart:io';
+
+import 'package:cashew_selfhosted/struct/appLinks.dart';
 import 'package:cashew_selfhosted/struct/currencyFunctions.dart';
-import 'package:cashew_selfhosted/struct/iconObjects.dart';
-import 'package:cashew_selfhosted/struct/keyboardIntents.dart';
-import 'package:cashew_selfhosted/struct/logging.dart';
-import 'package:cashew_selfhosted/widgets/fadeIn.dart';
-import 'package:cashew_selfhosted/struct/languageMap.dart';
-import 'package:cashew_selfhosted/struct/translationOverrides.dart';
-import 'package:cashew_selfhosted/struct/initializeBiometrics.dart';
-import 'package:cashew_selfhosted/widgets/util/appLinks.dart';
-import 'package:cashew_selfhosted/widgets/util/onAppResume.dart';
-import 'package:cashew_selfhosted/widgets/util/watchForDayChange.dart';
-import 'package:cashew_selfhosted/widgets/watchAllWallets.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
-import 'package:cashew_selfhosted/struct/settings.dart';
-import 'package:cashew_selfhosted/struct/notificationsGlobal.dart';
+import 'package:cashew_selfhosted/struct/homeWidgets.dart';
+import 'package:cashew_selfhosted/struct/initializeBiometrics.dart';
+import 'package:cashew_selfhosted/struct/keyboardIntents.dart';
+import 'package:cashew_selfhosted/struct/languageMap.dart';
 import 'package:cashew_selfhosted/struct/liveSyncClient.dart';
+import 'package:cashew_selfhosted/struct/navigation.dart';
+import 'package:cashew_selfhosted/struct/notificationScanning.dart';
+import 'package:cashew_selfhosted/struct/notifications.dart';
 import 'package:cashew_selfhosted/struct/selfHostedClient.dart';
+import 'package:cashew_selfhosted/struct/settings.dart';
+import 'package:cashew_selfhosted/struct/translationOverrides.dart';
+import 'package:cashew_selfhosted/ui/entry/entry.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/parts/notice.dart';
-import 'package:cashew_selfhosted/widgets/globalLoadingProgress.dart';
-import 'package:cashew_selfhosted/struct/scrollBehaviorOverride.dart';
-import 'package:cashew_selfhosted/widgets/globalSnackbar.dart';
-import 'package:cashew_selfhosted/struct/initializeNotifications.dart';
-import 'package:cashew_selfhosted/widgets/navigationFramework.dart';
-import 'package:cashew_selfhosted/widgets/restartApp.dart';
-import 'package:cashew_selfhosted/struct/customDelayedCurve.dart';
+import 'package:cashew_selfhosted/ui/theme.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:cashew_selfhosted/colors.dart';
+import 'package:flutter_displaymode/flutter_displaymode.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:easy_localization/easy_localization.dart';
 
-// Requires hot restart when changed
-bool allowDebugFlags = true || kIsWeb;
-bool allowDangerousDebugFlags = kDebugMode;
+bool get _android => !kIsWeb && Platform.isAndroid;
 
-void main() async {
-  captureLogs(() async {
-    WidgetsFlutterBinding.ensureInitialized();
-    await EasyLocalization.ensureInitialized();
-    sharedPreferences = await SharedPreferences.getInstance();
-    await loadPersistedSelfHostedSession();
-    await loadPersistedServerProfile();
-
-    notificationPayload = await initializeNotifications();
-    entireAppLoaded = false;
-    await loadCurrencyJSON();
-    await loadLanguageNamesJSON();
-    // Before runApp: the localization delegate loads on the first frame and
-    // reads this map. Synchronous, so it costs nothing here.
-    loadTranslationOverrides();
-    await initializeSettings();
-    tz.initializeTimeZones();
-    try {
-      tz.setLocalLocation(tz
-          .getLocation((await FlutterTimezone.getLocalTimezone()).identifier));
-    } catch (_) {
-      // flutter_timezone 5 returns a non-nullable TimezoneInfo, so there is no
-      // null to fall back from any more -- but tz.getLocation still throws on an
-      // identifier the bundled database doesn't carry. Same fallback, now
-      // guarding the lookup rather than the lookup's argument.
-      tz.setLocalLocation(tz.getLocation("America/New_York"));
-    }
-    iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
-        .compareTo((b.mostLikelyCategoryName ?? b.icon)));
-    setHighRefreshRate();
-    // Draw behind the system bars. Flutter only defaults to this when targetSdk
-    // is 35+, and ours is 34. The bars are made transparent in styles.xml.
-    if (getPlatform(ignoreEmulation: true) == PlatformOS.isAndroid) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    }
-    runApp(
-      InitializeLocalizations(
-        child: RestartApp(
-          child: InitializeApp(key: appStateKey),
-        ),
-      ),
-    );
-  });
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await EasyLocalization.ensureInitialized();
+  sharedPreferences = await SharedPreferences.getInstance();
+  await loadPersistedSelfHostedSession();
+  await loadPersistedServerProfile();
+  await initializeNotifications();
+  await loadCurrencyJSON();
+  await loadLanguageNamesJSON();
+  // The localization delegate reads this map on the first frame.
+  loadTranslationOverrides();
+  await initializeSettings();
+  tz.initializeTimeZones();
+  try {
+    tz.setLocalLocation(
+        tz.getLocation((await FlutterTimezone.getLocalTimezone()).identifier));
+  } catch (_) {
+    // The bundled database does not know this zone; reminders follow UTC.
+  }
+  if (_android) {
+    _refreshRate();
+    // Draw behind the system bars. Flutter only defaults to this when
+    // targetSdk is 35+, and ours is 34. styles.xml makes the bars transparent.
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+  runApp(InitializeLocalizations(child: InitializeApp(key: appStateKey)));
 }
 
-GlobalKey<_InitializeAppState> appStateKey = GlobalKey();
-GlobalKey<PageNavigationFrameworkState> pageNavigationFrameworkKey =
-    GlobalKey();
+/// Some phones fall back to 60 Hz unless asked, and forget in the background.
+Future<void> _refreshRate() async {
+  if (!_android) return;
+  try {
+    await FlutterDisplayMode.setHighRefreshRate();
+  } catch (error) {
+    print('Could not set the refresh rate: $error');
+  }
+}
+
+final appStateKey = GlobalKey<InitializeAppState>();
 
 class InitializeApp extends StatefulWidget {
-  InitializeApp({Key? key}) : super(key: key);
+  const InitializeApp({super.key});
 
   @override
-  State<InitializeApp> createState() => _InitializeAppState();
+  State<InitializeApp> createState() => InitializeAppState();
 }
 
-class _InitializeAppState extends State<InitializeApp> {
+class InitializeAppState extends State<InitializeApp> {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => connectLedger());
   }
 
-  void refreshAppState() {
-    setState(() {});
-  }
+  void refreshAppState() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
@@ -116,99 +95,95 @@ class _InitializeAppState extends State<InitializeApp> {
       builder: (context, state, _) {
         // A connection lost later is reported over the open screen, which may
         // hold a half-written form.
-        if (state == ConnectionStateLedger.ready || ledgerKeepsScreen)
-          return App();
+        final open = state == ConnectionStateLedger.ready || ledgerKeepsScreen;
         return MaterialApp(
-          key: ValueKey(state),
+          key: ValueKey(open ? 'app' : state),
+          title: 'Cashew',
           localizationsDelegates: context.localizationDelegates,
           supportedLocales: context.supportedLocales,
           locale: context.locale,
           debugShowCheckedModeBanner: false,
           theme: uiTheme(),
-          home: state == ConnectionStateLedger.login
-              ? EntryPage(own: kIsWeb ? Uri.base.origin : null)
-              : EntryWaiting(state),
+          scrollBehavior: const _Scroll(),
+          shortcuts: open ? shortcuts : null,
+          actions: open ? keyboardIntents : null,
+          home: open
+              ? const Stack(children: [AppNavigator(), ConnectionNotice()])
+              : state == ConnectionStateLedger.login
+                  ? EntryPage(own: kIsWeb ? Uri.base.origin : null)
+                  : EntryWaiting(state),
+          // Above the navigator, so that the layers see the ledger too.
+          builder: (context, child) =>
+              open ? _Running(child: child!) : child!,
         );
       },
     );
   }
 }
 
-class App extends StatelessWidget {
-  const App({Key? key}) : super(key: key);
+/// Everything that goes on while the app is open.
+class _Running extends StatefulWidget {
+  const _Running({required this.child});
+
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    print("Rebuilt Material App");
-    return MaterialApp(
-      showPerformanceOverlay: kProfileMode,
-      localizationsDelegates: context.localizationDelegates,
-      supportedLocales: context.supportedLocales,
-      locale: context.locale,
-      shortcuts: shortcuts,
-      actions: keyboardIntents,
-      themeAnimationDuration: Duration(milliseconds: 400),
-      themeAnimationCurve: CustomDelayedCurve(),
-      key: ValueKey('CashewAppMain'),
-      title: 'Cashew',
-      theme: getLightTheme(),
-      darkTheme: getDarkTheme(),
-      scrollBehavior: ScrollBehaviorOverride(),
-      themeMode: getSettingConstants(appStateSettings)["theme"],
-      home: HandleWillPopScope(
-        child: Stack(
-          children: [
-            InitialPageRouteNavigator(),
-            GlobalSnackbar(key: snackbarKey),
-            GlobalLoadingIndeterminate(key: loadingIndeterminateKey),
-            GlobalLoadingProgress(key: loadingProgressKey),
-            const ConnectionNotice(),
-          ],
-        ),
-      ),
-      builder: (context, child) {
-        if (kReleaseMode) {
-          ErrorWidget.builder = (FlutterErrorDetails errorDetails) {
-            return Container(color: Colors.transparent);
-          };
-        }
+  State<_Running> createState() => _RunningState();
+}
 
-        Widget mainWidget = OnAppResume(
-          updateGlobalAppLifecycleState: true,
-          onAppResume: () async {
-            await setHighRefreshRate();
-            // Restarts the poll and the wake-up socket, then catches up
-            // immediately rather than waiting for the next tick.
-            // See specs/04-stage-2-instant-sync.md.
-            resumeLiveSync();
-          },
-          // Backgrounded: stop polling and drop the socket. On Android the
-          // process commonly outlives the UI, so without this the phone kept
-          // syncing on a timer in someone's pocket.
-          onAppPaused: () => pauseLiveSync(),
-          child: InitializeBiometrics(
-            child: InitializeNotificationService(
-              child: InitializeAppLinks(
-                child: WatchForDayChange(
-                  child: WatchSelectedWalletPk(
-                    child: WatchAllWallets(
-                      child: WatchLedger(child: child ?? SizedBox.shrink()),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
+class _RunningState extends State<_Running> {
+  late final AppLifecycleListener _lifecycle;
+  late final Timer _clock;
+  int _day = DateTime.now().day;
 
-        if (kIsWeb) {
-          return FadeIn(
-              duration: Duration(milliseconds: 1000), child: mainWidget);
-        } else {
-          return mainWidget;
-        }
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _refreshRate();
+        _checkDay();
+        // Catches up at once. See specs/04-stage-2-instant-sync.md.
+        resumeLiveSync();
       },
-      // ),
+      // On Android the process commonly outlives the screen, and would go on
+      // asking the server from someone's pocket.
+      onPause: () {
+        pauseLiveSync();
+        refreshHomeWidgets();
+      },
     );
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) => _checkDay());
   }
+
+  /// "Today" and the month in view follow the calendar.
+  void _checkDay() {
+    final today = DateTime.now().day;
+    if (today == _day) return;
+    _day = today;
+    appStateKey.currentState?.refreshAppState();
+  }
+
+  @override
+  void dispose() {
+    _clock.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => InitializeBiometrics(
+        child: InitializeNotificationScanning(
+          child: InitializeAppLinks(child: WatchLedger(child: widget.child)),
+        ),
+      );
+}
+
+/// A mouse drags like a finger does.
+class _Scroll extends MaterialScrollBehavior {
+  const _Scroll();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices =>
+      {PointerDeviceKind.touch, PointerDeviceKind.mouse};
 }

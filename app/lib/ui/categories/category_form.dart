@@ -1,4 +1,3 @@
-import 'package:cashew_selfhosted/colors.dart' show toHexString;
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/ledgerActions.dart';
@@ -96,12 +95,12 @@ class _CategoryFormState extends State<CategoryForm> {
     final db = database, now = DateTime.now();
     for (final gone in _removed) {
       final row = await db.getCategoryInstanceOrNull(gone.categoryPk);
-      if (row != null) await db.deleteCategory(row.categoryPk, row.order);
+      if (row != null) await db.deleteCategory(row.categoryPk);
     }
     final name = _name.text.trim();
     final colour = _old != null && UiTone.parse(_old!.colour).color == _color
         ? _old!.colour
-        : toHexString(_color);
+        : uiHex(_color);
     await db.createOrUpdateCategory((_old ??
             TransactionCategory(
               categoryPk: _key,

@@ -132,7 +132,6 @@ class _LoanPaymentPageState extends State<LoanPaymentPage> {
               transactionPk: _key,
               name: '',
               amount: 0,
-              note: '',
               categoryFk: category,
               walletFk: _wallet,
               dateCreated: _date,

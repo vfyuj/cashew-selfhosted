@@ -1,22 +1,29 @@
-# One account's page
+# Accounts
 
-`pages/walletTransactionsPage.dart`, opened by tapping a selected account on the home page. It exists
-for one job: checking the account against a bank statement.
+Tables `Wallets` and `ArchivedWallets`. Screens in `app/lib/ui/accounts/`, commands in
+`struct/ledgerActions.dart`.
 
-- **The balance is pinned.** It stays on screen while the list scrolls, and it is a live stream, so
-  adding, editing or deleting a transaction moves it without leaving the page. The box is not a link.
-- **Below it is every transaction in the account**, newest first, with no period applied. Rows marked
-  unpaid are listed but do not count towards the balance.
-- **Search** is the first button in the app bar. It opens the ordinary search page filtered to this
-  account. The button is forced out of the overflow menu because small headers, which iOS always
-  uses, would otherwise hide it there.
-- **Edit, correct total balance and transfer balance** are in the menu next to it.
+- **The primary account** is the first one. Its currency is the currency of every total. It is a
+  personal setting (`selectedWalletPk`), so two people can have different ones. Opening an account
+  converts nothing. Releasing the primary account returns it to its earlier place
+  (`mainWalletPlace`).
+- **The balance** of an account is counted by the server from paid transactions and sent with the
+  snapshot. Unpaid ones are listed but not counted.
+- **Hiding** an account takes it off the person's home screen. It stays in the list of accounts and in
+  the totals.
+- **Archiving** is for the whole household. An archived account leaves the lists and pickers, and its
+  transactions stay. It can be returned.
+- **Merging** moves the transactions, plans, goals and loans to another account and converts them to its
+  currency. **Deleting** removes the transactions. Both ask first and say how many are affected.
+- **Fixing a balance** adds a correction transaction in the reserved category `0`.
+- **A transfer** is two transactions in category `0` that point at each other through
+  `pairedTransactionFk`. They are paid, changed and deleted together.
 
-## Not here
+## Decimal places
 
-The period picker, income and expense summary, graph and category charts were removed from this page.
-They are on All Spending (`pages/walletDetailsPage.dart`), which covers every account and can be
-filtered to one.
+They belong to a currency and a person (`currencyDecimals`). Without a choice, the number follows the
+exchange rate, so a coin worth thousands shows more digits than a euro.
 
-Upstream serves both pages from `WalletDetailsPage`, switching on a nullable `wallet`. The fork split
-them, so `WalletDetailsPage` is All Spending only and takes no account.
+---
+
+Why: [the redesign](../../specs/11-redesign.md), [personal views](../../specs/06-shared-household-data.md).

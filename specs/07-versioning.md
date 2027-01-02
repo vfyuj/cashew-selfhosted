@@ -4,18 +4,17 @@
 
 [app/pubspec.yaml](../app/pubspec.yaml) is the source of the release name and build number. Stable builds use `major.minor.patch+build`. The release name is chosen deliberately. The [commit hook](../.githooks/pre-commit) increments the build number on ordinary commits when enabled. For historical `-beta.N` versions it also increments the beta suffix. The fork restarted at 1.0.0-beta.1 after branching from Cashew 5.4.3.
 
-A single release name can cover several local builds. Web and API ship together, but a cached PWA or a separately installed APK can lag behind. Match clients to the server during [cutover](10-backups-and-recovery.md#initial-migration).
+A single release name can cover several local builds. Web and API ship together, but a cached PWA or an APK installed earlier can lag behind. Match clients to the server during [cutover](10-backups-and-recovery.md#initial-migration).
 
 ## Where the version shows up
 
 | Surface | Example | Meaning |
 |---|---|---|
-| Sidebar | `v2.0.0` | Release name only |
 | About | `v2.0.0+76, db-v49` | App release, build and Drift file format |
 | `GET /health` | `{"status":"ok","version":"2.0.0"}` | Web release read from the served build at startup. Omitted for API-only operation. |
-| SQLite `PRAGMA user_version` on the server | `7` | Server schema migration level, independent of the Cashew file format |
+| SQLite `PRAGMA user_version` on the server | `8` | Server schema migration level, independent of the Cashew file format |
 
-The sidebar and health endpoint cannot distinguish two builds of the same release. Check the full build number in About or compare served assets when verifying an unpublished Web update.
+The health endpoint cannot distinguish two builds of the same release. Check the full build number in About or compare served assets when verifying an unpublished Web update.
 
 ## The bump hook
 
@@ -44,18 +43,16 @@ Because `core.hooksPath` is per-clone and not carried by `git clone`, a fresh cl
 
 ## The changelog
 
-`getChangelogString()` in `app/lib/widgets/showChangelog.dart` holds this fork's changelog, newest section first. Upstream Cashew's changelog was removed when the fork started numbering its own releases; it is still readable verbatim in the read-only clone at `upstream/budget/lib/widgets/showChangelog.dart`.
+`changelog` in `app/lib/struct/changelog.dart` holds this fork's changelog, newest section first. Upstream Cashew's changelog was removed when the fork started numbering its own releases; it is still readable verbatim in the read-only clone at `upstream/budget/lib/widgets/showChangelog.dart`.
 
-**Add a section only when a change is worth interrupting someone for.** Most betas get none. A version with no section of its own shows no popup at all — `getChangelogPointsWidgets` only emits entries whose heading is newer than the version the user last launched, and `showChangelog` shows nothing when that list comes back empty. This is what keeps per-commit bumping from producing a popup on every deploy.
+**Add a section only when a change is worth interrupting someone for.** A version with no section shows nothing: `hasNews` looks for a section newer than the version the person last opened. The page with the news opens once after an update, never on the first start, and stays available in About.
 
 Format:
 - `    < 1.0.0-beta.14` opens a section and is rendered as its heading.
 - Any other non-empty line is a bullet; an empty line is a spacer.
 - Four-space indent on every line, which the parser strips.
 - A line starting with `## ` is a short bold title for the paragraph under it, so a version covering more than one change reads as sections rather than a wall of text. Skip it for a single bug fix.
-- **`.tr()` keys, not raw English** — title and bullet lines alike, translated into all 8 locales like any other user-facing string (`CLAUDE.md` § Translations). This used to be the opposite: `assets/translations/generated/*.json` was machine-generated from an upstream sheet this fork does not control, so a fork-local key would have been lost on regeneration. `BL-007` made the translations fork-owned and that pipeline is gone, so the exception went with it. Sections written before the change are still raw English and need no backfill — `.tr()` on a string with no key renders the string itself.
-
-`getMajorChanges()` (the highlighted, tappable cards above the bullets) is empty. Upstream's entries were all `.tr()` keys and could not be carried over. It remains as an extension point.
+- **`.tr()` keys, not raw English**, for titles and texts alike, translated into all 8 languages. The oldest sections are raw English and stay so: `.tr()` on a string with no key shows the string itself.
 
 This section covers *mechanics* only — the file, the parser, the format. For guidance on *what* to actually write (how to decide something's worth a section, how to phrase it, how much is too much), see `08-release-notes-style.md`.
 
@@ -65,7 +62,7 @@ This section covers *mechanics* only — the file, the parser, the format. For g
 
 This is load-bearing and silent when wrong in either direction — too permissive and the changelog reappears after every deploy, too strict and it never appears. `app/test/version_ordering_test.dart` pins it, including that every section heading in the changelog actually parses.
 
-One consequence, handled explicitly: an install carried over from upstream Cashew has `lastLoginVersion: "5.4.3"` stored, which outranks the fork's current releases and would hide the changelog. `getChangelogPointsWidgets` resets a stored version that is newer than the running one to zero, which also covers downgrades.
+One consequence, handled explicitly: an install carried over from upstream Cashew has `lastLoginVersion: "5.4.3"` stored, which outranks the fork's current releases and would hide the changelog. `hasNews` treats a stored version newer than the running one as nothing seen, which also covers downgrades.
 
 ## Choosing a release
 
@@ -74,14 +71,13 @@ Stage the intended version in the pubspec, preserving an increasing build number
 ## Non-goals
 
 - **No update checking.** The app never phones home to ask whether a newer version exists. Immich does this against the GitHub releases API; this fork does not, and a self-hosted budget app has no business making outbound requests it does not need.
-- **No client/server version mismatch warning.** The operator coordinates upgrades across Web, PWA and APK installations.
+- **No client/server version mismatch warning.** The operator coordinates upgrades across browsers and installed web apps.
 - **No separate server version.** `server/pubspec.yaml`'s `version: 0.1.0` is vestigial and read by nothing.
-- **No `CHANGELOG.md` at the repo root.** `getChangelogString()` is synchronous and called from a widget builder, root `*.md` is excluded by `.dockerignore`, and a second copy would drift. A mirror can be generated later if the repo ever needs a public changelog.
+- **No `CHANGELOG.md` at the repo root.** The changelog is part of the app, root `*.md` is excluded by `.dockerignore`, and a second copy would drift. A mirror can be generated later if the repo ever needs a public changelog.
 
 ## Acceptance criteria
 
-- [x] The sidebar shows the running version; tapping the row still opens the About page.
-- [x] The collapsed sidebar shows the ⓘ icon alone, with no clipped text.
+- [x] About shows the running version, build and file format.
 - [x] `parseVersionInt` orders betas, releases and the abandoned 5.x lineage correctly (`app/test/version_ordering_test.dart`).
 - [x] `/health` reports the version of the web build actually being served, and still answers when there is no web build (`server/test/api_test.dart`).
 - [x] A normal commit bumps the counter and includes `app/pubspec.yaml` in that same commit.

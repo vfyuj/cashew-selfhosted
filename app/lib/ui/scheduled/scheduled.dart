@@ -17,10 +17,10 @@ import 'package:flutter/material.dart';
 /// How many times a year a payment comes.
 double timesAYear(Transaction t) =>
     switch (t.reoccurrence) {
-      BudgetReoccurence.daily => 365.0,
-      BudgetReoccurence.weekly => 365 / 7,
-      BudgetReoccurence.monthly => 12.0,
-      BudgetReoccurence.yearly => 1.0,
+      RepeatUnit.daily => 365.0,
+      RepeatUnit.weekly => 365 / 7,
+      RepeatUnit.monthly => 12.0,
+      RepeatUnit.yearly => 1.0,
       _ => 0.0,
     } /
     (t.periodLength ?? 1).clamp(1, 1 << 30);

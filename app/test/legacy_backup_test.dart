@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:cashew_selfhosted/database/onlineProjection.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/ledgerBackup.dart';
@@ -32,7 +33,7 @@ void main() {
   }
   test('a v48 backup from before archiving still restores', () async {
     final bytes = await legacyBackup(48,
-        customize: (db) => db.customStatement('DROP TABLE archived_categories'));
+        customize: ['DROP TABLE archived_categories']);
     final rows = await readBackup(bytes);
     expect(rows['archived_categories'] ?? const [], isEmpty);
     expect(rows['transactions'], hasLength(1));
@@ -42,22 +43,21 @@ void main() {
       "UPDATE transactions SET note='with Ann' || char(10) || 'http://h/attachments/$file'";
   test('an older file brings its notes as titles and attachments', () async {
     final rows = await readBackup(await legacyBackup(48,
-        customize: (db) => db.customStatement(note)));
+        customize: [note]));
     expect(rows['transactions'].single['name'], 'Обед — with Ann');
-    expect(rows['transactions'].single['note'], '');
+    expect(rows['transactions'].single.containsKey('note'), false);
     expect(rows['attachments'].single['file'], file);
     expect(rows['attachments'].single['transaction_fk'], 'item');
   });
   test('a file in the new format is taken as it is', () async {
-    final rows = await readBackup(await legacyBackup(49,
-        customize: (db) => db.customStatement(note)));
+    final rows = await readBackup(await legacyBackup(49));
     expect(rows['transactions'].single['name'], 'Обед');
     expect(rows['attachments'], isEmpty);
   });
   test('a plan for a category nothing uses is skipped and counted', () async {
     final rows = await readBackup(await legacyBackup(48,
-        customize: (db) => db.customStatement(
-            "INSERT INTO category_envelopes(envelope_pk,category_fk,period_start,amount) VALUES ('gone:2026-10','gone',1790812800,40)")));
+        customize: [
+            "INSERT INTO category_envelopes(envelope_pk,category_fk,period_start,amount) VALUES ('gone:2026-10','gone',1790812800,40)"]));
     final repairs = BackupRepairs();
     expect(await repairs.prepare(rows, 'Deleted', null), true);
     expect(repairs.orphanPlans, 1);
@@ -67,7 +67,7 @@ void main() {
   test('Ambiguous v47 wallet requires a choice and cancellation is safe',
       () async {
     final bytes = await legacyBackup(47,
-        customize: (db) => db.customStatement('DELETE FROM app_settings'));
+        customize: ['DELETE FROM app_settings']);
     final rows = await readBackup(bytes);
     final repairs = BackupRepairs();
     expect(await repairs.prepare(rows, 'Deleted', (_, count) async => null),
@@ -78,22 +78,40 @@ void main() {
     expect(rows['category_envelopes'].single['wallet_fk'], 'cash');
     expect(repairs.reassignedWallets, 1);
   });
-  test('A lost budget is reported and never removes a transaction', () async {
-    final bytes = await legacyBackup(48, customize: (db) async {
-      await db.customStatement(
-          "INSERT INTO category_budget_limits(category_limit_pk,category_fk,budget_fk,amount) VALUES ('limit','food','gone',10)");
-    });
-    final rows = await readBackup(bytes);
+  test('budgets stay behind, are counted and take nothing with them', () async {
+    final rows = await readBackup(await legacyBackup(48, customize: [
+      for (final (i, name) in ['Trip', 'Year'].indexed)
+        '''INSERT INTO budgets(budget_pk,name,amount,start_date,end_date,
+          period_length,date_created,"order")
+          VALUES ('b$i','$name',100,100,200,1,100,$i)''',
+      "INSERT INTO category_budget_limits(category_limit_pk,category_fk,budget_fk,amount) VALUES ('limit','food','b0',10)",
+      "UPDATE transactions SET shared_reference_budget_pk='b0'",
+    ]));
     final repairs = BackupRepairs();
     expect(await repairs.prepare(rows, 'Deleted', null), true);
-    expect(repairs.orphanLimits, 1);
-    expect(rows['category_budget_limits'], isEmpty);
+    expect(repairs.budgets, 2);
+    expect(rows.keys, ledgerTables.keys);
     expect(rows['transactions'].single['amount'], -22.15);
     expect(rows['category_envelopes'].single['amount'], 250);
   });
+  test('every row read has exactly the fields of this version', () async {
+    for (final version in [46, 48]) {
+      final rows = await readBackup(await legacyBackup(version));
+      for (final table in ledgerTables.keys) {
+        final fields = database.allTables
+            .firstWhere((t) => t.actualTableName == table)
+            .$columns
+            .map((c) => c.$name)
+            .toSet();
+        for (final row in rows[table]) {
+          expect((row as Map).keys.toSet(), fields, reason: table);
+        }
+      }
+    }
+  });
   test('Reject an incomplete image or a newer unsupported schema', () async {
     final bytes = await legacyBackup(48,
-        customize: (db) => db.customStatement('DROP TABLE transactions'));
+        customize: ['DROP TABLE transactions']);
     await expectLater(readBackup(bytes), throwsFormatException);
     final newer = await legacyBackup(48);
     ByteData.sublistView(newer).setUint32(60, 50);

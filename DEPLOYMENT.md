@@ -46,7 +46,7 @@ curl localhost:8080/health   # -> {"status":"ok","version":"1.0.0-beta.12"}
 curl -I localhost:8080/      # -> HTTP/1.1 200 OK (the app UI)
 ```
 
-**Confirming a redeploy actually landed.** The version in `/health` is read out of the web build being served, so it is the same number the app shows in its sidebar (bottom row, where "About" used to be). After a `git pull` + rebuild, that number should have gone up; if it hasn't, the rebuild didn't take, and if `curl` shows a higher number than your browser does, the browser is holding a cached build — hard-refresh it. See `specs/07-versioning.md`.
+**Confirming a redeploy actually landed.** The version in `/health` is read out of the web build being served, so it is the same number the app shows under **Settings → About**. After a `git pull` + rebuild, that number should have gone up; if it hasn't, the rebuild didn't take, and if `curl` shows a higher number than your browser does, the browser is holding a cached build — hard-refresh it. See `specs/07-versioning.md`.
 
 ## 2. Create the administrator account — do this promptly
 

@@ -6,10 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 /// The decisions behind envelopes, tested without a database: which categories
 /// get one, what a month with no row of its own resolves to, and that two
 /// devices setting the same month land on the same row.
-///
-/// The carry-forward cases are the ones ported from the deleted
-/// budget_period_amounts_test.dart - same rule, applied to a real table instead
-/// of a string packed into a dead column.
 void main() {
   TransactionCategory category(String pk,
           {bool income = false, String? mainCategoryPk}) =>
@@ -20,7 +16,6 @@ void main() {
         order: 0,
         income: income,
         mainCategoryPk: mainCategoryPk,
-        methodAdded: MethodAdded.csv,
       );
 
   CategoryEnvelope envelope(String categoryPk, DateTime month, double amount,
@@ -75,30 +70,30 @@ void main() {
 
     test('a month with its own row uses it', () {
       expect(
-          envelopeAmountForPeriodStart(envelopes, DateTime(2026, 4, 1)), 500);
+          envelopeForPeriodStart(envelopes, DateTime(2026, 4, 1))?.amount, 500);
     });
 
     test('a later month carries the nearest earlier row forward', () {
       expect(
-          envelopeAmountForPeriodStart(envelopes, DateTime(2026, 9, 1)), 500);
+          envelopeForPeriodStart(envelopes, DateTime(2026, 9, 1))?.amount, 500);
     });
 
     test('a month between two rows keeps the earlier one', () {
       // The exact bug per-period amounts existed to fix: raising the amount in
       // April must not rewrite what February was measured against.
       expect(
-          envelopeAmountForPeriodStart(envelopes, DateTime(2026, 2, 1)), 100);
+          envelopeForPeriodStart(envelopes, DateTime(2026, 2, 1))?.amount, 100);
     });
 
     test('a month before every row has no plan at all', () {
       // Null, not zero: "never filled in" and "deliberately nothing" are
       // different answers, and only one of them should read as a placeholder.
-      expect(envelopeAmountForPeriodStart(envelopes, DateTime(2025, 12, 1)),
+      expect(envelopeForPeriodStart(envelopes, DateTime(2025, 12, 1))?.amount,
           isNull);
     });
 
     test('a category with no rows has no plan', () {
-      expect(envelopeAmountForPeriodStart([], DateTime(2026, 4, 1)), isNull);
+      expect(envelopeForPeriodStart([], DateTime(2026, 4, 1))?.amount, isNull);
     });
 
     test('an explicit zero is a plan, and stops the carry-forward', () {
@@ -106,12 +101,12 @@ void main() {
         ...envelopes,
         envelope('7', DateTime(2026, 6, 1), 0),
       ];
-      expect(envelopeAmountForPeriodStart(withZero, DateTime(2026, 7, 1)), 0);
+      expect(envelopeForPeriodStart(withZero, DateTime(2026, 7, 1))?.amount, 0);
     });
 
     test('any day of the month resolves to that month', () {
       expect(
-          envelopeAmountForPeriodStart(envelopes, DateTime(2026, 4, 30)), 500);
+          envelopeForPeriodStart(envelopes, DateTime(2026, 4, 30))?.amount, 500);
     });
   });
 
@@ -197,11 +192,11 @@ void main() {
     setUp(() {
       // Fixed rates, so the test never reaches the network: 100 rubles to the
       // dollar.
-      appStateSettings['customCurrencyAmounts'] = {'usd': 1.0, 'rub': 100.0};
+      appStateSettings['cachedCurrencyExchange'] = {'usd': 1.0, 'rub': 100.0};
     });
 
     tearDown(() {
-      appStateSettings.remove('customCurrencyAmounts');
+      appStateSettings.remove('cachedCurrencyExchange');
       appStateSettings.remove('selectedWalletPk');
     });
 

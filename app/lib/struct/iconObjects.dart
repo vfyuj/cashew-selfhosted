@@ -7,7 +7,12 @@ class IconForCategory {
   String? mostLikelyCategoryName;
 }
 
-List<IconForCategory> iconObjects = [
+/// By the category they suit best, so that similar ones stand together.
+final iconObjects = _icons
+  ..sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
+      .compareTo(b.mostLikelyCategoryName ?? b.icon));
+
+final _icons = [
   IconForCategory(
     icon: "air-hockey.png",
     tags: [

@@ -1,5 +1,4 @@
 import 'package:cashew_selfhosted/database/onlineProjection.dart';
-import 'package:cashew_selfhosted/database/platform/shared.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';

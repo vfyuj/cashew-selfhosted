@@ -1,4 +1,4 @@
-import 'package:cashew_selfhosted/colors.dart';
+import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -9,7 +9,7 @@ List<TransactionCategory> defaultCategories() {
     TransactionCategory(
       categoryPk: "1",
       name: "default-category-dining".tr(),
-      colour: toHexString(Colors.blueGrey),
+      colour: uiHex(Colors.blueGrey),
       iconName: "cutlery.png",
       dateCreated: DateTime.now(),
       dateTimeModified: null,
@@ -19,7 +19,7 @@ List<TransactionCategory> defaultCategories() {
     TransactionCategory(
       categoryPk: "2",
       name: "default-category-groceries".tr(),
-      colour: toHexString(Colors.green),
+      colour: uiHex(Colors.green),
       iconName: "groceries.png",
       dateCreated: DateTime.now(),
       dateTimeModified: null,
@@ -29,7 +29,7 @@ List<TransactionCategory> defaultCategories() {
     TransactionCategory(
       categoryPk: "3",
       name: "default-category-shopping".tr(),
-      colour: toHexString(Colors.pink),
+      colour: uiHex(Colors.pink),
       iconName: "shopping.png",
       dateCreated: DateTime.now(),
       dateTimeModified: null,
@@ -39,7 +39,7 @@ List<TransactionCategory> defaultCategories() {
     TransactionCategory(
       categoryPk: "4",
       name: "default-category-transit".tr(),
-      colour: toHexString(Colors.yellow),
+      colour: uiHex(Colors.yellow),
       iconName: "tram.png",
       dateCreated: DateTime.now(),
       dateTimeModified: null,
@@ -49,7 +49,7 @@ List<TransactionCategory> defaultCategories() {
     TransactionCategory(
       categoryPk: "5",
       name: "default-category-entertainment".tr(),
-      colour: toHexString(Colors.blue),
+      colour: uiHex(Colors.blue),
       iconName: "popcorn.png",
       dateCreated: DateTime.now(),
       dateTimeModified: null,
@@ -59,7 +59,7 @@ List<TransactionCategory> defaultCategories() {
     TransactionCategory(
       categoryPk: "6",
       name: "default-category-bills-fees".tr(),
-      colour: toHexString(Colors.green),
+      colour: uiHex(Colors.green),
       iconName: "bills.png",
       dateCreated: DateTime.now(),
       dateTimeModified: null,
@@ -69,7 +69,7 @@ List<TransactionCategory> defaultCategories() {
     // TransactionCategory(
     //   categoryPk: "7,
     //   name: "Education",
-    //   colour: toHexString(Colors.blue),
+    //   colour: uiHex(Colors.blue),
     //   iconName: "graduation.png",
     //   dateCreated: DateTime.now(),
     //   dateTimeModified: null,
@@ -79,7 +79,7 @@ List<TransactionCategory> defaultCategories() {
     // TransactionCategory(
     //   categoryPk: "8",
     //   name: "default-category-sports".tr(),
-    //   colour: toHexString(Colors.cyan),
+    //   colour: uiHex(Colors.cyan),
     //   iconName: "sports.png",
     //   dateCreated: DateTime.now(),
     //   dateTimeModified: null,
@@ -89,7 +89,7 @@ List<TransactionCategory> defaultCategories() {
     TransactionCategory(
       categoryPk: "7",
       name: "default-category-gifts".tr(),
-      colour: toHexString(Colors.red),
+      colour: uiHex(Colors.red),
       iconName: "gift.png",
       dateCreated: DateTime.now(),
       dateTimeModified: null,
@@ -99,7 +99,7 @@ List<TransactionCategory> defaultCategories() {
     TransactionCategory(
       categoryPk: "8",
       name: "default-category-beauty".tr(),
-      colour: toHexString(Colors.purple),
+      colour: uiHex(Colors.purple),
       iconName: "flower.png",
       dateCreated: DateTime.now(),
       dateTimeModified: null,
@@ -109,7 +109,7 @@ List<TransactionCategory> defaultCategories() {
     TransactionCategory(
       categoryPk: "9",
       name: "default-category-work".tr(),
-      colour: toHexString(Colors.brown),
+      colour: uiHex(Colors.brown),
       iconName: "briefcase.png",
       dateCreated: DateTime.now(),
       dateTimeModified: null,
@@ -119,7 +119,7 @@ List<TransactionCategory> defaultCategories() {
     TransactionCategory(
       categoryPk: "10",
       name: "default-category-travel".tr(),
-      colour: toHexString(Colors.orange),
+      colour: uiHex(Colors.orange),
       iconName: "plane.png",
       dateCreated: DateTime.now(),
       dateTimeModified: null,
@@ -129,7 +129,7 @@ List<TransactionCategory> defaultCategories() {
     TransactionCategory(
       categoryPk: "11",
       name: "default-category-income".tr(),
-      colour: toHexString(Colors.deepPurple.shade300),
+      colour: uiHex(Colors.deepPurple.shade300),
       iconName: "coin.png",
       dateCreated: DateTime.now(),
       dateTimeModified: null,

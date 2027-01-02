@@ -1,8 +1,8 @@
 import 'dart:math';
 
 import 'package:cashew_selfhosted/struct/initializeBiometrics.dart';
-import 'package:cashew_selfhosted/struct/initializeNotifications.dart';
 import 'package:cashew_selfhosted/struct/languageMap.dart';
+import 'package:cashew_selfhosted/struct/notifications.dart';
 import 'package:cashew_selfhosted/struct/selfHostedClient.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/ui/home/blocks.dart' show firstWeekday;
@@ -16,7 +16,6 @@ import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
 import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
-import 'package:cashew_selfhosted/widgets/notificationsSettings.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 
@@ -115,9 +114,9 @@ class _UiSettingsState extends State<UiSettings> {
 
   Future<void> _reminder() async {
     if (!_on('notifications')) {
-      await cancelDailyNotification();
-    } else if (await initializeNotificationsPlatform() && mounted) {
-      await setDailyNotifications(context);
+      await cancelDailyNotifications();
+    } else if (await askToNotify()) {
+      await setDailyNotifications();
     }
   }
 
@@ -131,9 +130,9 @@ class _UiSettingsState extends State<UiSettings> {
 
   Future<void> _warnings() async {
     if (!_on('notificationsUpcomingTransactions')) {
-      await cancelUpcomingTransactionsNotification();
-    } else if (await initializeNotificationsPlatform() && mounted) {
-      await setUpcomingNotifications(context);
+      await cancelUpcomingNotifications();
+    } else if (await askToNotify()) {
+      await setUpcomingNotifications();
     }
   }
 

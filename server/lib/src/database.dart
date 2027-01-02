@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'ledger/preferences.dart';
 import 'ledger/schema.dart';
 import 'ledger/store.dart';
 
@@ -20,8 +21,8 @@ const currentSchemaVersion = 8;
 /// import and in-memory projection format and has separate versioning.
 /// Version 7 adds finance_archived_categories; createLedger only creates what
 /// is missing, so it serves both.
-/// Version 8 adds attachments and archived accounts, and merges every
-/// transaction's note into its title.
+/// Version 8 adds attachments and archived accounts, merges every transaction's
+/// note into its title, and drops budgets, title hints and unused fields.
 final Map<int, void Function(Database db)> _migrations = {
   1: _migrateToV1,
   2: _migrateToV2,
@@ -112,7 +113,7 @@ void _migrateToV2(Database db) {
 }
 
 /// Introduces datasets: the unit that sync storage is scoped to, so that more
-/// than one account can share one set of transactions, budgets and wallets.
+/// than one account can share one set of transactions, plans and accounts.
 ///
 /// Behaviour is unchanged by this step alone. Every existing user gets their
 /// own dataset and nothing yet reads the new tables.
@@ -243,7 +244,7 @@ void _migrateToV4(Database db) {
 /// Deployment-wide on purpose, and **not** scoped to a dataset or a user. A
 /// rate is not data anyone owns, it is how everyone's data gets read: two
 /// members of one household looking at the same transaction have to convert it
-/// the same way or their budgets and envelopes stop reconciling. Before this,
+/// the same way or their envelopes stop reconciling. Before this,
 /// each device fetched its own copy and cached it in device-local settings, so
 /// two devices that last launched on different days disagreed about every
 /// figure that crossed a currency. See docs/server/rates.md.
@@ -283,6 +284,8 @@ void _migrateToV8(Database db) {
     for (final row in db.select('SELECT dataset_id FROM ledger')) {
       Ledger(db, row['dataset_id']).convertToTitles();
     }
+    dropOldFields(db);
+    dropOldPreferences(db);
     db.execute('PRAGMA user_version = 8');
   });
 }

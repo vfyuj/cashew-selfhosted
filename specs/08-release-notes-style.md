@@ -121,11 +121,9 @@ The abstract rules above assume infrastructure Immich has and this fork doesn't 
 
 | Immich concept | This fork's equivalent |
 |---|---|
-| The story (hand-written highlights) | The bullets under a `< 1.0.0-beta.N` heading in `getChangelogString()` (`app/lib/widgets/showChangelog.dart`) — see `07-versioning.md` § "The changelog" for the exact parser format |
+| The story (hand-written highlights) | The bullets under a `< 1.0.0-beta.N` heading in `app/lib/struct/changelog.dart` — see `07-versioning.md` § "The changelog" for the exact parser format |
 | The ledger (auto-generated, categorized, every PR) | `git log`/the GitHub compare view between tags. There's no automated generator wired up — this is a single-owner fork without a PR queue to summarize, so the ledger is just the commit history, not a published document |
-| In-app highlight cards with a title + icon, tappable | `getMajorChanges()`, today an empty extension point (see comment in `showChangelog.dart`) |
-| Platform-scoped entries | Already supported: a line containing `(A)` shows only on Android, `(i)` only on iOS, per the existing parser in `getChangelogPointsWidgets` |
-| A separate "content version" for in-app highlight batches, distinct from the build number | Doesn't exist. `getMajorChanges()` is keyed by the same version string as the plain changelog, so a highlight batch and a changelog section always ship together, not on independent schedules |
+| Highlights with a title | A `## ` line above the text of a change |
 | Blog mirror of release notes | Doesn't exist — no public blog for this fork |
 | Migration guide for the online ledger | Tell users to export every device before updating. Link to [moving an existing household](../docs/server/ledger.md#moving-an-existing-household). Keep reconciliation and rollback steps in that guide. |
 
@@ -133,19 +131,17 @@ The abstract rules above assume infrastructure Immich has and this fork doesn't 
 
 1. Look at what shipped since the last version with a changelog section (Rule 2). If it's routine — bug fixes, refactors, dependency bumps — write one plain sentence, or add no section at all.
 2. If there's a real story, draft each highlight using the feature-entry template above. Keep it to what a user would notice unprompted.
-3. Compress anything worth surfacing as a `getMajorChanges()` card down to title + one sentence + optional location hint, per Rule 4 — only once `getMajorChanges()` actually gets populated for a release; it's fine to ship changelog-only entries indefinitely if nothing merits a card.
-4. Flag breaking changes alongside the affected feature. For the online transition, link directly to the [migration instructions](../docs/server/ledger.md#moving-an-existing-household).
-5. Write in first person plural, outcomes over mechanisms (Rule 5). This is already how `07-versioning.md` and existing changelog entries in `showChangelog.dart` read — keep it that way.
+3. Flag breaking changes alongside the affected feature. For the online transition, link directly to the [migration instructions](../docs/server/ledger.md#moving-an-existing-household).
+4. Write in first person plural, outcomes over mechanisms (Rule 5). This is already how `07-versioning.md` and existing changelog entries read — keep it that way.
 
 ## Non-goals (for now)
 
 - **No automated PR-ledger generator.** Reasonable to add later if this fork ever has enough contributors/PRs to make hand-tracking painful; not needed today. If it becomes worth building, it's a backlog candidate, not something to bolt on mid-release.
-- **No separate in-app "content version" for highlight batches**, independent of the build number. `getMajorChanges()` stays keyed to the plain version string until there's an actual reason to decouple them.
 - **No blog mirror.** This fork has no public blog; the in-app changelog and the repo's release history are the only surfaces.
-- **No images/screenshots embedded in changelog entries.** `showChangelog.dart`'s widget is plain text + optional tappable card; adding image rendering there is out of scope unless a future spec asks for it.
+- **No images in changelog entries.** The page shows plain text.
 
 ## Acceptance criteria
 
 - [ ] The first release that ships a changelog section is written using the curation rule (Rule 2) and the block shape (Rule 3) above, not just narrated as "misc changes."
 - [ ] Any breaking change in a release gets Rule 7's short, separate, clearly-labeled treatment rather than being folded into an ordinary bullet.
-- [ ] Routine/internal-only changes (refactors, dependency bumps, most translation updates) are left out of `getChangelogString()` entirely rather than padding a quiet release.
+- [ ] Routine/internal-only changes (refactors, dependency bumps, most translation updates) are left out of the changelog entirely rather than padding a quiet release.

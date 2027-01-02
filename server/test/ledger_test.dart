@@ -26,7 +26,6 @@ void main() {
         'row': {
           'transaction_pk': id,
           'name': 'item',
-          'note': '',
           'amount': amount,
           'wallet_fk': wallet,
           'category_fk': '0',
@@ -93,11 +92,12 @@ void main() {
         }))
             .statusCode;
     expect(await change('locale', 'ru'), 200);
-    expect(await change('theme', 'dark'), 200);
+    expect(await change('firstDayOfWeek', 1), 200);
     expect(await change('username', 'My budget'), 200);
     expect(await change('hiddenWalletPks', ['0']), 200);
-    expect(await change('theme', 'light'), 409);
+    expect(await change('firstDayOfWeek', 0), 409);
     expect(await change('serverUrl', 'test'), 400);
+    expect(await change('theme', 'dark'), 400);
     expect((await read(b))['profile']['values'], isEmpty);
     expect((await read(a))['profile']['values']['locale'], 'ru');
     expect((await read(a))['profile']['values']['username'], 'My budget');
@@ -153,7 +153,10 @@ void main() {
     addTearDown(source.dispose);
     source.execute('PRAGMA user_version=48');
     for (final entry in columns.entries) {
-      final fields = entry.value.keys.map((n) => '"$n"').join(',');
+      final fields = [
+        ...entry.value.keys,
+        if (entry.key == 'transactions') 'note'
+      ].map((n) => '"$n"').join(',');
       source.execute('CREATE TABLE ${entry.key} ($fields)');
     }
     source.execute('CREATE TABLE app_settings(settings_pk, settings_j_s_o_n)');
@@ -172,7 +175,7 @@ void main() {
     expect(review.report['summary']['device1']['balances']['0']['amount'], '0');
     source.execute("UPDATE wallets SET name='Card'");
     source.execute(
-        "INSERT INTO transactions(transaction_pk,name,note,amount,wallet_fk,category_fk,paid,skip_paid,income,date_created) VALUES('cash','Item','',-1,'0','0',1,0,0,1)");
+        "INSERT INTO transactions(transaction_pk,name,note,amount,wallet_fk,category_fk,paid,skip_paid,income,date_created) VALUES('cash','Item','for Ann',-1,'0','0',1,0,0,1)");
     review.addExport(source, 2);
     expect(review.differences.keys, ['wallets/0', 'transactions/cash']);
     expect(review.report['versions']['transactions/cash']['device1'], isNull);
@@ -188,6 +191,13 @@ void main() {
     expect((await read(b))['profile']['values'], {'locale': 'en'});
     expect(ledger.rows('wallets').single['name'], 'Card');
     expect(ledger.rows('transactions'), isEmpty);
+    expect(
+        review
+            .command({'wallets/0': 'device2', 'transactions/cash': 'device2'})[
+                'changes']
+            .last['row'],
+        allOf(containsPair('name', 'Item — for Ann'),
+            isNot(contains('note'))));
     source.execute('ALTER TABLE wallets RENAME COLUMN currency TO unsupported');
     expect(
         () => ImportReview(ledger).addExport(source, 1),

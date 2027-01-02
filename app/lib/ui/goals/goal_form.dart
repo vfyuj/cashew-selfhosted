@@ -1,4 +1,3 @@
-import 'package:cashew_selfhosted/colors.dart' show toHexString;
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/loanActions.dart';
@@ -63,7 +62,6 @@ class _GoalFormState extends State<GoalForm> {
               order: 0,
               dateCreated: Ledger.read(context).now,
               income: _income,
-              pinned: false,
               archived: false,
               walletFk: _wallet,
             ))
@@ -74,7 +72,7 @@ class _GoalFormState extends State<GoalForm> {
       walletFk: _wallet,
       endDate: Value(_end),
       colour: Value(
-          _recolored || _old == null ? toHexString(_color) : _old!.colour),
+          _recolored || _old == null ? uiHex(_color) : _old!.colour),
       iconName: Value(_icon.asset),
       emojiIconName: Value(_icon.emoji),
     );

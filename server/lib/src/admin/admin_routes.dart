@@ -50,7 +50,7 @@ Router buildAdminRouter(AuthService authService, String dataDir) {
   /// lost, the administrator issues a new one via the reset route below.
   ///
   /// `shareHousehold` puts the new account in the caller's dataset, so both see
-  /// the same transactions, budgets and wallets. Without it the account gets an
+  /// the same transactions, plans and accounts. Without it the account gets an
   /// empty dataset of its own and is invisible to everyone else, which is what
   /// every account was before datasets existed and remains the default.
   ///

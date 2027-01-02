@@ -23,5 +23,5 @@ Retain the eight project-owned translation files. User-visible changes apply to 
 
 - [x] The [server API](../docs/server/api.md) exposes authenticated accounts, backup files, attachments, exchange rates and ledger routes.
 - [x] [API tests](../server/test/api_test.dart) cover private backup listings and shared household attachments.
-- [x] The [settings page](../app/lib/pages/settingsPage.dart) contains the backup controls. The [account page](../app/lib/pages/accountsPage.dart) handles account and administrator actions.
+- [x] The [settings](../app/lib/ui/more/settings.dart) lead to backups. [People](../app/lib/ui/more/people.dart) handles administrator actions.
 The [Stage 1 record](history/03-stage-1-kill-google.md) preserves the removal inventory and the former snapshot-based transport.

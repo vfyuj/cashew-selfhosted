@@ -78,7 +78,6 @@ class _LoanFormState extends State<LoanForm> {
               order: 0,
               dateCreated: now,
               income: _lent,
-              pinned: false,
               archived: false,
               walletFk: ledger.accounts
                   .firstWhere((w) => ledger.currencyOf(w.walletPk) == _currency)

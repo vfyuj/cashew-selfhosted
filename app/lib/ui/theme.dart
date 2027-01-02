@@ -202,3 +202,7 @@ ThemeData uiTheme() {
     ),
   );
 }
+
+/// A colour the way the database stores it.
+String uiHex(Color color) =>
+    '0x${color.toARGB32().toRadixString(16).padLeft(8, '0')}';

@@ -1,5 +1,5 @@
 import 'package:cashew_selfhosted/ui/shell.dart';
-import 'package:cashew_selfhosted/widgets/navigationFramework.dart';
+import 'package:cashew_selfhosted/struct/navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 

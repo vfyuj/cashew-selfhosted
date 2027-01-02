@@ -12,9 +12,7 @@ const columns = <String, Map<String, String>>{
     'date_time_modified': 'INTEGER?',
     'order': 'INTEGER',
     'currency': 'TEXT?',
-    'currency_format': 'TEXT?',
     'decimals': 'INTEGER',
-    'home_page_widget_display': 'TEXT?',
   },
   'categories': {
     'category_pk': 'TEXT',
@@ -26,7 +24,6 @@ const columns = <String, Map<String, String>>{
     'date_time_modified': 'INTEGER?',
     'order': 'INTEGER',
     'income': 'BOOL',
-    'method_added': 'INTEGER?',
     'main_category_pk': 'TEXT?',
   },
   'objectives': {
@@ -42,7 +39,6 @@ const columns = <String, Map<String, String>>{
     'icon_name': 'TEXT?',
     'emoji_icon_name': 'TEXT?',
     'income': 'BOOL',
-    'pinned': 'BOOL',
     'archived': 'BOOL',
     'wallet_fk': 'TEXT',
   },
@@ -51,7 +47,6 @@ const columns = <String, Map<String, String>>{
     'paired_transaction_fk': 'TEXT?',
     'name': 'TEXT',
     'amount': 'REAL',
-    'note': 'TEXT',
     'category_fk': 'TEXT',
     'sub_category_fk': 'TEXT?',
     'wallet_fk': 'TEXT',
@@ -62,68 +57,12 @@ const columns = <String, Map<String, String>>{
     'period_length': 'INTEGER?',
     'reoccurrence': 'INTEGER?',
     'end_date': 'INTEGER?',
-    'upcoming_transaction_notification': 'BOOL?',
     'type': 'INTEGER?',
     'paid': 'BOOL',
     'created_another_future_transaction': 'BOOL?',
     'skip_paid': 'BOOL',
-    'method_added': 'INTEGER?',
-    'transaction_owner_email': 'TEXT?',
-    'transaction_original_owner_email': 'TEXT?',
-    'shared_key': 'TEXT?',
-    'shared_old_key': 'TEXT?',
-    'shared_status': 'INTEGER?',
-    'shared_date_updated': 'INTEGER?',
-    'shared_reference_budget_pk': 'TEXT?',
     'objective_fk': 'TEXT?',
     'objective_loan_fk': 'TEXT?',
-    'budget_fks_exclude': 'TEXT?',
-  },
-  'budgets': {
-    'budget_pk': 'TEXT',
-    'name': 'TEXT',
-    'amount': 'REAL',
-    'colour': 'TEXT?',
-    'start_date': 'INTEGER',
-    'end_date': 'INTEGER',
-    'wallet_fks': 'TEXT?',
-    'category_fks': 'TEXT?',
-    'category_fks_exclude': 'TEXT?',
-    'income': 'BOOL',
-    'archived': 'BOOL',
-    'added_transactions_only': 'BOOL',
-    'period_length': 'INTEGER',
-    'reoccurrence': 'INTEGER?',
-    'date_created': 'INTEGER',
-    'date_time_modified': 'INTEGER?',
-    'pinned': 'BOOL',
-    'order': 'INTEGER',
-    'wallet_fk': 'TEXT',
-    'budget_transaction_filters': 'TEXT?',
-    'member_transaction_filters': 'TEXT?',
-    'shared_key': 'TEXT?',
-    'shared_owner_member': 'INTEGER?',
-    'shared_date_updated': 'INTEGER?',
-    'shared_members': 'TEXT?',
-    'shared_all_members_ever': 'TEXT?',
-    'is_absolute_spending_limit': 'BOOL',
-  },
-  'category_budget_limits': {
-    'category_limit_pk': 'TEXT',
-    'category_fk': 'TEXT',
-    'budget_fk': 'TEXT',
-    'amount': 'REAL',
-    'date_time_modified': 'INTEGER?',
-    'wallet_fk': 'TEXT',
-  },
-  'associated_titles': {
-    'associated_title_pk': 'TEXT',
-    'category_fk': 'TEXT',
-    'title': 'TEXT',
-    'date_created': 'INTEGER',
-    'date_time_modified': 'INTEGER?',
-    'order': 'INTEGER',
-    'is_exact_match': 'BOOL',
   },
   'scanner_templates': {
     'scanner_template_pk': 'TEXT',
@@ -169,6 +108,26 @@ const optionalExportTables = {
   'attachments',
   'archived_wallets'
 };
+
+/// Brings the finance tables of an older version to [columns]. Run it only once
+/// everything worth keeping in the other fields has been moved.
+void dropOldFields(Database db) {
+  for (final table in const [
+    'category_budget_limits',
+    'budgets',
+    'associated_titles'
+  ]) {
+    db.execute('DROP TABLE IF EXISTS finance_$table');
+  }
+  for (final entry in columns.entries) {
+    for (final field
+        in db.select('PRAGMA table_info(finance_${entry.key})').toList()) {
+      final name = field['name'];
+      if (name == 'dataset_id' || entry.value.containsKey(name)) continue;
+      db.execute('ALTER TABLE finance_${entry.key} DROP COLUMN "$name"');
+    }
+  }
+}
 
 void createLedger(Database db) {
   db.execute('''CREATE TABLE IF NOT EXISTS ledger (

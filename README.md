@@ -24,7 +24,7 @@ Each household member has a separate account and personal dashboard.
 
 **Upgrading an existing household?** Export all old devices before installing this client.
 Read the [migration and recovery guide](docs/server/ledger.md) before starting the new server.
-Use a matching server and client build. Published images and APKs may predate these changes.
+Use a matching server and client build. Published images may predate these changes.
 
 ## ⚠ How this was built
 
@@ -37,7 +37,7 @@ help — especially on the server, the sync logic and the auth code. The quickes
 [docs/server/api.md](docs/server/api.md), which lists every endpoint with its auth level and the data
 it can reach; [docs/](docs/) covers the rest of the moving parts.
 
-<img alt="Cashew Selfhosted home page" src="https://github.com/user-attachments/assets/c5a4e7c2-41a9-4bdc-8bf8-e8b978117506">
+<img alt="Cashew Selfhosted home page with an invented household" src="docs/images/home.png">
 
 ## Why this fork exists
 
@@ -56,64 +56,38 @@ data-sharing support.
 | Backup | Google Drive | [Cashew SQLite export and server backups, full server archives and recovery journal](docs/server/ledger.md#backups-in-the-app) |
 | Attachments | Google Drive | Your server |
 | Receipt scanning | Gmail | Removed ([BL-005](specs/backlog/BL-005-imap-receipt-scanning.md)) |
-| Distribution | Play Store / App Store | Docker image, sideloaded APK, PWA |
+| Interface | Budgets, themes, native apps | Its own, built around accounts and monthly envelopes |
+| Distribution | Play Store / App Store | Docker image with an installable web app |
 
 I've removed Google Sign-In, Firebase, Firestore, `googleapis` and Google Play services from the
 dependency list. The server fetches exchange rates for the deployment. Administrator overrides apply to all members.
 
 ### Import compatibility
 
-The migration tool reads this fork’s v48 and v49 SQLite exports. Older or upstream files need conversion
-and verification on a separate copy before the migration.
+The app restores files of the original Cashew and of this fork, format 46–49. Notes become part of the
+title. Budgets stay behind, because this version has none: the app says how many before it changes
+anything. Bringing several old devices together is a job for the
+[migration tool](docs/server/ledger.md#moving-an-existing-household).
 
 ## Features
 
-Everything upstream does, minus the Google-backed features in the table above, plus a few things
-this fork added.
+- **Accounts** in any currency, as cards on the home page. The first one is the primary account, and
+  every total is shown in its currency at up-to-date rates.
+- **Envelopes**: a plan for each category and month, next to what really came in and went out.
+- **Transactions**: expenses, income, transfers, and payments planned for later or repeating. Search,
+  filters, and changes to several at once.
+- **Loans and goals** with their payments, and a calculator that splits a bill.
+- **Reports** by category and over time.
+- **Files** attached to a transaction, kept on your server.
+- **Archive** for accounts and categories you no longer use, without touching past months.
+- **CSV** import and export, and a history that returns what was deleted.
+- **Links** that add transactions from other apps.
 
-### 💸 Budgets
+### Shared finances, personal view
 
-- Custom budgets over any period — monthly, weekly, daily, or a one-off range for a trip
-- Per-category spending limits, and budgets you add transactions to selectively
-- Past budget history, with **per-period amounts**: changing a budget's amount applies from the
-  current period onward, so finished periods keep the target they actually had
-- Goals for saving and spending, including long-term loans
-
-### 💰 Transactions
-
-- Upcoming, subscription, repeating, borrowed and lent transaction types, each behaving sensibly
-- Custom categories and icons; titles that auto-assign a category once you've used them
-- Search and filters by date, category, amount and more
-- Multi-select by long-press to edit or delete in bulk
-- Bill splitter, and attachments stored on your own server
-
-### 💱 Accounts and currencies
-
-- Multiple accounts and currencies, converted automatically at up-to-date rates
-- Switch the display account/currency from the home page and everything reconverts instantly
-
-### 📊 Monthly Cash Flow
-
-The Home and Budgets pages show what you expect to come in and what you've planned to spend as two
-separate figures. It answers the question budgets are actually for: does this month fit?
-
-<img alt="Planned and Actual Monthly Cash Flow cards" src="https://github.com/user-attachments/assets/405c120f-6424-4d61-861c-c3720f9671c6">
-
-### ☁ Shared finances and personal dashboards
-
-A confirmed change updates the entire household. If the server becomes unreachable the app
-blocks financial screens. Reconnect to reload the latest snapshot. No offline edits are queued.
-Language, accent, dashboard order, visibility and hidden accounts follow each member.
-Hiding an account changes its display and leaves the shared balance intact.
-
-<img alt="Live sync between devices" src="https://github.com/user-attachments/assets/1cf7125a-11ac-4940-a142-bd150979433a">
-
-### 💿 Automation
-
-- Notifications and reminders for upcoming transactions and budget goals
-- CSV import and export
-- Automatic transactions parsed from Android notifications, using templates you define
-- App links, for creating pre-filled transactions from other apps
+A confirmed change updates the whole household. If the server becomes unreachable, the screen stays
+open, and saving waits for the connection: no offline edits are queued. Language, primary account,
+hidden accounts and the blocks of the home page follow each person.
 
 ## Installing
 
@@ -179,23 +153,18 @@ If you'd rather build from source than pull a published image, clone the reposit
 ‼️ **The first person to open a fresh instance creates its administrator account.**
 
 
-### Android
+### Phones and desktop
 
-Download the `.apk` from the [latest release](https://github.com/vfyuj/cashew-selfhosted/releases/latest).
-You'll need to allow installation from unknown sources. It is not on Google Play.
-
-### iOS and desktop
-
-No native iOS build — open your server's URL in Safari and **Add to Home Screen**. It's a PWA and
-runs standalone. Same story on desktop: use the browser, or install it as a PWA.
+Open your server's address and install the page as an app: **Add to Home Screen** in Safari,
+**Install app** in Chrome. There is no separate Android or iOS build. If you used an APK of an earlier
+version, replace it with the installed web app.
 
 ## License and credit
 
 GPL-3.0 — see [LICENSE](LICENSE).
 
 This is a fork of **[Cashew](https://github.com/jameskokoska/Cashew)** by
-[jameskokoska](https://github.com/jameskokoska), which is where essentially all of the app you see
-here comes from. Cashew has been developed since September 2021 and is available on the [App
+[jameskokoska](https://github.com/jameskokoska), which this app grew out of. Cashew has been developed since September 2021 and is available on the [App
 Store](https://apps.apple.com/us/app/cashew-expense-budget-tracker/id6463662930), [Google
 Play](https://play.google.com/store/apps/details?id=com.budget.tracker_app) and as a [web
 app](https://budget-track.web.app/) — if you don't specifically need self-hosting, use the original.

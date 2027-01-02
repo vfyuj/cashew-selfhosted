@@ -1,37 +1,29 @@
-import "package:cashew_selfhosted/database/tables.dart";
-import "package:cashew_selfhosted/struct/throttler.dart";
-import "package:cashew_selfhosted/widgets/navigationFramework.dart";
-import "package:easy_localization/easy_localization.dart";
-import "package:flutter/foundation.dart";
-import "package:flutter/material.dart";
-import "package:provider/provider.dart";
-import "package:quick_actions/quick_actions.dart";
+import 'package:cashew_selfhosted/struct/throttler.dart';
+import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:quick_actions/quick_actions.dart';
 
-Throttler quickActionThrottler =
-    Throttler(duration: Duration(milliseconds: 350));
+final _throttler = Throttler(duration: const Duration(milliseconds: 350));
 
-void runQuickActionsPayLoads(context) async {
+/// What a long press on the app's icon offers.
+void setQuickActions(BuildContext context) {
   if (kIsWeb) return;
-  final QuickActions quickActions = const QuickActions();
-  quickActions.initialize((String quickAction) async {
-    if (!quickActionThrottler.canProceed()) return;
-
-    if (Navigator.of(context).canPop() == false || entireAppLoaded) {
-      UiGo.outside(quickAction);
-    }
-  });
-  quickActions.setShortcutItems(<ShortcutItem>[
-    ShortcutItem(
-      type: "addTransaction",
-      localizedTitle: "add-transaction".tr(),
-      icon: "addtransaction",
-    ),
-    if (Provider.of<AllWallets>(context, listen: false).indexedByPk.length > 1)
+  const QuickActions()
+    ..initialize((action) {
+      if (_throttler.canProceed()) UiGo.outside(action);
+    })
+    ..setShortcutItems([
       ShortcutItem(
-        type: "transferTransaction",
-        localizedTitle: "transfer".tr(),
-        icon: "transfertransaction",
-      ),
-  ]);
+          type: 'addTransaction',
+          localizedTitle: 'add-transaction'.tr(),
+          icon: 'addtransaction'),
+      if (Ledger.read(context).accounts.length > 1)
+        ShortcutItem(
+            type: 'transferTransaction',
+            localizedTitle: 'transfer'.tr(),
+            icon: 'transfertransaction'),
+    ]);
 }

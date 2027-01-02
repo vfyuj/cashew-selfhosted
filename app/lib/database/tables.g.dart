@@ -44,15 +44,13 @@ class $WalletsTable extends Wallets
       'date_created', aliasedName, false,
       type: DriftSqlType.dateTime,
       requiredDuringInsert: false,
-      clientDefault: () => new DateTime.now());
+      clientDefault: () => DateTime.now());
   static const VerificationMeta _dateTimeModifiedMeta =
       const VerificationMeta('dateTimeModified');
   @override
   late final GeneratedColumn<DateTime> dateTimeModified =
       GeneratedColumn<DateTime>('date_time_modified', aliasedName, true,
-          type: DriftSqlType.dateTime,
-          requiredDuringInsert: false,
-          defaultValue: Constant(DateTime.now()));
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
   static const VerificationMeta _orderMeta = const VerificationMeta('order');
   @override
   late final GeneratedColumn<int> order = GeneratedColumn<int>(
@@ -64,12 +62,6 @@ class $WalletsTable extends Wallets
   late final GeneratedColumn<String> currency = GeneratedColumn<String>(
       'currency', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
-  static const VerificationMeta _currencyFormatMeta =
-      const VerificationMeta('currencyFormat');
-  @override
-  late final GeneratedColumn<String> currencyFormat = GeneratedColumn<String>(
-      'currency_format', aliasedName, true,
-      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _decimalsMeta =
       const VerificationMeta('decimals');
   @override
@@ -77,18 +69,7 @@ class $WalletsTable extends Wallets
       'decimals', aliasedName, false,
       type: DriftSqlType.int,
       requiredDuringInsert: false,
-      defaultValue: Constant(2));
-  static const VerificationMeta _homePageWidgetDisplayMeta =
-      const VerificationMeta('homePageWidgetDisplay');
-  @override
-  late final GeneratedColumnWithTypeConverter<List<HomePageWidgetDisplay>?,
-      String> homePageWidgetDisplay = GeneratedColumn<String>(
-          'home_page_widget_display', aliasedName, true,
-          type: DriftSqlType.string,
-          requiredDuringInsert: false,
-          defaultValue: const Constant(null))
-      .withConverter<List<HomePageWidgetDisplay>?>(
-          $WalletsTable.$converterhomePageWidgetDisplayn);
+      defaultValue: const Constant(2));
   @override
   List<GeneratedColumn> get $columns => [
         walletPk,
@@ -99,9 +80,7 @@ class $WalletsTable extends Wallets
         dateTimeModified,
         order,
         currency,
-        currencyFormat,
-        decimals,
-        homePageWidgetDisplay
+        decimals
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -153,18 +132,10 @@ class $WalletsTable extends Wallets
       context.handle(_currencyMeta,
           currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta));
     }
-    if (data.containsKey('currency_format')) {
-      context.handle(
-          _currencyFormatMeta,
-          currencyFormat.isAcceptableOrUnknown(
-              data['currency_format']!, _currencyFormatMeta));
-    }
     if (data.containsKey('decimals')) {
       context.handle(_decimalsMeta,
           decimals.isAcceptableOrUnknown(data['decimals']!, _decimalsMeta));
     }
-    context.handle(
-        _homePageWidgetDisplayMeta, const VerificationResult.success());
     return context;
   }
 
@@ -190,13 +161,8 @@ class $WalletsTable extends Wallets
           .read(DriftSqlType.int, data['${effectivePrefix}order'])!,
       currency: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}currency']),
-      currencyFormat: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}currency_format']),
       decimals: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}decimals'])!,
-      homePageWidgetDisplay: $WalletsTable.$converterhomePageWidgetDisplayn
-          .fromSql(attachedDatabase.typeMapping.read(DriftSqlType.string,
-              data['${effectivePrefix}home_page_widget_display'])),
     );
   }
 
@@ -204,13 +170,6 @@ class $WalletsTable extends Wallets
   $WalletsTable createAlias(String alias) {
     return $WalletsTable(attachedDatabase, alias);
   }
-
-  static JsonTypeConverter2<List<HomePageWidgetDisplay>, String, List<dynamic>>
-      $converterhomePageWidgetDisplay =
-      const HomePageWidgetDisplayListInColumnConverter();
-  static JsonTypeConverter2<List<HomePageWidgetDisplay>?, String?,
-          List<dynamic>?> $converterhomePageWidgetDisplayn =
-      JsonTypeConverter2.asNullable($converterhomePageWidgetDisplay);
 }
 
 class TransactionWallet extends DataClass
@@ -223,9 +182,7 @@ class TransactionWallet extends DataClass
   final DateTime? dateTimeModified;
   final int order;
   final String? currency;
-  final String? currencyFormat;
   final int decimals;
-  final List<HomePageWidgetDisplay>? homePageWidgetDisplay;
   const TransactionWallet(
       {required this.walletPk,
       required this.name,
@@ -235,9 +192,7 @@ class TransactionWallet extends DataClass
       this.dateTimeModified,
       required this.order,
       this.currency,
-      this.currencyFormat,
-      required this.decimals,
-      this.homePageWidgetDisplay});
+      required this.decimals});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -257,15 +212,7 @@ class TransactionWallet extends DataClass
     if (!nullToAbsent || currency != null) {
       map['currency'] = Variable<String>(currency);
     }
-    if (!nullToAbsent || currencyFormat != null) {
-      map['currency_format'] = Variable<String>(currencyFormat);
-    }
     map['decimals'] = Variable<int>(decimals);
-    if (!nullToAbsent || homePageWidgetDisplay != null) {
-      map['home_page_widget_display'] = Variable<String>($WalletsTable
-          .$converterhomePageWidgetDisplayn
-          .toSql(homePageWidgetDisplay));
-    }
     return map;
   }
 
@@ -286,13 +233,7 @@ class TransactionWallet extends DataClass
       currency: currency == null && nullToAbsent
           ? const Value.absent()
           : Value(currency),
-      currencyFormat: currencyFormat == null && nullToAbsent
-          ? const Value.absent()
-          : Value(currencyFormat),
       decimals: Value(decimals),
-      homePageWidgetDisplay: homePageWidgetDisplay == null && nullToAbsent
-          ? const Value.absent()
-          : Value(homePageWidgetDisplay),
     );
   }
 
@@ -309,11 +250,7 @@ class TransactionWallet extends DataClass
           serializer.fromJson<DateTime?>(json['dateTimeModified']),
       order: serializer.fromJson<int>(json['order']),
       currency: serializer.fromJson<String?>(json['currency']),
-      currencyFormat: serializer.fromJson<String?>(json['currencyFormat']),
       decimals: serializer.fromJson<int>(json['decimals']),
-      homePageWidgetDisplay: $WalletsTable.$converterhomePageWidgetDisplayn
-          .fromJson(serializer
-              .fromJson<List<dynamic>?>(json['homePageWidgetDisplay'])),
     );
   }
   @override
@@ -328,11 +265,7 @@ class TransactionWallet extends DataClass
       'dateTimeModified': serializer.toJson<DateTime?>(dateTimeModified),
       'order': serializer.toJson<int>(order),
       'currency': serializer.toJson<String?>(currency),
-      'currencyFormat': serializer.toJson<String?>(currencyFormat),
       'decimals': serializer.toJson<int>(decimals),
-      'homePageWidgetDisplay': serializer.toJson<List<dynamic>?>($WalletsTable
-          .$converterhomePageWidgetDisplayn
-          .toJson(homePageWidgetDisplay)),
     };
   }
 
@@ -345,10 +278,7 @@ class TransactionWallet extends DataClass
           Value<DateTime?> dateTimeModified = const Value.absent(),
           int? order,
           Value<String?> currency = const Value.absent(),
-          Value<String?> currencyFormat = const Value.absent(),
-          int? decimals,
-          Value<List<HomePageWidgetDisplay>?> homePageWidgetDisplay =
-              const Value.absent()}) =>
+          int? decimals}) =>
       TransactionWallet(
         walletPk: walletPk ?? this.walletPk,
         name: name ?? this.name,
@@ -360,12 +290,7 @@ class TransactionWallet extends DataClass
             : this.dateTimeModified,
         order: order ?? this.order,
         currency: currency.present ? currency.value : this.currency,
-        currencyFormat:
-            currencyFormat.present ? currencyFormat.value : this.currencyFormat,
         decimals: decimals ?? this.decimals,
-        homePageWidgetDisplay: homePageWidgetDisplay.present
-            ? homePageWidgetDisplay.value
-            : this.homePageWidgetDisplay,
       );
   TransactionWallet copyWithCompanion(WalletsCompanion data) {
     return TransactionWallet(
@@ -380,13 +305,7 @@ class TransactionWallet extends DataClass
           : this.dateTimeModified,
       order: data.order.present ? data.order.value : this.order,
       currency: data.currency.present ? data.currency.value : this.currency,
-      currencyFormat: data.currencyFormat.present
-          ? data.currencyFormat.value
-          : this.currencyFormat,
       decimals: data.decimals.present ? data.decimals.value : this.decimals,
-      homePageWidgetDisplay: data.homePageWidgetDisplay.present
-          ? data.homePageWidgetDisplay.value
-          : this.homePageWidgetDisplay,
     );
   }
 
@@ -401,26 +320,14 @@ class TransactionWallet extends DataClass
           ..write('dateTimeModified: $dateTimeModified, ')
           ..write('order: $order, ')
           ..write('currency: $currency, ')
-          ..write('currencyFormat: $currencyFormat, ')
-          ..write('decimals: $decimals, ')
-          ..write('homePageWidgetDisplay: $homePageWidgetDisplay')
+          ..write('decimals: $decimals')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-      walletPk,
-      name,
-      colour,
-      iconName,
-      dateCreated,
-      dateTimeModified,
-      order,
-      currency,
-      currencyFormat,
-      decimals,
-      homePageWidgetDisplay);
+  int get hashCode => Object.hash(walletPk, name, colour, iconName, dateCreated,
+      dateTimeModified, order, currency, decimals);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -433,9 +340,7 @@ class TransactionWallet extends DataClass
           other.dateTimeModified == this.dateTimeModified &&
           other.order == this.order &&
           other.currency == this.currency &&
-          other.currencyFormat == this.currencyFormat &&
-          other.decimals == this.decimals &&
-          other.homePageWidgetDisplay == this.homePageWidgetDisplay);
+          other.decimals == this.decimals);
 }
 
 class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
@@ -447,9 +352,7 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
   final Value<DateTime?> dateTimeModified;
   final Value<int> order;
   final Value<String?> currency;
-  final Value<String?> currencyFormat;
   final Value<int> decimals;
-  final Value<List<HomePageWidgetDisplay>?> homePageWidgetDisplay;
   final Value<int> rowid;
   const WalletsCompanion({
     this.walletPk = const Value.absent(),
@@ -460,9 +363,7 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
     this.dateTimeModified = const Value.absent(),
     this.order = const Value.absent(),
     this.currency = const Value.absent(),
-    this.currencyFormat = const Value.absent(),
     this.decimals = const Value.absent(),
-    this.homePageWidgetDisplay = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   WalletsCompanion.insert({
@@ -474,9 +375,7 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
     this.dateTimeModified = const Value.absent(),
     required int order,
     this.currency = const Value.absent(),
-    this.currencyFormat = const Value.absent(),
     this.decimals = const Value.absent(),
-    this.homePageWidgetDisplay = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : name = Value(name),
         order = Value(order);
@@ -489,9 +388,7 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
     Expression<DateTime>? dateTimeModified,
     Expression<int>? order,
     Expression<String>? currency,
-    Expression<String>? currencyFormat,
     Expression<int>? decimals,
-    Expression<String>? homePageWidgetDisplay,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -503,10 +400,7 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
       if (dateTimeModified != null) 'date_time_modified': dateTimeModified,
       if (order != null) 'order': order,
       if (currency != null) 'currency': currency,
-      if (currencyFormat != null) 'currency_format': currencyFormat,
       if (decimals != null) 'decimals': decimals,
-      if (homePageWidgetDisplay != null)
-        'home_page_widget_display': homePageWidgetDisplay,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -520,9 +414,7 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
       Value<DateTime?>? dateTimeModified,
       Value<int>? order,
       Value<String?>? currency,
-      Value<String?>? currencyFormat,
       Value<int>? decimals,
-      Value<List<HomePageWidgetDisplay>?>? homePageWidgetDisplay,
       Value<int>? rowid}) {
     return WalletsCompanion(
       walletPk: walletPk ?? this.walletPk,
@@ -533,10 +425,7 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
       dateTimeModified: dateTimeModified ?? this.dateTimeModified,
       order: order ?? this.order,
       currency: currency ?? this.currency,
-      currencyFormat: currencyFormat ?? this.currencyFormat,
       decimals: decimals ?? this.decimals,
-      homePageWidgetDisplay:
-          homePageWidgetDisplay ?? this.homePageWidgetDisplay,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -568,16 +457,8 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
     if (currency.present) {
       map['currency'] = Variable<String>(currency.value);
     }
-    if (currencyFormat.present) {
-      map['currency_format'] = Variable<String>(currencyFormat.value);
-    }
     if (decimals.present) {
       map['decimals'] = Variable<int>(decimals.value);
-    }
-    if (homePageWidgetDisplay.present) {
-      map['home_page_widget_display'] = Variable<String>($WalletsTable
-          .$converterhomePageWidgetDisplayn
-          .toSql(homePageWidgetDisplay.value));
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -596,9 +477,7 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
           ..write('dateTimeModified: $dateTimeModified, ')
           ..write('order: $order, ')
           ..write('currency: $currency, ')
-          ..write('currencyFormat: $currencyFormat, ')
           ..write('decimals: $decimals, ')
-          ..write('homePageWidgetDisplay: $homePageWidgetDisplay, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -652,15 +531,13 @@ class $CategoriesTable extends Categories
       'date_created', aliasedName, false,
       type: DriftSqlType.dateTime,
       requiredDuringInsert: false,
-      clientDefault: () => new DateTime.now());
+      clientDefault: () => DateTime.now());
   static const VerificationMeta _dateTimeModifiedMeta =
       const VerificationMeta('dateTimeModified');
   @override
   late final GeneratedColumn<DateTime> dateTimeModified =
       GeneratedColumn<DateTime>('date_time_modified', aliasedName, true,
-          type: DriftSqlType.dateTime,
-          requiredDuringInsert: false,
-          defaultValue: Constant(DateTime.now()));
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
   static const VerificationMeta _orderMeta = const VerificationMeta('order');
   @override
   late final GeneratedColumn<int> order = GeneratedColumn<int>(
@@ -675,13 +552,6 @@ class $CategoriesTable extends Categories
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("income" IN (0, 1))'),
       defaultValue: const Constant(false));
-  static const VerificationMeta _methodAddedMeta =
-      const VerificationMeta('methodAdded');
-  @override
-  late final GeneratedColumnWithTypeConverter<MethodAdded?, int> methodAdded =
-      GeneratedColumn<int>('method_added', aliasedName, true,
-              type: DriftSqlType.int, requiredDuringInsert: false)
-          .withConverter<MethodAdded?>($CategoriesTable.$convertermethodAddedn);
   static const VerificationMeta _mainCategoryPkMeta =
       const VerificationMeta('mainCategoryPk');
   @override
@@ -690,8 +560,7 @@ class $CategoriesTable extends Categories
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultConstraints: GeneratedColumn.constraintIsAlways(
-          'REFERENCES categories (category_pk)'),
-      defaultValue: const Constant(null));
+          'REFERENCES categories (category_pk)'));
   @override
   List<GeneratedColumn> get $columns => [
         categoryPk,
@@ -703,7 +572,6 @@ class $CategoriesTable extends Categories
         dateTimeModified,
         order,
         income,
-        methodAdded,
         mainCategoryPk
       ];
   @override
@@ -765,7 +633,6 @@ class $CategoriesTable extends Categories
       context.handle(_incomeMeta,
           income.isAcceptableOrUnknown(data['income']!, _incomeMeta));
     }
-    context.handle(_methodAddedMeta, const VerificationResult.success());
     if (data.containsKey('main_category_pk')) {
       context.handle(
           _mainCategoryPkMeta,
@@ -799,9 +666,6 @@ class $CategoriesTable extends Categories
           .read(DriftSqlType.int, data['${effectivePrefix}order'])!,
       income: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}income'])!,
-      methodAdded: $CategoriesTable.$convertermethodAddedn.fromSql(
-          attachedDatabase.typeMapping
-              .read(DriftSqlType.int, data['${effectivePrefix}method_added'])),
       mainCategoryPk: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}main_category_pk']),
     );
@@ -811,11 +675,6 @@ class $CategoriesTable extends Categories
   $CategoriesTable createAlias(String alias) {
     return $CategoriesTable(attachedDatabase, alias);
   }
-
-  static JsonTypeConverter2<MethodAdded, int, int> $convertermethodAdded =
-      const EnumIndexConverter<MethodAdded>(MethodAdded.values);
-  static JsonTypeConverter2<MethodAdded?, int?, int?> $convertermethodAddedn =
-      JsonTypeConverter2.asNullable($convertermethodAdded);
 }
 
 class TransactionCategory extends DataClass
@@ -829,7 +688,8 @@ class TransactionCategory extends DataClass
   final DateTime? dateTimeModified;
   final int order;
   final bool income;
-  final MethodAdded? methodAdded;
+
+  /// Set for a subcategory only.
   final String? mainCategoryPk;
   const TransactionCategory(
       {required this.categoryPk,
@@ -841,7 +701,6 @@ class TransactionCategory extends DataClass
       this.dateTimeModified,
       required this.order,
       required this.income,
-      this.methodAdded,
       this.mainCategoryPk});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -863,10 +722,6 @@ class TransactionCategory extends DataClass
     }
     map['order'] = Variable<int>(order);
     map['income'] = Variable<bool>(income);
-    if (!nullToAbsent || methodAdded != null) {
-      map['method_added'] = Variable<int>(
-          $CategoriesTable.$convertermethodAddedn.toSql(methodAdded));
-    }
     if (!nullToAbsent || mainCategoryPk != null) {
       map['main_category_pk'] = Variable<String>(mainCategoryPk);
     }
@@ -891,9 +746,6 @@ class TransactionCategory extends DataClass
           : Value(dateTimeModified),
       order: Value(order),
       income: Value(income),
-      methodAdded: methodAdded == null && nullToAbsent
-          ? const Value.absent()
-          : Value(methodAdded),
       mainCategoryPk: mainCategoryPk == null && nullToAbsent
           ? const Value.absent()
           : Value(mainCategoryPk),
@@ -914,8 +766,6 @@ class TransactionCategory extends DataClass
           serializer.fromJson<DateTime?>(json['dateTimeModified']),
       order: serializer.fromJson<int>(json['order']),
       income: serializer.fromJson<bool>(json['income']),
-      methodAdded: $CategoriesTable.$convertermethodAddedn
-          .fromJson(serializer.fromJson<int?>(json['methodAdded'])),
       mainCategoryPk: serializer.fromJson<String?>(json['mainCategoryPk']),
     );
   }
@@ -932,8 +782,6 @@ class TransactionCategory extends DataClass
       'dateTimeModified': serializer.toJson<DateTime?>(dateTimeModified),
       'order': serializer.toJson<int>(order),
       'income': serializer.toJson<bool>(income),
-      'methodAdded': serializer.toJson<int?>(
-          $CategoriesTable.$convertermethodAddedn.toJson(methodAdded)),
       'mainCategoryPk': serializer.toJson<String?>(mainCategoryPk),
     };
   }
@@ -948,7 +796,6 @@ class TransactionCategory extends DataClass
           Value<DateTime?> dateTimeModified = const Value.absent(),
           int? order,
           bool? income,
-          Value<MethodAdded?> methodAdded = const Value.absent(),
           Value<String?> mainCategoryPk = const Value.absent()}) =>
       TransactionCategory(
         categoryPk: categoryPk ?? this.categoryPk,
@@ -963,7 +810,6 @@ class TransactionCategory extends DataClass
             : this.dateTimeModified,
         order: order ?? this.order,
         income: income ?? this.income,
-        methodAdded: methodAdded.present ? methodAdded.value : this.methodAdded,
         mainCategoryPk:
             mainCategoryPk.present ? mainCategoryPk.value : this.mainCategoryPk,
       );
@@ -984,8 +830,6 @@ class TransactionCategory extends DataClass
           : this.dateTimeModified,
       order: data.order.present ? data.order.value : this.order,
       income: data.income.present ? data.income.value : this.income,
-      methodAdded:
-          data.methodAdded.present ? data.methodAdded.value : this.methodAdded,
       mainCategoryPk: data.mainCategoryPk.present
           ? data.mainCategoryPk.value
           : this.mainCategoryPk,
@@ -1004,7 +848,6 @@ class TransactionCategory extends DataClass
           ..write('dateTimeModified: $dateTimeModified, ')
           ..write('order: $order, ')
           ..write('income: $income, ')
-          ..write('methodAdded: $methodAdded, ')
           ..write('mainCategoryPk: $mainCategoryPk')
           ..write(')'))
         .toString();
@@ -1021,7 +864,6 @@ class TransactionCategory extends DataClass
       dateTimeModified,
       order,
       income,
-      methodAdded,
       mainCategoryPk);
   @override
   bool operator ==(Object other) =>
@@ -1036,7 +878,6 @@ class TransactionCategory extends DataClass
           other.dateTimeModified == this.dateTimeModified &&
           other.order == this.order &&
           other.income == this.income &&
-          other.methodAdded == this.methodAdded &&
           other.mainCategoryPk == this.mainCategoryPk);
 }
 
@@ -1050,7 +891,6 @@ class CategoriesCompanion extends UpdateCompanion<TransactionCategory> {
   final Value<DateTime?> dateTimeModified;
   final Value<int> order;
   final Value<bool> income;
-  final Value<MethodAdded?> methodAdded;
   final Value<String?> mainCategoryPk;
   final Value<int> rowid;
   const CategoriesCompanion({
@@ -1063,7 +903,6 @@ class CategoriesCompanion extends UpdateCompanion<TransactionCategory> {
     this.dateTimeModified = const Value.absent(),
     this.order = const Value.absent(),
     this.income = const Value.absent(),
-    this.methodAdded = const Value.absent(),
     this.mainCategoryPk = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1077,7 +916,6 @@ class CategoriesCompanion extends UpdateCompanion<TransactionCategory> {
     this.dateTimeModified = const Value.absent(),
     required int order,
     this.income = const Value.absent(),
-    this.methodAdded = const Value.absent(),
     this.mainCategoryPk = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : name = Value(name),
@@ -1092,7 +930,6 @@ class CategoriesCompanion extends UpdateCompanion<TransactionCategory> {
     Expression<DateTime>? dateTimeModified,
     Expression<int>? order,
     Expression<bool>? income,
-    Expression<int>? methodAdded,
     Expression<String>? mainCategoryPk,
     Expression<int>? rowid,
   }) {
@@ -1106,7 +943,6 @@ class CategoriesCompanion extends UpdateCompanion<TransactionCategory> {
       if (dateTimeModified != null) 'date_time_modified': dateTimeModified,
       if (order != null) 'order': order,
       if (income != null) 'income': income,
-      if (methodAdded != null) 'method_added': methodAdded,
       if (mainCategoryPk != null) 'main_category_pk': mainCategoryPk,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1122,7 +958,6 @@ class CategoriesCompanion extends UpdateCompanion<TransactionCategory> {
       Value<DateTime?>? dateTimeModified,
       Value<int>? order,
       Value<bool>? income,
-      Value<MethodAdded?>? methodAdded,
       Value<String?>? mainCategoryPk,
       Value<int>? rowid}) {
     return CategoriesCompanion(
@@ -1135,7 +970,6 @@ class CategoriesCompanion extends UpdateCompanion<TransactionCategory> {
       dateTimeModified: dateTimeModified ?? this.dateTimeModified,
       order: order ?? this.order,
       income: income ?? this.income,
-      methodAdded: methodAdded ?? this.methodAdded,
       mainCategoryPk: mainCategoryPk ?? this.mainCategoryPk,
       rowid: rowid ?? this.rowid,
     );
@@ -1171,10 +1005,6 @@ class CategoriesCompanion extends UpdateCompanion<TransactionCategory> {
     if (income.present) {
       map['income'] = Variable<bool>(income.value);
     }
-    if (methodAdded.present) {
-      map['method_added'] = Variable<int>(
-          $CategoriesTable.$convertermethodAddedn.toSql(methodAdded.value));
-    }
     if (mainCategoryPk.present) {
       map['main_category_pk'] = Variable<String>(mainCategoryPk.value);
     }
@@ -1196,7 +1026,6 @@ class CategoriesCompanion extends UpdateCompanion<TransactionCategory> {
           ..write('dateTimeModified: $dateTimeModified, ')
           ..write('order: $order, ')
           ..write('income: $income, ')
-          ..write('methodAdded: $methodAdded, ')
           ..write('mainCategoryPk: $mainCategoryPk, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1224,7 +1053,7 @@ class $ObjectivesTable extends Objectives
       GeneratedColumn<int>('type', aliasedName, false,
               type: DriftSqlType.int,
               requiredDuringInsert: false,
-              defaultValue: Constant(0))
+              defaultValue: const Constant(0))
           .withConverter<ObjectiveType>($ObjectivesTable.$convertertype);
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
@@ -1257,7 +1086,7 @@ class $ObjectivesTable extends Objectives
       'date_created', aliasedName, false,
       type: DriftSqlType.dateTime,
       requiredDuringInsert: false,
-      clientDefault: () => new DateTime.now());
+      clientDefault: () => DateTime.now());
   static const VerificationMeta _endDateMeta =
       const VerificationMeta('endDate');
   @override
@@ -1269,9 +1098,7 @@ class $ObjectivesTable extends Objectives
   @override
   late final GeneratedColumn<DateTime> dateTimeModified =
       GeneratedColumn<DateTime>('date_time_modified', aliasedName, true,
-          type: DriftSqlType.dateTime,
-          requiredDuringInsert: false,
-          defaultValue: Constant(DateTime.now()));
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
   static const VerificationMeta _iconNameMeta =
       const VerificationMeta('iconName');
   @override
@@ -1293,15 +1120,6 @@ class $ObjectivesTable extends Objectives
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("income" IN (0, 1))'),
       defaultValue: const Constant(false));
-  static const VerificationMeta _pinnedMeta = const VerificationMeta('pinned');
-  @override
-  late final GeneratedColumn<bool> pinned = GeneratedColumn<bool>(
-      'pinned', aliasedName, false,
-      type: DriftSqlType.bool,
-      requiredDuringInsert: false,
-      defaultConstraints:
-          GeneratedColumn.constraintIsAlways('CHECK ("pinned" IN (0, 1))'),
-      defaultValue: const Constant(true));
   static const VerificationMeta _archivedMeta =
       const VerificationMeta('archived');
   @override
@@ -1336,7 +1154,6 @@ class $ObjectivesTable extends Objectives
         iconName,
         emojiIconName,
         income,
-        pinned,
         archived,
         walletFk
       ];
@@ -1409,10 +1226,6 @@ class $ObjectivesTable extends Objectives
       context.handle(_incomeMeta,
           income.isAcceptableOrUnknown(data['income']!, _incomeMeta));
     }
-    if (data.containsKey('pinned')) {
-      context.handle(_pinnedMeta,
-          pinned.isAcceptableOrUnknown(data['pinned']!, _pinnedMeta));
-    }
     if (data.containsKey('archived')) {
       context.handle(_archivedMeta,
           archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta));
@@ -1454,8 +1267,6 @@ class $ObjectivesTable extends Objectives
           .read(DriftSqlType.string, data['${effectivePrefix}emoji_icon_name']),
       income: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}income'])!,
-      pinned: attachedDatabase.typeMapping
-          .read(DriftSqlType.bool, data['${effectivePrefix}pinned'])!,
       archived: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}archived'])!,
       walletFk: attachedDatabase.typeMapping
@@ -1485,7 +1296,6 @@ class Objective extends DataClass implements Insertable<Objective> {
   final String? iconName;
   final String? emojiIconName;
   final bool income;
-  final bool pinned;
   final bool archived;
   final String walletFk;
   const Objective(
@@ -1501,7 +1311,6 @@ class Objective extends DataClass implements Insertable<Objective> {
       this.iconName,
       this.emojiIconName,
       required this.income,
-      required this.pinned,
       required this.archived,
       required this.walletFk});
   @override
@@ -1531,7 +1340,6 @@ class Objective extends DataClass implements Insertable<Objective> {
       map['emoji_icon_name'] = Variable<String>(emojiIconName);
     }
     map['income'] = Variable<bool>(income);
-    map['pinned'] = Variable<bool>(pinned);
     map['archived'] = Variable<bool>(archived);
     map['wallet_fk'] = Variable<String>(walletFk);
     return map;
@@ -1560,7 +1368,6 @@ class Objective extends DataClass implements Insertable<Objective> {
           ? const Value.absent()
           : Value(emojiIconName),
       income: Value(income),
-      pinned: Value(pinned),
       archived: Value(archived),
       walletFk: Value(walletFk),
     );
@@ -1584,7 +1391,6 @@ class Objective extends DataClass implements Insertable<Objective> {
       iconName: serializer.fromJson<String?>(json['iconName']),
       emojiIconName: serializer.fromJson<String?>(json['emojiIconName']),
       income: serializer.fromJson<bool>(json['income']),
-      pinned: serializer.fromJson<bool>(json['pinned']),
       archived: serializer.fromJson<bool>(json['archived']),
       walletFk: serializer.fromJson<String>(json['walletFk']),
     );
@@ -1606,7 +1412,6 @@ class Objective extends DataClass implements Insertable<Objective> {
       'iconName': serializer.toJson<String?>(iconName),
       'emojiIconName': serializer.toJson<String?>(emojiIconName),
       'income': serializer.toJson<bool>(income),
-      'pinned': serializer.toJson<bool>(pinned),
       'archived': serializer.toJson<bool>(archived),
       'walletFk': serializer.toJson<String>(walletFk),
     };
@@ -1625,7 +1430,6 @@ class Objective extends DataClass implements Insertable<Objective> {
           Value<String?> iconName = const Value.absent(),
           Value<String?> emojiIconName = const Value.absent(),
           bool? income,
-          bool? pinned,
           bool? archived,
           String? walletFk}) =>
       Objective(
@@ -1644,7 +1448,6 @@ class Objective extends DataClass implements Insertable<Objective> {
         emojiIconName:
             emojiIconName.present ? emojiIconName.value : this.emojiIconName,
         income: income ?? this.income,
-        pinned: pinned ?? this.pinned,
         archived: archived ?? this.archived,
         walletFk: walletFk ?? this.walletFk,
       );
@@ -1668,7 +1471,6 @@ class Objective extends DataClass implements Insertable<Objective> {
           ? data.emojiIconName.value
           : this.emojiIconName,
       income: data.income.present ? data.income.value : this.income,
-      pinned: data.pinned.present ? data.pinned.value : this.pinned,
       archived: data.archived.present ? data.archived.value : this.archived,
       walletFk: data.walletFk.present ? data.walletFk.value : this.walletFk,
     );
@@ -1689,7 +1491,6 @@ class Objective extends DataClass implements Insertable<Objective> {
           ..write('iconName: $iconName, ')
           ..write('emojiIconName: $emojiIconName, ')
           ..write('income: $income, ')
-          ..write('pinned: $pinned, ')
           ..write('archived: $archived, ')
           ..write('walletFk: $walletFk')
           ..write(')'))
@@ -1710,7 +1511,6 @@ class Objective extends DataClass implements Insertable<Objective> {
       iconName,
       emojiIconName,
       income,
-      pinned,
       archived,
       walletFk);
   @override
@@ -1729,7 +1529,6 @@ class Objective extends DataClass implements Insertable<Objective> {
           other.iconName == this.iconName &&
           other.emojiIconName == this.emojiIconName &&
           other.income == this.income &&
-          other.pinned == this.pinned &&
           other.archived == this.archived &&
           other.walletFk == this.walletFk);
 }
@@ -1747,7 +1546,6 @@ class ObjectivesCompanion extends UpdateCompanion<Objective> {
   final Value<String?> iconName;
   final Value<String?> emojiIconName;
   final Value<bool> income;
-  final Value<bool> pinned;
   final Value<bool> archived;
   final Value<String> walletFk;
   final Value<int> rowid;
@@ -1764,7 +1562,6 @@ class ObjectivesCompanion extends UpdateCompanion<Objective> {
     this.iconName = const Value.absent(),
     this.emojiIconName = const Value.absent(),
     this.income = const Value.absent(),
-    this.pinned = const Value.absent(),
     this.archived = const Value.absent(),
     this.walletFk = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1782,7 +1579,6 @@ class ObjectivesCompanion extends UpdateCompanion<Objective> {
     this.iconName = const Value.absent(),
     this.emojiIconName = const Value.absent(),
     this.income = const Value.absent(),
-    this.pinned = const Value.absent(),
     this.archived = const Value.absent(),
     this.walletFk = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1802,7 +1598,6 @@ class ObjectivesCompanion extends UpdateCompanion<Objective> {
     Expression<String>? iconName,
     Expression<String>? emojiIconName,
     Expression<bool>? income,
-    Expression<bool>? pinned,
     Expression<bool>? archived,
     Expression<String>? walletFk,
     Expression<int>? rowid,
@@ -1820,7 +1615,6 @@ class ObjectivesCompanion extends UpdateCompanion<Objective> {
       if (iconName != null) 'icon_name': iconName,
       if (emojiIconName != null) 'emoji_icon_name': emojiIconName,
       if (income != null) 'income': income,
-      if (pinned != null) 'pinned': pinned,
       if (archived != null) 'archived': archived,
       if (walletFk != null) 'wallet_fk': walletFk,
       if (rowid != null) 'rowid': rowid,
@@ -1840,7 +1634,6 @@ class ObjectivesCompanion extends UpdateCompanion<Objective> {
       Value<String?>? iconName,
       Value<String?>? emojiIconName,
       Value<bool>? income,
-      Value<bool>? pinned,
       Value<bool>? archived,
       Value<String>? walletFk,
       Value<int>? rowid}) {
@@ -1857,7 +1650,6 @@ class ObjectivesCompanion extends UpdateCompanion<Objective> {
       iconName: iconName ?? this.iconName,
       emojiIconName: emojiIconName ?? this.emojiIconName,
       income: income ?? this.income,
-      pinned: pinned ?? this.pinned,
       archived: archived ?? this.archived,
       walletFk: walletFk ?? this.walletFk,
       rowid: rowid ?? this.rowid,
@@ -1904,9 +1696,6 @@ class ObjectivesCompanion extends UpdateCompanion<Objective> {
     if (income.present) {
       map['income'] = Variable<bool>(income.value);
     }
-    if (pinned.present) {
-      map['pinned'] = Variable<bool>(pinned.value);
-    }
     if (archived.present) {
       map['archived'] = Variable<bool>(archived.value);
     }
@@ -1934,7 +1723,6 @@ class ObjectivesCompanion extends UpdateCompanion<Objective> {
           ..write('iconName: $iconName, ')
           ..write('emojiIconName: $emojiIconName, ')
           ..write('income: $income, ')
-          ..write('pinned: $pinned, ')
           ..write('archived: $archived, ')
           ..write('walletFk: $walletFk, ')
           ..write('rowid: $rowid')
@@ -1965,8 +1753,7 @@ class $TransactionsTable extends Transactions
           type: DriftSqlType.string,
           requiredDuringInsert: false,
           defaultConstraints: GeneratedColumn.constraintIsAlways(
-              'REFERENCES transactions (transaction_pk)'),
-          defaultValue: const Constant(null));
+              'REFERENCES transactions (transaction_pk)'));
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
   late final GeneratedColumn<String> name = GeneratedColumn<String>(
@@ -1979,13 +1766,6 @@ class $TransactionsTable extends Transactions
   late final GeneratedColumn<double> amount = GeneratedColumn<double>(
       'amount', aliasedName, false,
       type: DriftSqlType.double, requiredDuringInsert: true);
-  static const VerificationMeta _noteMeta = const VerificationMeta('note');
-  @override
-  late final GeneratedColumn<String> note = GeneratedColumn<String>(
-      'note', aliasedName, false,
-      additionalChecks: GeneratedColumn.checkTextLength(),
-      type: DriftSqlType.string,
-      requiredDuringInsert: true);
   static const VerificationMeta _categoryFkMeta =
       const VerificationMeta('categoryFk');
   @override
@@ -2003,8 +1783,7 @@ class $TransactionsTable extends Transactions
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultConstraints: GeneratedColumn.constraintIsAlways(
-          'REFERENCES categories (category_pk)'),
-      defaultValue: const Constant(null));
+          'REFERENCES categories (category_pk)'));
   static const VerificationMeta _walletFkMeta =
       const VerificationMeta('walletFk');
   @override
@@ -2022,23 +1801,19 @@ class $TransactionsTable extends Transactions
       'date_created', aliasedName, false,
       type: DriftSqlType.dateTime,
       requiredDuringInsert: false,
-      clientDefault: () => new DateTime.now());
+      clientDefault: () => DateTime.now());
   static const VerificationMeta _dateTimeModifiedMeta =
       const VerificationMeta('dateTimeModified');
   @override
   late final GeneratedColumn<DateTime> dateTimeModified =
       GeneratedColumn<DateTime>('date_time_modified', aliasedName, true,
-          type: DriftSqlType.dateTime,
-          requiredDuringInsert: false,
-          defaultValue: Constant(DateTime.now()));
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
   static const VerificationMeta _originalDateDueMeta =
       const VerificationMeta('originalDateDue');
   @override
   late final GeneratedColumn<DateTime> originalDateDue =
       GeneratedColumn<DateTime>('original_date_due', aliasedName, true,
-          type: DriftSqlType.dateTime,
-          requiredDuringInsert: false,
-          defaultValue: Constant(DateTime.now()));
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
   static const VerificationMeta _incomeMeta = const VerificationMeta('income');
   @override
   late final GeneratedColumn<bool> income = GeneratedColumn<bool>(
@@ -2057,10 +1832,10 @@ class $TransactionsTable extends Transactions
   static const VerificationMeta _reoccurrenceMeta =
       const VerificationMeta('reoccurrence');
   @override
-  late final GeneratedColumnWithTypeConverter<BudgetReoccurence?, int>
-      reoccurrence = GeneratedColumn<int>('reoccurrence', aliasedName, true,
+  late final GeneratedColumnWithTypeConverter<RepeatUnit?, int> reoccurrence =
+      GeneratedColumn<int>('reoccurrence', aliasedName, true,
               type: DriftSqlType.int, requiredDuringInsert: false)
-          .withConverter<BudgetReoccurence?>(
+          .withConverter<RepeatUnit?>(
               $TransactionsTable.$converterreoccurrencen);
   static const VerificationMeta _endDateMeta =
       const VerificationMeta('endDate');
@@ -2068,17 +1843,6 @@ class $TransactionsTable extends Transactions
   late final GeneratedColumn<DateTime> endDate = GeneratedColumn<DateTime>(
       'end_date', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
-  static const VerificationMeta _upcomingTransactionNotificationMeta =
-      const VerificationMeta('upcomingTransactionNotification');
-  @override
-  late final GeneratedColumn<bool> upcomingTransactionNotification =
-      GeneratedColumn<bool>(
-          'upcoming_transaction_notification', aliasedName, true,
-          type: DriftSqlType.bool,
-          requiredDuringInsert: false,
-          defaultConstraints: GeneratedColumn.constraintIsAlways(
-              'CHECK ("upcoming_transaction_notification" IN (0, 1))'),
-          defaultValue: const Constant(true));
   static const VerificationMeta _typeMeta = const VerificationMeta('type');
   @override
   late final GeneratedColumnWithTypeConverter<TransactionSpecialType?, int>
@@ -2116,59 +1880,6 @@ class $TransactionsTable extends Transactions
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("skip_paid" IN (0, 1))'),
       defaultValue: const Constant(false));
-  static const VerificationMeta _methodAddedMeta =
-      const VerificationMeta('methodAdded');
-  @override
-  late final GeneratedColumnWithTypeConverter<MethodAdded?, int> methodAdded =
-      GeneratedColumn<int>('method_added', aliasedName, true,
-              type: DriftSqlType.int, requiredDuringInsert: false)
-          .withConverter<MethodAdded?>(
-              $TransactionsTable.$convertermethodAddedn);
-  static const VerificationMeta _transactionOwnerEmailMeta =
-      const VerificationMeta('transactionOwnerEmail');
-  @override
-  late final GeneratedColumn<String> transactionOwnerEmail =
-      GeneratedColumn<String>('transaction_owner_email', aliasedName, true,
-          type: DriftSqlType.string, requiredDuringInsert: false);
-  static const VerificationMeta _transactionOriginalOwnerEmailMeta =
-      const VerificationMeta('transactionOriginalOwnerEmail');
-  @override
-  late final GeneratedColumn<String> transactionOriginalOwnerEmail =
-      GeneratedColumn<String>(
-          'transaction_original_owner_email', aliasedName, true,
-          type: DriftSqlType.string, requiredDuringInsert: false);
-  static const VerificationMeta _sharedKeyMeta =
-      const VerificationMeta('sharedKey');
-  @override
-  late final GeneratedColumn<String> sharedKey = GeneratedColumn<String>(
-      'shared_key', aliasedName, true,
-      type: DriftSqlType.string, requiredDuringInsert: false);
-  static const VerificationMeta _sharedOldKeyMeta =
-      const VerificationMeta('sharedOldKey');
-  @override
-  late final GeneratedColumn<String> sharedOldKey = GeneratedColumn<String>(
-      'shared_old_key', aliasedName, true,
-      type: DriftSqlType.string, requiredDuringInsert: false);
-  static const VerificationMeta _sharedStatusMeta =
-      const VerificationMeta('sharedStatus');
-  @override
-  late final GeneratedColumnWithTypeConverter<SharedStatus?, int> sharedStatus =
-      GeneratedColumn<int>('shared_status', aliasedName, true,
-              type: DriftSqlType.int, requiredDuringInsert: false)
-          .withConverter<SharedStatus?>(
-              $TransactionsTable.$convertersharedStatusn);
-  static const VerificationMeta _sharedDateUpdatedMeta =
-      const VerificationMeta('sharedDateUpdated');
-  @override
-  late final GeneratedColumn<DateTime> sharedDateUpdated =
-      GeneratedColumn<DateTime>('shared_date_updated', aliasedName, true,
-          type: DriftSqlType.dateTime, requiredDuringInsert: false);
-  static const VerificationMeta _sharedReferenceBudgetPkMeta =
-      const VerificationMeta('sharedReferenceBudgetPk');
-  @override
-  late final GeneratedColumn<String> sharedReferenceBudgetPk =
-      GeneratedColumn<String>('shared_reference_budget_pk', aliasedName, true,
-          type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _objectiveFkMeta =
       const VerificationMeta('objectiveFk');
   @override
@@ -2187,22 +1898,12 @@ class $TransactionsTable extends Transactions
       requiredDuringInsert: false,
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'REFERENCES objectives (objective_pk)'));
-  static const VerificationMeta _budgetFksExcludeMeta =
-      const VerificationMeta('budgetFksExclude');
-  @override
-  late final GeneratedColumnWithTypeConverter<List<String>?, String>
-      budgetFksExclude = GeneratedColumn<String>(
-              'budget_fks_exclude', aliasedName, true,
-              type: DriftSqlType.string, requiredDuringInsert: false)
-          .withConverter<List<String>?>(
-              $TransactionsTable.$converterbudgetFksExcluden);
   @override
   List<GeneratedColumn> get $columns => [
         transactionPk,
         pairedTransactionFk,
         name,
         amount,
-        note,
         categoryFk,
         subCategoryFk,
         walletFk,
@@ -2213,22 +1914,12 @@ class $TransactionsTable extends Transactions
         periodLength,
         reoccurrence,
         endDate,
-        upcomingTransactionNotification,
         type,
         paid,
         createdAnotherFutureTransaction,
         skipPaid,
-        methodAdded,
-        transactionOwnerEmail,
-        transactionOriginalOwnerEmail,
-        sharedKey,
-        sharedOldKey,
-        sharedStatus,
-        sharedDateUpdated,
-        sharedReferenceBudgetPk,
         objectiveFk,
-        objectiveLoanFk,
-        budgetFksExclude
+        objectiveLoanFk
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2263,12 +1954,6 @@ class $TransactionsTable extends Transactions
           amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
     } else if (isInserting) {
       context.missing(_amountMeta);
-    }
-    if (data.containsKey('note')) {
-      context.handle(
-          _noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
-    } else if (isInserting) {
-      context.missing(_noteMeta);
     }
     if (data.containsKey('category_fk')) {
       context.handle(
@@ -2321,13 +2006,6 @@ class $TransactionsTable extends Transactions
       context.handle(_endDateMeta,
           endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta));
     }
-    if (data.containsKey('upcoming_transaction_notification')) {
-      context.handle(
-          _upcomingTransactionNotificationMeta,
-          upcomingTransactionNotification.isAcceptableOrUnknown(
-              data['upcoming_transaction_notification']!,
-              _upcomingTransactionNotificationMeta));
-    }
     context.handle(_typeMeta, const VerificationResult.success());
     if (data.containsKey('paid')) {
       context.handle(
@@ -2344,44 +2022,6 @@ class $TransactionsTable extends Transactions
       context.handle(_skipPaidMeta,
           skipPaid.isAcceptableOrUnknown(data['skip_paid']!, _skipPaidMeta));
     }
-    context.handle(_methodAddedMeta, const VerificationResult.success());
-    if (data.containsKey('transaction_owner_email')) {
-      context.handle(
-          _transactionOwnerEmailMeta,
-          transactionOwnerEmail.isAcceptableOrUnknown(
-              data['transaction_owner_email']!, _transactionOwnerEmailMeta));
-    }
-    if (data.containsKey('transaction_original_owner_email')) {
-      context.handle(
-          _transactionOriginalOwnerEmailMeta,
-          transactionOriginalOwnerEmail.isAcceptableOrUnknown(
-              data['transaction_original_owner_email']!,
-              _transactionOriginalOwnerEmailMeta));
-    }
-    if (data.containsKey('shared_key')) {
-      context.handle(_sharedKeyMeta,
-          sharedKey.isAcceptableOrUnknown(data['shared_key']!, _sharedKeyMeta));
-    }
-    if (data.containsKey('shared_old_key')) {
-      context.handle(
-          _sharedOldKeyMeta,
-          sharedOldKey.isAcceptableOrUnknown(
-              data['shared_old_key']!, _sharedOldKeyMeta));
-    }
-    context.handle(_sharedStatusMeta, const VerificationResult.success());
-    if (data.containsKey('shared_date_updated')) {
-      context.handle(
-          _sharedDateUpdatedMeta,
-          sharedDateUpdated.isAcceptableOrUnknown(
-              data['shared_date_updated']!, _sharedDateUpdatedMeta));
-    }
-    if (data.containsKey('shared_reference_budget_pk')) {
-      context.handle(
-          _sharedReferenceBudgetPkMeta,
-          sharedReferenceBudgetPk.isAcceptableOrUnknown(
-              data['shared_reference_budget_pk']!,
-              _sharedReferenceBudgetPkMeta));
-    }
     if (data.containsKey('objective_fk')) {
       context.handle(
           _objectiveFkMeta,
@@ -2394,7 +2034,6 @@ class $TransactionsTable extends Transactions
           objectiveLoanFk.isAcceptableOrUnknown(
               data['objective_loan_fk']!, _objectiveLoanFkMeta));
     }
-    context.handle(_budgetFksExcludeMeta, const VerificationResult.success());
     return context;
   }
 
@@ -2412,8 +2051,6 @@ class $TransactionsTable extends Transactions
           .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
       amount: attachedDatabase.typeMapping
           .read(DriftSqlType.double, data['${effectivePrefix}amount'])!,
-      note: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}note'])!,
       categoryFk: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}category_fk'])!,
       subCategoryFk: attachedDatabase.typeMapping
@@ -2435,9 +2072,6 @@ class $TransactionsTable extends Transactions
               .read(DriftSqlType.int, data['${effectivePrefix}reoccurrence'])),
       endDate: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}end_date']),
-      upcomingTransactionNotification: attachedDatabase.typeMapping.read(
-          DriftSqlType.bool,
-          data['${effectivePrefix}upcoming_transaction_notification']),
       type: $TransactionsTable.$convertertypen.fromSql(attachedDatabase
           .typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}type'])),
@@ -2448,34 +2082,10 @@ class $TransactionsTable extends Transactions
           data['${effectivePrefix}created_another_future_transaction']),
       skipPaid: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}skip_paid'])!,
-      methodAdded: $TransactionsTable.$convertermethodAddedn.fromSql(
-          attachedDatabase.typeMapping
-              .read(DriftSqlType.int, data['${effectivePrefix}method_added'])),
-      transactionOwnerEmail: attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}transaction_owner_email']),
-      transactionOriginalOwnerEmail: attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}transaction_original_owner_email']),
-      sharedKey: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}shared_key']),
-      sharedOldKey: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}shared_old_key']),
-      sharedStatus: $TransactionsTable.$convertersharedStatusn.fromSql(
-          attachedDatabase.typeMapping
-              .read(DriftSqlType.int, data['${effectivePrefix}shared_status'])),
-      sharedDateUpdated: attachedDatabase.typeMapping.read(
-          DriftSqlType.dateTime, data['${effectivePrefix}shared_date_updated']),
-      sharedReferenceBudgetPk: attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}shared_reference_budget_pk']),
       objectiveFk: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}objective_fk']),
       objectiveLoanFk: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}objective_loan_fk']),
-      budgetFksExclude: $TransactionsTable.$converterbudgetFksExcluden.fromSql(
-          attachedDatabase.typeMapping.read(DriftSqlType.string,
-              data['${effectivePrefix}budget_fks_exclude'])),
     );
   }
 
@@ -2484,70 +2094,52 @@ class $TransactionsTable extends Transactions
     return $TransactionsTable(attachedDatabase, alias);
   }
 
-  static JsonTypeConverter2<BudgetReoccurence, int, int>
-      $converterreoccurrence =
-      const EnumIndexConverter<BudgetReoccurence>(BudgetReoccurence.values);
-  static JsonTypeConverter2<BudgetReoccurence?, int?, int?>
-      $converterreoccurrencen =
+  static JsonTypeConverter2<RepeatUnit, int, int> $converterreoccurrence =
+      const EnumIndexConverter<RepeatUnit>(RepeatUnit.values);
+  static JsonTypeConverter2<RepeatUnit?, int?, int?> $converterreoccurrencen =
       JsonTypeConverter2.asNullable($converterreoccurrence);
   static JsonTypeConverter2<TransactionSpecialType, int, int> $convertertype =
       const EnumIndexConverter<TransactionSpecialType>(
           TransactionSpecialType.values);
   static JsonTypeConverter2<TransactionSpecialType?, int?, int?>
       $convertertypen = JsonTypeConverter2.asNullable($convertertype);
-  static JsonTypeConverter2<MethodAdded, int, int> $convertermethodAdded =
-      const EnumIndexConverter<MethodAdded>(MethodAdded.values);
-  static JsonTypeConverter2<MethodAdded?, int?, int?> $convertermethodAddedn =
-      JsonTypeConverter2.asNullable($convertermethodAdded);
-  static JsonTypeConverter2<SharedStatus, int, int> $convertersharedStatus =
-      const EnumIndexConverter<SharedStatus>(SharedStatus.values);
-  static JsonTypeConverter2<SharedStatus?, int?, int?> $convertersharedStatusn =
-      JsonTypeConverter2.asNullable($convertersharedStatus);
-  static JsonTypeConverter2<List<String>, String, List<dynamic>>
-      $converterbudgetFksExclude = const StringListInColumnConverter();
-  static JsonTypeConverter2<List<String>?, String?, List<dynamic>?>
-      $converterbudgetFksExcluden =
-      JsonTypeConverter2.asNullable($converterbudgetFksExclude);
 }
 
 class Transaction extends DataClass implements Insertable<Transaction> {
   final String transactionPk;
+
+  /// The other side of a transfer, kept by one side only.
   final String? pairedTransactionFk;
   final String name;
   final double amount;
-  final String note;
   final String categoryFk;
   final String? subCategoryFk;
   final String walletFk;
   final DateTime dateCreated;
   final DateTime? dateTimeModified;
+
+  /// The day a payment was planned for. Paying it moves [dateCreated].
   final DateTime? originalDateDue;
   final bool income;
   final int? periodLength;
-  final BudgetReoccurence? reoccurrence;
+  final RepeatUnit? reoccurrence;
   final DateTime? endDate;
-  final bool? upcomingTransactionNotification;
   final TransactionSpecialType? type;
+
+  /// For lent and borrowed money it is the other way round: true until the
+  /// money comes back, so that the balance counts it.
   final bool paid;
+
+  /// Undoing a payment and paying again must not plan the next one twice.
   final bool? createdAnotherFutureTransaction;
   final bool skipPaid;
-  final MethodAdded? methodAdded;
-  final String? transactionOwnerEmail;
-  final String? transactionOriginalOwnerEmail;
-  final String? sharedKey;
-  final String? sharedOldKey;
-  final SharedStatus? sharedStatus;
-  final DateTime? sharedDateUpdated;
-  final String? sharedReferenceBudgetPk;
   final String? objectiveFk;
   final String? objectiveLoanFk;
-  final List<String>? budgetFksExclude;
   const Transaction(
       {required this.transactionPk,
       this.pairedTransactionFk,
       required this.name,
       required this.amount,
-      required this.note,
       required this.categoryFk,
       this.subCategoryFk,
       required this.walletFk,
@@ -2558,22 +2150,12 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       this.periodLength,
       this.reoccurrence,
       this.endDate,
-      this.upcomingTransactionNotification,
       this.type,
       required this.paid,
       this.createdAnotherFutureTransaction,
       required this.skipPaid,
-      this.methodAdded,
-      this.transactionOwnerEmail,
-      this.transactionOriginalOwnerEmail,
-      this.sharedKey,
-      this.sharedOldKey,
-      this.sharedStatus,
-      this.sharedDateUpdated,
-      this.sharedReferenceBudgetPk,
       this.objectiveFk,
-      this.objectiveLoanFk,
-      this.budgetFksExclude});
+      this.objectiveLoanFk});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -2583,7 +2165,6 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     }
     map['name'] = Variable<String>(name);
     map['amount'] = Variable<double>(amount);
-    map['note'] = Variable<String>(note);
     map['category_fk'] = Variable<String>(categoryFk);
     if (!nullToAbsent || subCategoryFk != null) {
       map['sub_category_fk'] = Variable<String>(subCategoryFk);
@@ -2607,10 +2188,6 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     if (!nullToAbsent || endDate != null) {
       map['end_date'] = Variable<DateTime>(endDate);
     }
-    if (!nullToAbsent || upcomingTransactionNotification != null) {
-      map['upcoming_transaction_notification'] =
-          Variable<bool>(upcomingTransactionNotification);
-    }
     if (!nullToAbsent || type != null) {
       map['type'] =
           Variable<int>($TransactionsTable.$convertertypen.toSql(type));
@@ -2621,44 +2198,11 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           Variable<bool>(createdAnotherFutureTransaction);
     }
     map['skip_paid'] = Variable<bool>(skipPaid);
-    if (!nullToAbsent || methodAdded != null) {
-      map['method_added'] = Variable<int>(
-          $TransactionsTable.$convertermethodAddedn.toSql(methodAdded));
-    }
-    if (!nullToAbsent || transactionOwnerEmail != null) {
-      map['transaction_owner_email'] = Variable<String>(transactionOwnerEmail);
-    }
-    if (!nullToAbsent || transactionOriginalOwnerEmail != null) {
-      map['transaction_original_owner_email'] =
-          Variable<String>(transactionOriginalOwnerEmail);
-    }
-    if (!nullToAbsent || sharedKey != null) {
-      map['shared_key'] = Variable<String>(sharedKey);
-    }
-    if (!nullToAbsent || sharedOldKey != null) {
-      map['shared_old_key'] = Variable<String>(sharedOldKey);
-    }
-    if (!nullToAbsent || sharedStatus != null) {
-      map['shared_status'] = Variable<int>(
-          $TransactionsTable.$convertersharedStatusn.toSql(sharedStatus));
-    }
-    if (!nullToAbsent || sharedDateUpdated != null) {
-      map['shared_date_updated'] = Variable<DateTime>(sharedDateUpdated);
-    }
-    if (!nullToAbsent || sharedReferenceBudgetPk != null) {
-      map['shared_reference_budget_pk'] =
-          Variable<String>(sharedReferenceBudgetPk);
-    }
     if (!nullToAbsent || objectiveFk != null) {
       map['objective_fk'] = Variable<String>(objectiveFk);
     }
     if (!nullToAbsent || objectiveLoanFk != null) {
       map['objective_loan_fk'] = Variable<String>(objectiveLoanFk);
-    }
-    if (!nullToAbsent || budgetFksExclude != null) {
-      map['budget_fks_exclude'] = Variable<String>($TransactionsTable
-          .$converterbudgetFksExcluden
-          .toSql(budgetFksExclude));
     }
     return map;
   }
@@ -2671,7 +2215,6 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           : Value(pairedTransactionFk),
       name: Value(name),
       amount: Value(amount),
-      note: Value(note),
       categoryFk: Value(categoryFk),
       subCategoryFk: subCategoryFk == null && nullToAbsent
           ? const Value.absent()
@@ -2694,10 +2237,6 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       endDate: endDate == null && nullToAbsent
           ? const Value.absent()
           : Value(endDate),
-      upcomingTransactionNotification:
-          upcomingTransactionNotification == null && nullToAbsent
-              ? const Value.absent()
-              : Value(upcomingTransactionNotification),
       type: type == null && nullToAbsent ? const Value.absent() : Value(type),
       paid: Value(paid),
       createdAnotherFutureTransaction:
@@ -2705,40 +2244,12 @@ class Transaction extends DataClass implements Insertable<Transaction> {
               ? const Value.absent()
               : Value(createdAnotherFutureTransaction),
       skipPaid: Value(skipPaid),
-      methodAdded: methodAdded == null && nullToAbsent
-          ? const Value.absent()
-          : Value(methodAdded),
-      transactionOwnerEmail: transactionOwnerEmail == null && nullToAbsent
-          ? const Value.absent()
-          : Value(transactionOwnerEmail),
-      transactionOriginalOwnerEmail:
-          transactionOriginalOwnerEmail == null && nullToAbsent
-              ? const Value.absent()
-              : Value(transactionOriginalOwnerEmail),
-      sharedKey: sharedKey == null && nullToAbsent
-          ? const Value.absent()
-          : Value(sharedKey),
-      sharedOldKey: sharedOldKey == null && nullToAbsent
-          ? const Value.absent()
-          : Value(sharedOldKey),
-      sharedStatus: sharedStatus == null && nullToAbsent
-          ? const Value.absent()
-          : Value(sharedStatus),
-      sharedDateUpdated: sharedDateUpdated == null && nullToAbsent
-          ? const Value.absent()
-          : Value(sharedDateUpdated),
-      sharedReferenceBudgetPk: sharedReferenceBudgetPk == null && nullToAbsent
-          ? const Value.absent()
-          : Value(sharedReferenceBudgetPk),
       objectiveFk: objectiveFk == null && nullToAbsent
           ? const Value.absent()
           : Value(objectiveFk),
       objectiveLoanFk: objectiveLoanFk == null && nullToAbsent
           ? const Value.absent()
           : Value(objectiveLoanFk),
-      budgetFksExclude: budgetFksExclude == null && nullToAbsent
-          ? const Value.absent()
-          : Value(budgetFksExclude),
     );
   }
 
@@ -2751,7 +2262,6 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           serializer.fromJson<String?>(json['pairedTransactionFk']),
       name: serializer.fromJson<String>(json['name']),
       amount: serializer.fromJson<double>(json['amount']),
-      note: serializer.fromJson<String>(json['note']),
       categoryFk: serializer.fromJson<String>(json['categoryFk']),
       subCategoryFk: serializer.fromJson<String?>(json['subCategoryFk']),
       walletFk: serializer.fromJson<String>(json['walletFk']),
@@ -2764,32 +2274,14 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       reoccurrence: $TransactionsTable.$converterreoccurrencen
           .fromJson(serializer.fromJson<int?>(json['reoccurrence'])),
       endDate: serializer.fromJson<DateTime?>(json['endDate']),
-      upcomingTransactionNotification:
-          serializer.fromJson<bool?>(json['upcomingTransactionNotification']),
       type: $TransactionsTable.$convertertypen
           .fromJson(serializer.fromJson<int?>(json['type'])),
       paid: serializer.fromJson<bool>(json['paid']),
       createdAnotherFutureTransaction:
           serializer.fromJson<bool?>(json['createdAnotherFutureTransaction']),
       skipPaid: serializer.fromJson<bool>(json['skipPaid']),
-      methodAdded: $TransactionsTable.$convertermethodAddedn
-          .fromJson(serializer.fromJson<int?>(json['methodAdded'])),
-      transactionOwnerEmail:
-          serializer.fromJson<String?>(json['transactionOwnerEmail']),
-      transactionOriginalOwnerEmail:
-          serializer.fromJson<String?>(json['transactionOriginalOwnerEmail']),
-      sharedKey: serializer.fromJson<String?>(json['sharedKey']),
-      sharedOldKey: serializer.fromJson<String?>(json['sharedOldKey']),
-      sharedStatus: $TransactionsTable.$convertersharedStatusn
-          .fromJson(serializer.fromJson<int?>(json['sharedStatus'])),
-      sharedDateUpdated:
-          serializer.fromJson<DateTime?>(json['sharedDateUpdated']),
-      sharedReferenceBudgetPk:
-          serializer.fromJson<String?>(json['sharedReferenceBudgetPk']),
       objectiveFk: serializer.fromJson<String?>(json['objectiveFk']),
       objectiveLoanFk: serializer.fromJson<String?>(json['objectiveLoanFk']),
-      budgetFksExclude: $TransactionsTable.$converterbudgetFksExcluden.fromJson(
-          serializer.fromJson<List<dynamic>?>(json['budgetFksExclude'])),
     );
   }
   @override
@@ -2800,7 +2292,6 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       'pairedTransactionFk': serializer.toJson<String?>(pairedTransactionFk),
       'name': serializer.toJson<String>(name),
       'amount': serializer.toJson<double>(amount),
-      'note': serializer.toJson<String>(note),
       'categoryFk': serializer.toJson<String>(categoryFk),
       'subCategoryFk': serializer.toJson<String?>(subCategoryFk),
       'walletFk': serializer.toJson<String>(walletFk),
@@ -2812,32 +2303,14 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       'reoccurrence': serializer.toJson<int?>(
           $TransactionsTable.$converterreoccurrencen.toJson(reoccurrence)),
       'endDate': serializer.toJson<DateTime?>(endDate),
-      'upcomingTransactionNotification':
-          serializer.toJson<bool?>(upcomingTransactionNotification),
       'type': serializer
           .toJson<int?>($TransactionsTable.$convertertypen.toJson(type)),
       'paid': serializer.toJson<bool>(paid),
       'createdAnotherFutureTransaction':
           serializer.toJson<bool?>(createdAnotherFutureTransaction),
       'skipPaid': serializer.toJson<bool>(skipPaid),
-      'methodAdded': serializer.toJson<int?>(
-          $TransactionsTable.$convertermethodAddedn.toJson(methodAdded)),
-      'transactionOwnerEmail':
-          serializer.toJson<String?>(transactionOwnerEmail),
-      'transactionOriginalOwnerEmail':
-          serializer.toJson<String?>(transactionOriginalOwnerEmail),
-      'sharedKey': serializer.toJson<String?>(sharedKey),
-      'sharedOldKey': serializer.toJson<String?>(sharedOldKey),
-      'sharedStatus': serializer.toJson<int?>(
-          $TransactionsTable.$convertersharedStatusn.toJson(sharedStatus)),
-      'sharedDateUpdated': serializer.toJson<DateTime?>(sharedDateUpdated),
-      'sharedReferenceBudgetPk':
-          serializer.toJson<String?>(sharedReferenceBudgetPk),
       'objectiveFk': serializer.toJson<String?>(objectiveFk),
       'objectiveLoanFk': serializer.toJson<String?>(objectiveLoanFk),
-      'budgetFksExclude': serializer.toJson<List<dynamic>?>($TransactionsTable
-          .$converterbudgetFksExcluden
-          .toJson(budgetFksExclude)),
     };
   }
 
@@ -2846,7 +2319,6 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           Value<String?> pairedTransactionFk = const Value.absent(),
           String? name,
           double? amount,
-          String? note,
           String? categoryFk,
           Value<String?> subCategoryFk = const Value.absent(),
           String? walletFk,
@@ -2855,24 +2327,14 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           Value<DateTime?> originalDateDue = const Value.absent(),
           bool? income,
           Value<int?> periodLength = const Value.absent(),
-          Value<BudgetReoccurence?> reoccurrence = const Value.absent(),
+          Value<RepeatUnit?> reoccurrence = const Value.absent(),
           Value<DateTime?> endDate = const Value.absent(),
-          Value<bool?> upcomingTransactionNotification = const Value.absent(),
           Value<TransactionSpecialType?> type = const Value.absent(),
           bool? paid,
           Value<bool?> createdAnotherFutureTransaction = const Value.absent(),
           bool? skipPaid,
-          Value<MethodAdded?> methodAdded = const Value.absent(),
-          Value<String?> transactionOwnerEmail = const Value.absent(),
-          Value<String?> transactionOriginalOwnerEmail = const Value.absent(),
-          Value<String?> sharedKey = const Value.absent(),
-          Value<String?> sharedOldKey = const Value.absent(),
-          Value<SharedStatus?> sharedStatus = const Value.absent(),
-          Value<DateTime?> sharedDateUpdated = const Value.absent(),
-          Value<String?> sharedReferenceBudgetPk = const Value.absent(),
           Value<String?> objectiveFk = const Value.absent(),
-          Value<String?> objectiveLoanFk = const Value.absent(),
-          Value<List<String>?> budgetFksExclude = const Value.absent()}) =>
+          Value<String?> objectiveLoanFk = const Value.absent()}) =>
       Transaction(
         transactionPk: transactionPk ?? this.transactionPk,
         pairedTransactionFk: pairedTransactionFk.present
@@ -2880,7 +2342,6 @@ class Transaction extends DataClass implements Insertable<Transaction> {
             : this.pairedTransactionFk,
         name: name ?? this.name,
         amount: amount ?? this.amount,
-        note: note ?? this.note,
         categoryFk: categoryFk ?? this.categoryFk,
         subCategoryFk:
             subCategoryFk.present ? subCategoryFk.value : this.subCategoryFk,
@@ -2898,40 +2359,16 @@ class Transaction extends DataClass implements Insertable<Transaction> {
         reoccurrence:
             reoccurrence.present ? reoccurrence.value : this.reoccurrence,
         endDate: endDate.present ? endDate.value : this.endDate,
-        upcomingTransactionNotification: upcomingTransactionNotification.present
-            ? upcomingTransactionNotification.value
-            : this.upcomingTransactionNotification,
         type: type.present ? type.value : this.type,
         paid: paid ?? this.paid,
         createdAnotherFutureTransaction: createdAnotherFutureTransaction.present
             ? createdAnotherFutureTransaction.value
             : this.createdAnotherFutureTransaction,
         skipPaid: skipPaid ?? this.skipPaid,
-        methodAdded: methodAdded.present ? methodAdded.value : this.methodAdded,
-        transactionOwnerEmail: transactionOwnerEmail.present
-            ? transactionOwnerEmail.value
-            : this.transactionOwnerEmail,
-        transactionOriginalOwnerEmail: transactionOriginalOwnerEmail.present
-            ? transactionOriginalOwnerEmail.value
-            : this.transactionOriginalOwnerEmail,
-        sharedKey: sharedKey.present ? sharedKey.value : this.sharedKey,
-        sharedOldKey:
-            sharedOldKey.present ? sharedOldKey.value : this.sharedOldKey,
-        sharedStatus:
-            sharedStatus.present ? sharedStatus.value : this.sharedStatus,
-        sharedDateUpdated: sharedDateUpdated.present
-            ? sharedDateUpdated.value
-            : this.sharedDateUpdated,
-        sharedReferenceBudgetPk: sharedReferenceBudgetPk.present
-            ? sharedReferenceBudgetPk.value
-            : this.sharedReferenceBudgetPk,
         objectiveFk: objectiveFk.present ? objectiveFk.value : this.objectiveFk,
         objectiveLoanFk: objectiveLoanFk.present
             ? objectiveLoanFk.value
             : this.objectiveLoanFk,
-        budgetFksExclude: budgetFksExclude.present
-            ? budgetFksExclude.value
-            : this.budgetFksExclude,
       );
   Transaction copyWithCompanion(TransactionsCompanion data) {
     return Transaction(
@@ -2943,7 +2380,6 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           : this.pairedTransactionFk,
       name: data.name.present ? data.name.value : this.name,
       amount: data.amount.present ? data.amount.value : this.amount,
-      note: data.note.present ? data.note.value : this.note,
       categoryFk:
           data.categoryFk.present ? data.categoryFk.value : this.categoryFk,
       subCategoryFk: data.subCategoryFk.present
@@ -2966,10 +2402,6 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ? data.reoccurrence.value
           : this.reoccurrence,
       endDate: data.endDate.present ? data.endDate.value : this.endDate,
-      upcomingTransactionNotification:
-          data.upcomingTransactionNotification.present
-              ? data.upcomingTransactionNotification.value
-              : this.upcomingTransactionNotification,
       type: data.type.present ? data.type.value : this.type,
       paid: data.paid.present ? data.paid.value : this.paid,
       createdAnotherFutureTransaction:
@@ -2977,35 +2409,11 @@ class Transaction extends DataClass implements Insertable<Transaction> {
               ? data.createdAnotherFutureTransaction.value
               : this.createdAnotherFutureTransaction,
       skipPaid: data.skipPaid.present ? data.skipPaid.value : this.skipPaid,
-      methodAdded:
-          data.methodAdded.present ? data.methodAdded.value : this.methodAdded,
-      transactionOwnerEmail: data.transactionOwnerEmail.present
-          ? data.transactionOwnerEmail.value
-          : this.transactionOwnerEmail,
-      transactionOriginalOwnerEmail: data.transactionOriginalOwnerEmail.present
-          ? data.transactionOriginalOwnerEmail.value
-          : this.transactionOriginalOwnerEmail,
-      sharedKey: data.sharedKey.present ? data.sharedKey.value : this.sharedKey,
-      sharedOldKey: data.sharedOldKey.present
-          ? data.sharedOldKey.value
-          : this.sharedOldKey,
-      sharedStatus: data.sharedStatus.present
-          ? data.sharedStatus.value
-          : this.sharedStatus,
-      sharedDateUpdated: data.sharedDateUpdated.present
-          ? data.sharedDateUpdated.value
-          : this.sharedDateUpdated,
-      sharedReferenceBudgetPk: data.sharedReferenceBudgetPk.present
-          ? data.sharedReferenceBudgetPk.value
-          : this.sharedReferenceBudgetPk,
       objectiveFk:
           data.objectiveFk.present ? data.objectiveFk.value : this.objectiveFk,
       objectiveLoanFk: data.objectiveLoanFk.present
           ? data.objectiveLoanFk.value
           : this.objectiveLoanFk,
-      budgetFksExclude: data.budgetFksExclude.present
-          ? data.budgetFksExclude.value
-          : this.budgetFksExclude,
     );
   }
 
@@ -3016,7 +2424,6 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ..write('pairedTransactionFk: $pairedTransactionFk, ')
           ..write('name: $name, ')
           ..write('amount: $amount, ')
-          ..write('note: $note, ')
           ..write('categoryFk: $categoryFk, ')
           ..write('subCategoryFk: $subCategoryFk, ')
           ..write('walletFk: $walletFk, ')
@@ -3027,63 +2434,39 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ..write('periodLength: $periodLength, ')
           ..write('reoccurrence: $reoccurrence, ')
           ..write('endDate: $endDate, ')
-          ..write(
-              'upcomingTransactionNotification: $upcomingTransactionNotification, ')
           ..write('type: $type, ')
           ..write('paid: $paid, ')
           ..write(
               'createdAnotherFutureTransaction: $createdAnotherFutureTransaction, ')
           ..write('skipPaid: $skipPaid, ')
-          ..write('methodAdded: $methodAdded, ')
-          ..write('transactionOwnerEmail: $transactionOwnerEmail, ')
-          ..write(
-              'transactionOriginalOwnerEmail: $transactionOriginalOwnerEmail, ')
-          ..write('sharedKey: $sharedKey, ')
-          ..write('sharedOldKey: $sharedOldKey, ')
-          ..write('sharedStatus: $sharedStatus, ')
-          ..write('sharedDateUpdated: $sharedDateUpdated, ')
-          ..write('sharedReferenceBudgetPk: $sharedReferenceBudgetPk, ')
           ..write('objectiveFk: $objectiveFk, ')
-          ..write('objectiveLoanFk: $objectiveLoanFk, ')
-          ..write('budgetFksExclude: $budgetFksExclude')
+          ..write('objectiveLoanFk: $objectiveLoanFk')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hashAll([
-        transactionPk,
-        pairedTransactionFk,
-        name,
-        amount,
-        note,
-        categoryFk,
-        subCategoryFk,
-        walletFk,
-        dateCreated,
-        dateTimeModified,
-        originalDateDue,
-        income,
-        periodLength,
-        reoccurrence,
-        endDate,
-        upcomingTransactionNotification,
-        type,
-        paid,
-        createdAnotherFutureTransaction,
-        skipPaid,
-        methodAdded,
-        transactionOwnerEmail,
-        transactionOriginalOwnerEmail,
-        sharedKey,
-        sharedOldKey,
-        sharedStatus,
-        sharedDateUpdated,
-        sharedReferenceBudgetPk,
-        objectiveFk,
-        objectiveLoanFk,
-        budgetFksExclude
-      ]);
+  int get hashCode => Object.hash(
+      transactionPk,
+      pairedTransactionFk,
+      name,
+      amount,
+      categoryFk,
+      subCategoryFk,
+      walletFk,
+      dateCreated,
+      dateTimeModified,
+      originalDateDue,
+      income,
+      periodLength,
+      reoccurrence,
+      endDate,
+      type,
+      paid,
+      createdAnotherFutureTransaction,
+      skipPaid,
+      objectiveFk,
+      objectiveLoanFk);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3092,7 +2475,6 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           other.pairedTransactionFk == this.pairedTransactionFk &&
           other.name == this.name &&
           other.amount == this.amount &&
-          other.note == this.note &&
           other.categoryFk == this.categoryFk &&
           other.subCategoryFk == this.subCategoryFk &&
           other.walletFk == this.walletFk &&
@@ -3103,25 +2485,13 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           other.periodLength == this.periodLength &&
           other.reoccurrence == this.reoccurrence &&
           other.endDate == this.endDate &&
-          other.upcomingTransactionNotification ==
-              this.upcomingTransactionNotification &&
           other.type == this.type &&
           other.paid == this.paid &&
           other.createdAnotherFutureTransaction ==
               this.createdAnotherFutureTransaction &&
           other.skipPaid == this.skipPaid &&
-          other.methodAdded == this.methodAdded &&
-          other.transactionOwnerEmail == this.transactionOwnerEmail &&
-          other.transactionOriginalOwnerEmail ==
-              this.transactionOriginalOwnerEmail &&
-          other.sharedKey == this.sharedKey &&
-          other.sharedOldKey == this.sharedOldKey &&
-          other.sharedStatus == this.sharedStatus &&
-          other.sharedDateUpdated == this.sharedDateUpdated &&
-          other.sharedReferenceBudgetPk == this.sharedReferenceBudgetPk &&
           other.objectiveFk == this.objectiveFk &&
-          other.objectiveLoanFk == this.objectiveLoanFk &&
-          other.budgetFksExclude == this.budgetFksExclude);
+          other.objectiveLoanFk == this.objectiveLoanFk);
 }
 
 class TransactionsCompanion extends UpdateCompanion<Transaction> {
@@ -3129,7 +2499,6 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
   final Value<String?> pairedTransactionFk;
   final Value<String> name;
   final Value<double> amount;
-  final Value<String> note;
   final Value<String> categoryFk;
   final Value<String?> subCategoryFk;
   final Value<String> walletFk;
@@ -3138,31 +2507,20 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
   final Value<DateTime?> originalDateDue;
   final Value<bool> income;
   final Value<int?> periodLength;
-  final Value<BudgetReoccurence?> reoccurrence;
+  final Value<RepeatUnit?> reoccurrence;
   final Value<DateTime?> endDate;
-  final Value<bool?> upcomingTransactionNotification;
   final Value<TransactionSpecialType?> type;
   final Value<bool> paid;
   final Value<bool?> createdAnotherFutureTransaction;
   final Value<bool> skipPaid;
-  final Value<MethodAdded?> methodAdded;
-  final Value<String?> transactionOwnerEmail;
-  final Value<String?> transactionOriginalOwnerEmail;
-  final Value<String?> sharedKey;
-  final Value<String?> sharedOldKey;
-  final Value<SharedStatus?> sharedStatus;
-  final Value<DateTime?> sharedDateUpdated;
-  final Value<String?> sharedReferenceBudgetPk;
   final Value<String?> objectiveFk;
   final Value<String?> objectiveLoanFk;
-  final Value<List<String>?> budgetFksExclude;
   final Value<int> rowid;
   const TransactionsCompanion({
     this.transactionPk = const Value.absent(),
     this.pairedTransactionFk = const Value.absent(),
     this.name = const Value.absent(),
     this.amount = const Value.absent(),
-    this.note = const Value.absent(),
     this.categoryFk = const Value.absent(),
     this.subCategoryFk = const Value.absent(),
     this.walletFk = const Value.absent(),
@@ -3173,22 +2531,12 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.periodLength = const Value.absent(),
     this.reoccurrence = const Value.absent(),
     this.endDate = const Value.absent(),
-    this.upcomingTransactionNotification = const Value.absent(),
     this.type = const Value.absent(),
     this.paid = const Value.absent(),
     this.createdAnotherFutureTransaction = const Value.absent(),
     this.skipPaid = const Value.absent(),
-    this.methodAdded = const Value.absent(),
-    this.transactionOwnerEmail = const Value.absent(),
-    this.transactionOriginalOwnerEmail = const Value.absent(),
-    this.sharedKey = const Value.absent(),
-    this.sharedOldKey = const Value.absent(),
-    this.sharedStatus = const Value.absent(),
-    this.sharedDateUpdated = const Value.absent(),
-    this.sharedReferenceBudgetPk = const Value.absent(),
     this.objectiveFk = const Value.absent(),
     this.objectiveLoanFk = const Value.absent(),
-    this.budgetFksExclude = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TransactionsCompanion.insert({
@@ -3196,7 +2544,6 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.pairedTransactionFk = const Value.absent(),
     required String name,
     required double amount,
-    required String note,
     required String categoryFk,
     this.subCategoryFk = const Value.absent(),
     this.walletFk = const Value.absent(),
@@ -3207,33 +2554,21 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.periodLength = const Value.absent(),
     this.reoccurrence = const Value.absent(),
     this.endDate = const Value.absent(),
-    this.upcomingTransactionNotification = const Value.absent(),
     this.type = const Value.absent(),
     this.paid = const Value.absent(),
     this.createdAnotherFutureTransaction = const Value.absent(),
     this.skipPaid = const Value.absent(),
-    this.methodAdded = const Value.absent(),
-    this.transactionOwnerEmail = const Value.absent(),
-    this.transactionOriginalOwnerEmail = const Value.absent(),
-    this.sharedKey = const Value.absent(),
-    this.sharedOldKey = const Value.absent(),
-    this.sharedStatus = const Value.absent(),
-    this.sharedDateUpdated = const Value.absent(),
-    this.sharedReferenceBudgetPk = const Value.absent(),
     this.objectiveFk = const Value.absent(),
     this.objectiveLoanFk = const Value.absent(),
-    this.budgetFksExclude = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : name = Value(name),
         amount = Value(amount),
-        note = Value(note),
         categoryFk = Value(categoryFk);
   static Insertable<Transaction> custom({
     Expression<String>? transactionPk,
     Expression<String>? pairedTransactionFk,
     Expression<String>? name,
     Expression<double>? amount,
-    Expression<String>? note,
     Expression<String>? categoryFk,
     Expression<String>? subCategoryFk,
     Expression<String>? walletFk,
@@ -3244,22 +2579,12 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Expression<int>? periodLength,
     Expression<int>? reoccurrence,
     Expression<DateTime>? endDate,
-    Expression<bool>? upcomingTransactionNotification,
     Expression<int>? type,
     Expression<bool>? paid,
     Expression<bool>? createdAnotherFutureTransaction,
     Expression<bool>? skipPaid,
-    Expression<int>? methodAdded,
-    Expression<String>? transactionOwnerEmail,
-    Expression<String>? transactionOriginalOwnerEmail,
-    Expression<String>? sharedKey,
-    Expression<String>? sharedOldKey,
-    Expression<int>? sharedStatus,
-    Expression<DateTime>? sharedDateUpdated,
-    Expression<String>? sharedReferenceBudgetPk,
     Expression<String>? objectiveFk,
     Expression<String>? objectiveLoanFk,
-    Expression<String>? budgetFksExclude,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3268,7 +2593,6 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
         'paired_transaction_fk': pairedTransactionFk,
       if (name != null) 'name': name,
       if (amount != null) 'amount': amount,
-      if (note != null) 'note': note,
       if (categoryFk != null) 'category_fk': categoryFk,
       if (subCategoryFk != null) 'sub_category_fk': subCategoryFk,
       if (walletFk != null) 'wallet_fk': walletFk,
@@ -3279,27 +2603,13 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       if (periodLength != null) 'period_length': periodLength,
       if (reoccurrence != null) 'reoccurrence': reoccurrence,
       if (endDate != null) 'end_date': endDate,
-      if (upcomingTransactionNotification != null)
-        'upcoming_transaction_notification': upcomingTransactionNotification,
       if (type != null) 'type': type,
       if (paid != null) 'paid': paid,
       if (createdAnotherFutureTransaction != null)
         'created_another_future_transaction': createdAnotherFutureTransaction,
       if (skipPaid != null) 'skip_paid': skipPaid,
-      if (methodAdded != null) 'method_added': methodAdded,
-      if (transactionOwnerEmail != null)
-        'transaction_owner_email': transactionOwnerEmail,
-      if (transactionOriginalOwnerEmail != null)
-        'transaction_original_owner_email': transactionOriginalOwnerEmail,
-      if (sharedKey != null) 'shared_key': sharedKey,
-      if (sharedOldKey != null) 'shared_old_key': sharedOldKey,
-      if (sharedStatus != null) 'shared_status': sharedStatus,
-      if (sharedDateUpdated != null) 'shared_date_updated': sharedDateUpdated,
-      if (sharedReferenceBudgetPk != null)
-        'shared_reference_budget_pk': sharedReferenceBudgetPk,
       if (objectiveFk != null) 'objective_fk': objectiveFk,
       if (objectiveLoanFk != null) 'objective_loan_fk': objectiveLoanFk,
-      if (budgetFksExclude != null) 'budget_fks_exclude': budgetFksExclude,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3309,7 +2619,6 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       Value<String?>? pairedTransactionFk,
       Value<String>? name,
       Value<double>? amount,
-      Value<String>? note,
       Value<String>? categoryFk,
       Value<String?>? subCategoryFk,
       Value<String>? walletFk,
@@ -3318,31 +2627,20 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       Value<DateTime?>? originalDateDue,
       Value<bool>? income,
       Value<int?>? periodLength,
-      Value<BudgetReoccurence?>? reoccurrence,
+      Value<RepeatUnit?>? reoccurrence,
       Value<DateTime?>? endDate,
-      Value<bool?>? upcomingTransactionNotification,
       Value<TransactionSpecialType?>? type,
       Value<bool>? paid,
       Value<bool?>? createdAnotherFutureTransaction,
       Value<bool>? skipPaid,
-      Value<MethodAdded?>? methodAdded,
-      Value<String?>? transactionOwnerEmail,
-      Value<String?>? transactionOriginalOwnerEmail,
-      Value<String?>? sharedKey,
-      Value<String?>? sharedOldKey,
-      Value<SharedStatus?>? sharedStatus,
-      Value<DateTime?>? sharedDateUpdated,
-      Value<String?>? sharedReferenceBudgetPk,
       Value<String?>? objectiveFk,
       Value<String?>? objectiveLoanFk,
-      Value<List<String>?>? budgetFksExclude,
       Value<int>? rowid}) {
     return TransactionsCompanion(
       transactionPk: transactionPk ?? this.transactionPk,
       pairedTransactionFk: pairedTransactionFk ?? this.pairedTransactionFk,
       name: name ?? this.name,
       amount: amount ?? this.amount,
-      note: note ?? this.note,
       categoryFk: categoryFk ?? this.categoryFk,
       subCategoryFk: subCategoryFk ?? this.subCategoryFk,
       walletFk: walletFk ?? this.walletFk,
@@ -3353,27 +2651,13 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       periodLength: periodLength ?? this.periodLength,
       reoccurrence: reoccurrence ?? this.reoccurrence,
       endDate: endDate ?? this.endDate,
-      upcomingTransactionNotification: upcomingTransactionNotification ??
-          this.upcomingTransactionNotification,
       type: type ?? this.type,
       paid: paid ?? this.paid,
       createdAnotherFutureTransaction: createdAnotherFutureTransaction ??
           this.createdAnotherFutureTransaction,
       skipPaid: skipPaid ?? this.skipPaid,
-      methodAdded: methodAdded ?? this.methodAdded,
-      transactionOwnerEmail:
-          transactionOwnerEmail ?? this.transactionOwnerEmail,
-      transactionOriginalOwnerEmail:
-          transactionOriginalOwnerEmail ?? this.transactionOriginalOwnerEmail,
-      sharedKey: sharedKey ?? this.sharedKey,
-      sharedOldKey: sharedOldKey ?? this.sharedOldKey,
-      sharedStatus: sharedStatus ?? this.sharedStatus,
-      sharedDateUpdated: sharedDateUpdated ?? this.sharedDateUpdated,
-      sharedReferenceBudgetPk:
-          sharedReferenceBudgetPk ?? this.sharedReferenceBudgetPk,
       objectiveFk: objectiveFk ?? this.objectiveFk,
       objectiveLoanFk: objectiveLoanFk ?? this.objectiveLoanFk,
-      budgetFksExclude: budgetFksExclude ?? this.budgetFksExclude,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3393,9 +2677,6 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     }
     if (amount.present) {
       map['amount'] = Variable<double>(amount.value);
-    }
-    if (note.present) {
-      map['note'] = Variable<String>(note.value);
     }
     if (categoryFk.present) {
       map['category_fk'] = Variable<String>(categoryFk.value);
@@ -3428,10 +2709,6 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     if (endDate.present) {
       map['end_date'] = Variable<DateTime>(endDate.value);
     }
-    if (upcomingTransactionNotification.present) {
-      map['upcoming_transaction_notification'] =
-          Variable<bool>(upcomingTransactionNotification.value);
-    }
     if (type.present) {
       map['type'] =
           Variable<int>($TransactionsTable.$convertertypen.toSql(type.value));
@@ -3446,45 +2723,11 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     if (skipPaid.present) {
       map['skip_paid'] = Variable<bool>(skipPaid.value);
     }
-    if (methodAdded.present) {
-      map['method_added'] = Variable<int>(
-          $TransactionsTable.$convertermethodAddedn.toSql(methodAdded.value));
-    }
-    if (transactionOwnerEmail.present) {
-      map['transaction_owner_email'] =
-          Variable<String>(transactionOwnerEmail.value);
-    }
-    if (transactionOriginalOwnerEmail.present) {
-      map['transaction_original_owner_email'] =
-          Variable<String>(transactionOriginalOwnerEmail.value);
-    }
-    if (sharedKey.present) {
-      map['shared_key'] = Variable<String>(sharedKey.value);
-    }
-    if (sharedOldKey.present) {
-      map['shared_old_key'] = Variable<String>(sharedOldKey.value);
-    }
-    if (sharedStatus.present) {
-      map['shared_status'] = Variable<int>(
-          $TransactionsTable.$convertersharedStatusn.toSql(sharedStatus.value));
-    }
-    if (sharedDateUpdated.present) {
-      map['shared_date_updated'] = Variable<DateTime>(sharedDateUpdated.value);
-    }
-    if (sharedReferenceBudgetPk.present) {
-      map['shared_reference_budget_pk'] =
-          Variable<String>(sharedReferenceBudgetPk.value);
-    }
     if (objectiveFk.present) {
       map['objective_fk'] = Variable<String>(objectiveFk.value);
     }
     if (objectiveLoanFk.present) {
       map['objective_loan_fk'] = Variable<String>(objectiveLoanFk.value);
-    }
-    if (budgetFksExclude.present) {
-      map['budget_fks_exclude'] = Variable<String>($TransactionsTable
-          .$converterbudgetFksExcluden
-          .toSql(budgetFksExclude.value));
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -3499,7 +2742,6 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
           ..write('pairedTransactionFk: $pairedTransactionFk, ')
           ..write('name: $name, ')
           ..write('amount: $amount, ')
-          ..write('note: $note, ')
           ..write('categoryFk: $categoryFk, ')
           ..write('subCategoryFk: $subCategoryFk, ')
           ..write('walletFk: $walletFk, ')
@@ -3510,2212 +2752,13 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
           ..write('periodLength: $periodLength, ')
           ..write('reoccurrence: $reoccurrence, ')
           ..write('endDate: $endDate, ')
-          ..write(
-              'upcomingTransactionNotification: $upcomingTransactionNotification, ')
           ..write('type: $type, ')
           ..write('paid: $paid, ')
           ..write(
               'createdAnotherFutureTransaction: $createdAnotherFutureTransaction, ')
           ..write('skipPaid: $skipPaid, ')
-          ..write('methodAdded: $methodAdded, ')
-          ..write('transactionOwnerEmail: $transactionOwnerEmail, ')
-          ..write(
-              'transactionOriginalOwnerEmail: $transactionOriginalOwnerEmail, ')
-          ..write('sharedKey: $sharedKey, ')
-          ..write('sharedOldKey: $sharedOldKey, ')
-          ..write('sharedStatus: $sharedStatus, ')
-          ..write('sharedDateUpdated: $sharedDateUpdated, ')
-          ..write('sharedReferenceBudgetPk: $sharedReferenceBudgetPk, ')
           ..write('objectiveFk: $objectiveFk, ')
           ..write('objectiveLoanFk: $objectiveLoanFk, ')
-          ..write('budgetFksExclude: $budgetFksExclude, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $BudgetsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _budgetPkMeta =
-      const VerificationMeta('budgetPk');
-  @override
-  late final GeneratedColumn<String> budgetPk = GeneratedColumn<String>(
-      'budget_pk', aliasedName, false,
-      type: DriftSqlType.string,
-      requiredDuringInsert: false,
-      clientDefault: () => uuid.v4());
-  static const VerificationMeta _nameMeta = const VerificationMeta('name');
-  @override
-  late final GeneratedColumn<String> name = GeneratedColumn<String>(
-      'name', aliasedName, false,
-      additionalChecks: GeneratedColumn.checkTextLength(),
-      type: DriftSqlType.string,
-      requiredDuringInsert: true);
-  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
-  @override
-  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
-      'amount', aliasedName, false,
-      type: DriftSqlType.double, requiredDuringInsert: true);
-  static const VerificationMeta _colourMeta = const VerificationMeta('colour');
-  @override
-  late final GeneratedColumn<String> colour = GeneratedColumn<String>(
-      'colour', aliasedName, true,
-      additionalChecks: GeneratedColumn.checkTextLength(),
-      type: DriftSqlType.string,
-      requiredDuringInsert: false);
-  static const VerificationMeta _startDateMeta =
-      const VerificationMeta('startDate');
-  @override
-  late final GeneratedColumn<DateTime> startDate = GeneratedColumn<DateTime>(
-      'start_date', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
-  static const VerificationMeta _endDateMeta =
-      const VerificationMeta('endDate');
-  @override
-  late final GeneratedColumn<DateTime> endDate = GeneratedColumn<DateTime>(
-      'end_date', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
-  static const VerificationMeta _walletFksMeta =
-      const VerificationMeta('walletFks');
-  @override
-  late final GeneratedColumnWithTypeConverter<List<String>?, String> walletFks =
-      GeneratedColumn<String>('wallet_fks', aliasedName, true,
-              type: DriftSqlType.string, requiredDuringInsert: false)
-          .withConverter<List<String>?>($BudgetsTable.$converterwalletFksn);
-  static const VerificationMeta _categoryFksMeta =
-      const VerificationMeta('categoryFks');
-  @override
-  late final GeneratedColumnWithTypeConverter<List<String>?, String>
-      categoryFks = GeneratedColumn<String>('category_fks', aliasedName, true,
-              type: DriftSqlType.string, requiredDuringInsert: false)
-          .withConverter<List<String>?>($BudgetsTable.$convertercategoryFksn);
-  static const VerificationMeta _categoryFksExcludeMeta =
-      const VerificationMeta('categoryFksExclude');
-  @override
-  late final GeneratedColumnWithTypeConverter<List<String>?, String>
-      categoryFksExclude = GeneratedColumn<String>(
-              'category_fks_exclude', aliasedName, true,
-              type: DriftSqlType.string, requiredDuringInsert: false)
-          .withConverter<List<String>?>(
-              $BudgetsTable.$convertercategoryFksExcluden);
-  static const VerificationMeta _incomeMeta = const VerificationMeta('income');
-  @override
-  late final GeneratedColumn<bool> income = GeneratedColumn<bool>(
-      'income', aliasedName, false,
-      type: DriftSqlType.bool,
-      requiredDuringInsert: false,
-      defaultConstraints:
-          GeneratedColumn.constraintIsAlways('CHECK ("income" IN (0, 1))'),
-      defaultValue: const Constant(false));
-  static const VerificationMeta _archivedMeta =
-      const VerificationMeta('archived');
-  @override
-  late final GeneratedColumn<bool> archived = GeneratedColumn<bool>(
-      'archived', aliasedName, false,
-      type: DriftSqlType.bool,
-      requiredDuringInsert: false,
-      defaultConstraints:
-          GeneratedColumn.constraintIsAlways('CHECK ("archived" IN (0, 1))'),
-      defaultValue: const Constant(false));
-  static const VerificationMeta _addedTransactionsOnlyMeta =
-      const VerificationMeta('addedTransactionsOnly');
-  @override
-  late final GeneratedColumn<bool> addedTransactionsOnly =
-      GeneratedColumn<bool>('added_transactions_only', aliasedName, false,
-          type: DriftSqlType.bool,
-          requiredDuringInsert: false,
-          defaultConstraints: GeneratedColumn.constraintIsAlways(
-              'CHECK ("added_transactions_only" IN (0, 1))'),
-          defaultValue: const Constant(false));
-  static const VerificationMeta _periodLengthMeta =
-      const VerificationMeta('periodLength');
-  @override
-  late final GeneratedColumn<int> periodLength = GeneratedColumn<int>(
-      'period_length', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
-  static const VerificationMeta _reoccurrenceMeta =
-      const VerificationMeta('reoccurrence');
-  @override
-  late final GeneratedColumnWithTypeConverter<BudgetReoccurence?, int>
-      reoccurrence = GeneratedColumn<int>('reoccurrence', aliasedName, true,
-              type: DriftSqlType.int, requiredDuringInsert: false)
-          .withConverter<BudgetReoccurence?>(
-              $BudgetsTable.$converterreoccurrencen);
-  static const VerificationMeta _dateCreatedMeta =
-      const VerificationMeta('dateCreated');
-  @override
-  late final GeneratedColumn<DateTime> dateCreated = GeneratedColumn<DateTime>(
-      'date_created', aliasedName, false,
-      type: DriftSqlType.dateTime,
-      requiredDuringInsert: false,
-      clientDefault: () => new DateTime.now());
-  static const VerificationMeta _dateTimeModifiedMeta =
-      const VerificationMeta('dateTimeModified');
-  @override
-  late final GeneratedColumn<DateTime> dateTimeModified =
-      GeneratedColumn<DateTime>('date_time_modified', aliasedName, true,
-          type: DriftSqlType.dateTime,
-          requiredDuringInsert: false,
-          defaultValue: Constant(DateTime.now()));
-  static const VerificationMeta _pinnedMeta = const VerificationMeta('pinned');
-  @override
-  late final GeneratedColumn<bool> pinned = GeneratedColumn<bool>(
-      'pinned', aliasedName, false,
-      type: DriftSqlType.bool,
-      requiredDuringInsert: false,
-      defaultConstraints:
-          GeneratedColumn.constraintIsAlways('CHECK ("pinned" IN (0, 1))'),
-      defaultValue: const Constant(false));
-  static const VerificationMeta _orderMeta = const VerificationMeta('order');
-  @override
-  late final GeneratedColumn<int> order = GeneratedColumn<int>(
-      'order', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
-  static const VerificationMeta _walletFkMeta =
-      const VerificationMeta('walletFk');
-  @override
-  late final GeneratedColumn<String> walletFk = GeneratedColumn<String>(
-      'wallet_fk', aliasedName, false,
-      type: DriftSqlType.string,
-      requiredDuringInsert: false,
-      defaultConstraints:
-          GeneratedColumn.constraintIsAlways('REFERENCES wallets (wallet_pk)'),
-      defaultValue: const Constant("0"));
-  static const VerificationMeta _budgetTransactionFiltersMeta =
-      const VerificationMeta('budgetTransactionFilters');
-  @override
-  late final GeneratedColumnWithTypeConverter<List<BudgetTransactionFilters>?,
-      String> budgetTransactionFilters = GeneratedColumn<String>(
-          'budget_transaction_filters', aliasedName, true,
-          type: DriftSqlType.string,
-          requiredDuringInsert: false,
-          defaultValue: const Constant(null))
-      .withConverter<List<BudgetTransactionFilters>?>(
-          $BudgetsTable.$converterbudgetTransactionFiltersn);
-  static const VerificationMeta _memberTransactionFiltersMeta =
-      const VerificationMeta('memberTransactionFilters');
-  @override
-  late final GeneratedColumnWithTypeConverter<List<String>?, String>
-      memberTransactionFilters = GeneratedColumn<String>(
-              'member_transaction_filters', aliasedName, true,
-              type: DriftSqlType.string,
-              requiredDuringInsert: false,
-              defaultValue: const Constant(null))
-          .withConverter<List<String>?>(
-              $BudgetsTable.$convertermemberTransactionFiltersn);
-  static const VerificationMeta _sharedKeyMeta =
-      const VerificationMeta('sharedKey');
-  @override
-  late final GeneratedColumn<String> sharedKey = GeneratedColumn<String>(
-      'shared_key', aliasedName, true,
-      type: DriftSqlType.string, requiredDuringInsert: false);
-  static const VerificationMeta _sharedOwnerMemberMeta =
-      const VerificationMeta('sharedOwnerMember');
-  @override
-  late final GeneratedColumnWithTypeConverter<SharedOwnerMember?, int>
-      sharedOwnerMember = GeneratedColumn<int>(
-              'shared_owner_member', aliasedName, true,
-              type: DriftSqlType.int, requiredDuringInsert: false)
-          .withConverter<SharedOwnerMember?>(
-              $BudgetsTable.$convertersharedOwnerMembern);
-  static const VerificationMeta _sharedDateUpdatedMeta =
-      const VerificationMeta('sharedDateUpdated');
-  @override
-  late final GeneratedColumn<DateTime> sharedDateUpdated =
-      GeneratedColumn<DateTime>('shared_date_updated', aliasedName, true,
-          type: DriftSqlType.dateTime, requiredDuringInsert: false);
-  static const VerificationMeta _sharedMembersMeta =
-      const VerificationMeta('sharedMembers');
-  @override
-  late final GeneratedColumnWithTypeConverter<List<String>?, String>
-      sharedMembers = GeneratedColumn<String>(
-              'shared_members', aliasedName, true,
-              type: DriftSqlType.string, requiredDuringInsert: false)
-          .withConverter<List<String>?>($BudgetsTable.$convertersharedMembersn);
-  static const VerificationMeta _sharedAllMembersEverMeta =
-      const VerificationMeta('sharedAllMembersEver');
-  @override
-  late final GeneratedColumnWithTypeConverter<List<String>?, String>
-      sharedAllMembersEver = GeneratedColumn<String>(
-              'shared_all_members_ever', aliasedName, true,
-              type: DriftSqlType.string, requiredDuringInsert: false)
-          .withConverter<List<String>?>(
-              $BudgetsTable.$convertersharedAllMembersEvern);
-  static const VerificationMeta _isAbsoluteSpendingLimitMeta =
-      const VerificationMeta('isAbsoluteSpendingLimit');
-  @override
-  late final GeneratedColumn<bool> isAbsoluteSpendingLimit =
-      GeneratedColumn<bool>('is_absolute_spending_limit', aliasedName, false,
-          type: DriftSqlType.bool,
-          requiredDuringInsert: false,
-          defaultConstraints: GeneratedColumn.constraintIsAlways(
-              'CHECK ("is_absolute_spending_limit" IN (0, 1))'),
-          defaultValue: const Constant(false));
-  @override
-  List<GeneratedColumn> get $columns => [
-        budgetPk,
-        name,
-        amount,
-        colour,
-        startDate,
-        endDate,
-        walletFks,
-        categoryFks,
-        categoryFksExclude,
-        income,
-        archived,
-        addedTransactionsOnly,
-        periodLength,
-        reoccurrence,
-        dateCreated,
-        dateTimeModified,
-        pinned,
-        order,
-        walletFk,
-        budgetTransactionFilters,
-        memberTransactionFilters,
-        sharedKey,
-        sharedOwnerMember,
-        sharedDateUpdated,
-        sharedMembers,
-        sharedAllMembersEver,
-        isAbsoluteSpendingLimit
-      ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'budgets';
-  @override
-  VerificationContext validateIntegrity(Insertable<Budget> instance,
-      {bool isInserting = false}) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('budget_pk')) {
-      context.handle(_budgetPkMeta,
-          budgetPk.isAcceptableOrUnknown(data['budget_pk']!, _budgetPkMeta));
-    }
-    if (data.containsKey('name')) {
-      context.handle(
-          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
-    } else if (isInserting) {
-      context.missing(_nameMeta);
-    }
-    if (data.containsKey('amount')) {
-      context.handle(_amountMeta,
-          amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
-    } else if (isInserting) {
-      context.missing(_amountMeta);
-    }
-    if (data.containsKey('colour')) {
-      context.handle(_colourMeta,
-          colour.isAcceptableOrUnknown(data['colour']!, _colourMeta));
-    }
-    if (data.containsKey('start_date')) {
-      context.handle(_startDateMeta,
-          startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta));
-    } else if (isInserting) {
-      context.missing(_startDateMeta);
-    }
-    if (data.containsKey('end_date')) {
-      context.handle(_endDateMeta,
-          endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta));
-    } else if (isInserting) {
-      context.missing(_endDateMeta);
-    }
-    context.handle(_walletFksMeta, const VerificationResult.success());
-    context.handle(_categoryFksMeta, const VerificationResult.success());
-    context.handle(_categoryFksExcludeMeta, const VerificationResult.success());
-    if (data.containsKey('income')) {
-      context.handle(_incomeMeta,
-          income.isAcceptableOrUnknown(data['income']!, _incomeMeta));
-    }
-    if (data.containsKey('archived')) {
-      context.handle(_archivedMeta,
-          archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta));
-    }
-    if (data.containsKey('added_transactions_only')) {
-      context.handle(
-          _addedTransactionsOnlyMeta,
-          addedTransactionsOnly.isAcceptableOrUnknown(
-              data['added_transactions_only']!, _addedTransactionsOnlyMeta));
-    }
-    if (data.containsKey('period_length')) {
-      context.handle(
-          _periodLengthMeta,
-          periodLength.isAcceptableOrUnknown(
-              data['period_length']!, _periodLengthMeta));
-    } else if (isInserting) {
-      context.missing(_periodLengthMeta);
-    }
-    context.handle(_reoccurrenceMeta, const VerificationResult.success());
-    if (data.containsKey('date_created')) {
-      context.handle(
-          _dateCreatedMeta,
-          dateCreated.isAcceptableOrUnknown(
-              data['date_created']!, _dateCreatedMeta));
-    }
-    if (data.containsKey('date_time_modified')) {
-      context.handle(
-          _dateTimeModifiedMeta,
-          dateTimeModified.isAcceptableOrUnknown(
-              data['date_time_modified']!, _dateTimeModifiedMeta));
-    }
-    if (data.containsKey('pinned')) {
-      context.handle(_pinnedMeta,
-          pinned.isAcceptableOrUnknown(data['pinned']!, _pinnedMeta));
-    }
-    if (data.containsKey('order')) {
-      context.handle(
-          _orderMeta, order.isAcceptableOrUnknown(data['order']!, _orderMeta));
-    } else if (isInserting) {
-      context.missing(_orderMeta);
-    }
-    if (data.containsKey('wallet_fk')) {
-      context.handle(_walletFkMeta,
-          walletFk.isAcceptableOrUnknown(data['wallet_fk']!, _walletFkMeta));
-    }
-    context.handle(
-        _budgetTransactionFiltersMeta, const VerificationResult.success());
-    context.handle(
-        _memberTransactionFiltersMeta, const VerificationResult.success());
-    if (data.containsKey('shared_key')) {
-      context.handle(_sharedKeyMeta,
-          sharedKey.isAcceptableOrUnknown(data['shared_key']!, _sharedKeyMeta));
-    }
-    context.handle(_sharedOwnerMemberMeta, const VerificationResult.success());
-    if (data.containsKey('shared_date_updated')) {
-      context.handle(
-          _sharedDateUpdatedMeta,
-          sharedDateUpdated.isAcceptableOrUnknown(
-              data['shared_date_updated']!, _sharedDateUpdatedMeta));
-    }
-    context.handle(_sharedMembersMeta, const VerificationResult.success());
-    context.handle(
-        _sharedAllMembersEverMeta, const VerificationResult.success());
-    if (data.containsKey('is_absolute_spending_limit')) {
-      context.handle(
-          _isAbsoluteSpendingLimitMeta,
-          isAbsoluteSpendingLimit.isAcceptableOrUnknown(
-              data['is_absolute_spending_limit']!,
-              _isAbsoluteSpendingLimitMeta));
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {budgetPk};
-  @override
-  Budget map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Budget(
-      budgetPk: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}budget_pk'])!,
-      name: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
-      amount: attachedDatabase.typeMapping
-          .read(DriftSqlType.double, data['${effectivePrefix}amount'])!,
-      colour: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}colour']),
-      startDate: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}start_date'])!,
-      endDate: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}end_date'])!,
-      walletFks: $BudgetsTable.$converterwalletFksn.fromSql(attachedDatabase
-          .typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}wallet_fks'])),
-      categoryFks: $BudgetsTable.$convertercategoryFksn.fromSql(attachedDatabase
-          .typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}category_fks'])),
-      categoryFksExclude: $BudgetsTable.$convertercategoryFksExcluden.fromSql(
-          attachedDatabase.typeMapping.read(DriftSqlType.string,
-              data['${effectivePrefix}category_fks_exclude'])),
-      income: attachedDatabase.typeMapping
-          .read(DriftSqlType.bool, data['${effectivePrefix}income'])!,
-      archived: attachedDatabase.typeMapping
-          .read(DriftSqlType.bool, data['${effectivePrefix}archived'])!,
-      addedTransactionsOnly: attachedDatabase.typeMapping.read(
-          DriftSqlType.bool,
-          data['${effectivePrefix}added_transactions_only'])!,
-      periodLength: attachedDatabase.typeMapping
-          .read(DriftSqlType.int, data['${effectivePrefix}period_length'])!,
-      reoccurrence: $BudgetsTable.$converterreoccurrencen.fromSql(
-          attachedDatabase.typeMapping
-              .read(DriftSqlType.int, data['${effectivePrefix}reoccurrence'])),
-      dateCreated: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}date_created'])!,
-      dateTimeModified: attachedDatabase.typeMapping.read(
-          DriftSqlType.dateTime, data['${effectivePrefix}date_time_modified']),
-      pinned: attachedDatabase.typeMapping
-          .read(DriftSqlType.bool, data['${effectivePrefix}pinned'])!,
-      order: attachedDatabase.typeMapping
-          .read(DriftSqlType.int, data['${effectivePrefix}order'])!,
-      walletFk: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}wallet_fk'])!,
-      budgetTransactionFilters: $BudgetsTable
-          .$converterbudgetTransactionFiltersn
-          .fromSql(attachedDatabase.typeMapping.read(DriftSqlType.string,
-              data['${effectivePrefix}budget_transaction_filters'])),
-      memberTransactionFilters: $BudgetsTable
-          .$convertermemberTransactionFiltersn
-          .fromSql(attachedDatabase.typeMapping.read(DriftSqlType.string,
-              data['${effectivePrefix}member_transaction_filters'])),
-      sharedKey: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}shared_key']),
-      sharedOwnerMember: $BudgetsTable.$convertersharedOwnerMembern.fromSql(
-          attachedDatabase.typeMapping.read(
-              DriftSqlType.int, data['${effectivePrefix}shared_owner_member'])),
-      sharedDateUpdated: attachedDatabase.typeMapping.read(
-          DriftSqlType.dateTime, data['${effectivePrefix}shared_date_updated']),
-      sharedMembers: $BudgetsTable.$convertersharedMembersn.fromSql(
-          attachedDatabase.typeMapping.read(
-              DriftSqlType.string, data['${effectivePrefix}shared_members'])),
-      sharedAllMembersEver: $BudgetsTable.$convertersharedAllMembersEvern
-          .fromSql(attachedDatabase.typeMapping.read(DriftSqlType.string,
-              data['${effectivePrefix}shared_all_members_ever'])),
-      isAbsoluteSpendingLimit: attachedDatabase.typeMapping.read(
-          DriftSqlType.bool,
-          data['${effectivePrefix}is_absolute_spending_limit'])!,
-    );
-  }
-
-  @override
-  $BudgetsTable createAlias(String alias) {
-    return $BudgetsTable(attachedDatabase, alias);
-  }
-
-  static JsonTypeConverter2<List<String>, String, List<dynamic>>
-      $converterwalletFks = const StringListInColumnConverter();
-  static JsonTypeConverter2<List<String>?, String?, List<dynamic>?>
-      $converterwalletFksn = JsonTypeConverter2.asNullable($converterwalletFks);
-  static JsonTypeConverter2<List<String>, String, List<dynamic>>
-      $convertercategoryFks = const StringListInColumnConverter();
-  static JsonTypeConverter2<List<String>?, String?, List<dynamic>?>
-      $convertercategoryFksn =
-      JsonTypeConverter2.asNullable($convertercategoryFks);
-  static JsonTypeConverter2<List<String>, String, List<dynamic>>
-      $convertercategoryFksExclude = const StringListInColumnConverter();
-  static JsonTypeConverter2<List<String>?, String?, List<dynamic>?>
-      $convertercategoryFksExcluden =
-      JsonTypeConverter2.asNullable($convertercategoryFksExclude);
-  static JsonTypeConverter2<BudgetReoccurence, int, int>
-      $converterreoccurrence =
-      const EnumIndexConverter<BudgetReoccurence>(BudgetReoccurence.values);
-  static JsonTypeConverter2<BudgetReoccurence?, int?, int?>
-      $converterreoccurrencen =
-      JsonTypeConverter2.asNullable($converterreoccurrence);
-  static JsonTypeConverter2<List<BudgetTransactionFilters>, String,
-          List<dynamic>> $converterbudgetTransactionFilters =
-      const BudgetTransactionFiltersListInColumnConverter();
-  static JsonTypeConverter2<List<BudgetTransactionFilters>?, String?,
-          List<dynamic>?> $converterbudgetTransactionFiltersn =
-      JsonTypeConverter2.asNullable($converterbudgetTransactionFilters);
-  static JsonTypeConverter2<List<String>, String, List<dynamic>>
-      $convertermemberTransactionFilters = const StringListInColumnConverter();
-  static JsonTypeConverter2<List<String>?, String?, List<dynamic>?>
-      $convertermemberTransactionFiltersn =
-      JsonTypeConverter2.asNullable($convertermemberTransactionFilters);
-  static JsonTypeConverter2<SharedOwnerMember, int, int>
-      $convertersharedOwnerMember =
-      const EnumIndexConverter<SharedOwnerMember>(SharedOwnerMember.values);
-  static JsonTypeConverter2<SharedOwnerMember?, int?, int?>
-      $convertersharedOwnerMembern =
-      JsonTypeConverter2.asNullable($convertersharedOwnerMember);
-  static JsonTypeConverter2<List<String>, String, List<dynamic>>
-      $convertersharedMembers = const StringListInColumnConverter();
-  static JsonTypeConverter2<List<String>?, String?, List<dynamic>?>
-      $convertersharedMembersn =
-      JsonTypeConverter2.asNullable($convertersharedMembers);
-  static JsonTypeConverter2<List<String>, String, List<dynamic>>
-      $convertersharedAllMembersEver = const StringListInColumnConverter();
-  static JsonTypeConverter2<List<String>?, String?, List<dynamic>?>
-      $convertersharedAllMembersEvern =
-      JsonTypeConverter2.asNullable($convertersharedAllMembersEver);
-}
-
-class Budget extends DataClass implements Insertable<Budget> {
-  final String budgetPk;
-  final String name;
-  final double amount;
-  final String? colour;
-  final DateTime startDate;
-  final DateTime endDate;
-  final List<String>? walletFks;
-  final List<String>? categoryFks;
-  final List<String>? categoryFksExclude;
-  final bool income;
-  final bool archived;
-  final bool addedTransactionsOnly;
-  final int periodLength;
-  final BudgetReoccurence? reoccurrence;
-  final DateTime dateCreated;
-  final DateTime? dateTimeModified;
-  final bool pinned;
-  final int order;
-  final String walletFk;
-  final List<BudgetTransactionFilters>? budgetTransactionFilters;
-  final List<String>? memberTransactionFilters;
-  final String? sharedKey;
-  final SharedOwnerMember? sharedOwnerMember;
-  final DateTime? sharedDateUpdated;
-  final List<String>? sharedMembers;
-  final List<String>? sharedAllMembersEver;
-  final bool isAbsoluteSpendingLimit;
-  const Budget(
-      {required this.budgetPk,
-      required this.name,
-      required this.amount,
-      this.colour,
-      required this.startDate,
-      required this.endDate,
-      this.walletFks,
-      this.categoryFks,
-      this.categoryFksExclude,
-      required this.income,
-      required this.archived,
-      required this.addedTransactionsOnly,
-      required this.periodLength,
-      this.reoccurrence,
-      required this.dateCreated,
-      this.dateTimeModified,
-      required this.pinned,
-      required this.order,
-      required this.walletFk,
-      this.budgetTransactionFilters,
-      this.memberTransactionFilters,
-      this.sharedKey,
-      this.sharedOwnerMember,
-      this.sharedDateUpdated,
-      this.sharedMembers,
-      this.sharedAllMembersEver,
-      required this.isAbsoluteSpendingLimit});
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['budget_pk'] = Variable<String>(budgetPk);
-    map['name'] = Variable<String>(name);
-    map['amount'] = Variable<double>(amount);
-    if (!nullToAbsent || colour != null) {
-      map['colour'] = Variable<String>(colour);
-    }
-    map['start_date'] = Variable<DateTime>(startDate);
-    map['end_date'] = Variable<DateTime>(endDate);
-    if (!nullToAbsent || walletFks != null) {
-      map['wallet_fks'] =
-          Variable<String>($BudgetsTable.$converterwalletFksn.toSql(walletFks));
-    }
-    if (!nullToAbsent || categoryFks != null) {
-      map['category_fks'] = Variable<String>(
-          $BudgetsTable.$convertercategoryFksn.toSql(categoryFks));
-    }
-    if (!nullToAbsent || categoryFksExclude != null) {
-      map['category_fks_exclude'] = Variable<String>($BudgetsTable
-          .$convertercategoryFksExcluden
-          .toSql(categoryFksExclude));
-    }
-    map['income'] = Variable<bool>(income);
-    map['archived'] = Variable<bool>(archived);
-    map['added_transactions_only'] = Variable<bool>(addedTransactionsOnly);
-    map['period_length'] = Variable<int>(periodLength);
-    if (!nullToAbsent || reoccurrence != null) {
-      map['reoccurrence'] = Variable<int>(
-          $BudgetsTable.$converterreoccurrencen.toSql(reoccurrence));
-    }
-    map['date_created'] = Variable<DateTime>(dateCreated);
-    if (!nullToAbsent || dateTimeModified != null) {
-      map['date_time_modified'] = Variable<DateTime>(dateTimeModified);
-    }
-    map['pinned'] = Variable<bool>(pinned);
-    map['order'] = Variable<int>(order);
-    map['wallet_fk'] = Variable<String>(walletFk);
-    if (!nullToAbsent || budgetTransactionFilters != null) {
-      map['budget_transaction_filters'] = Variable<String>($BudgetsTable
-          .$converterbudgetTransactionFiltersn
-          .toSql(budgetTransactionFilters));
-    }
-    if (!nullToAbsent || memberTransactionFilters != null) {
-      map['member_transaction_filters'] = Variable<String>($BudgetsTable
-          .$convertermemberTransactionFiltersn
-          .toSql(memberTransactionFilters));
-    }
-    if (!nullToAbsent || sharedKey != null) {
-      map['shared_key'] = Variable<String>(sharedKey);
-    }
-    if (!nullToAbsent || sharedOwnerMember != null) {
-      map['shared_owner_member'] = Variable<int>(
-          $BudgetsTable.$convertersharedOwnerMembern.toSql(sharedOwnerMember));
-    }
-    if (!nullToAbsent || sharedDateUpdated != null) {
-      map['shared_date_updated'] = Variable<DateTime>(sharedDateUpdated);
-    }
-    if (!nullToAbsent || sharedMembers != null) {
-      map['shared_members'] = Variable<String>(
-          $BudgetsTable.$convertersharedMembersn.toSql(sharedMembers));
-    }
-    if (!nullToAbsent || sharedAllMembersEver != null) {
-      map['shared_all_members_ever'] = Variable<String>($BudgetsTable
-          .$convertersharedAllMembersEvern
-          .toSql(sharedAllMembersEver));
-    }
-    map['is_absolute_spending_limit'] = Variable<bool>(isAbsoluteSpendingLimit);
-    return map;
-  }
-
-  BudgetsCompanion toCompanion(bool nullToAbsent) {
-    return BudgetsCompanion(
-      budgetPk: Value(budgetPk),
-      name: Value(name),
-      amount: Value(amount),
-      colour:
-          colour == null && nullToAbsent ? const Value.absent() : Value(colour),
-      startDate: Value(startDate),
-      endDate: Value(endDate),
-      walletFks: walletFks == null && nullToAbsent
-          ? const Value.absent()
-          : Value(walletFks),
-      categoryFks: categoryFks == null && nullToAbsent
-          ? const Value.absent()
-          : Value(categoryFks),
-      categoryFksExclude: categoryFksExclude == null && nullToAbsent
-          ? const Value.absent()
-          : Value(categoryFksExclude),
-      income: Value(income),
-      archived: Value(archived),
-      addedTransactionsOnly: Value(addedTransactionsOnly),
-      periodLength: Value(periodLength),
-      reoccurrence: reoccurrence == null && nullToAbsent
-          ? const Value.absent()
-          : Value(reoccurrence),
-      dateCreated: Value(dateCreated),
-      dateTimeModified: dateTimeModified == null && nullToAbsent
-          ? const Value.absent()
-          : Value(dateTimeModified),
-      pinned: Value(pinned),
-      order: Value(order),
-      walletFk: Value(walletFk),
-      budgetTransactionFilters: budgetTransactionFilters == null && nullToAbsent
-          ? const Value.absent()
-          : Value(budgetTransactionFilters),
-      memberTransactionFilters: memberTransactionFilters == null && nullToAbsent
-          ? const Value.absent()
-          : Value(memberTransactionFilters),
-      sharedKey: sharedKey == null && nullToAbsent
-          ? const Value.absent()
-          : Value(sharedKey),
-      sharedOwnerMember: sharedOwnerMember == null && nullToAbsent
-          ? const Value.absent()
-          : Value(sharedOwnerMember),
-      sharedDateUpdated: sharedDateUpdated == null && nullToAbsent
-          ? const Value.absent()
-          : Value(sharedDateUpdated),
-      sharedMembers: sharedMembers == null && nullToAbsent
-          ? const Value.absent()
-          : Value(sharedMembers),
-      sharedAllMembersEver: sharedAllMembersEver == null && nullToAbsent
-          ? const Value.absent()
-          : Value(sharedAllMembersEver),
-      isAbsoluteSpendingLimit: Value(isAbsoluteSpendingLimit),
-    );
-  }
-
-  factory Budget.fromJson(Map<String, dynamic> json,
-      {ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Budget(
-      budgetPk: serializer.fromJson<String>(json['budgetPk']),
-      name: serializer.fromJson<String>(json['name']),
-      amount: serializer.fromJson<double>(json['amount']),
-      colour: serializer.fromJson<String?>(json['colour']),
-      startDate: serializer.fromJson<DateTime>(json['startDate']),
-      endDate: serializer.fromJson<DateTime>(json['endDate']),
-      walletFks: $BudgetsTable.$converterwalletFksn
-          .fromJson(serializer.fromJson<List<dynamic>?>(json['walletFks'])),
-      categoryFks: $BudgetsTable.$convertercategoryFksn
-          .fromJson(serializer.fromJson<List<dynamic>?>(json['categoryFks'])),
-      categoryFksExclude: $BudgetsTable.$convertercategoryFksExcluden.fromJson(
-          serializer.fromJson<List<dynamic>?>(json['categoryFksExclude'])),
-      income: serializer.fromJson<bool>(json['income']),
-      archived: serializer.fromJson<bool>(json['archived']),
-      addedTransactionsOnly:
-          serializer.fromJson<bool>(json['addedTransactionsOnly']),
-      periodLength: serializer.fromJson<int>(json['periodLength']),
-      reoccurrence: $BudgetsTable.$converterreoccurrencen
-          .fromJson(serializer.fromJson<int?>(json['reoccurrence'])),
-      dateCreated: serializer.fromJson<DateTime>(json['dateCreated']),
-      dateTimeModified:
-          serializer.fromJson<DateTime?>(json['dateTimeModified']),
-      pinned: serializer.fromJson<bool>(json['pinned']),
-      order: serializer.fromJson<int>(json['order']),
-      walletFk: serializer.fromJson<String>(json['walletFk']),
-      budgetTransactionFilters:
-          $BudgetsTable.$converterbudgetTransactionFiltersn.fromJson(serializer
-              .fromJson<List<dynamic>?>(json['budgetTransactionFilters'])),
-      memberTransactionFilters:
-          $BudgetsTable.$convertermemberTransactionFiltersn.fromJson(serializer
-              .fromJson<List<dynamic>?>(json['memberTransactionFilters'])),
-      sharedKey: serializer.fromJson<String?>(json['sharedKey']),
-      sharedOwnerMember: $BudgetsTable.$convertersharedOwnerMembern
-          .fromJson(serializer.fromJson<int?>(json['sharedOwnerMember'])),
-      sharedDateUpdated:
-          serializer.fromJson<DateTime?>(json['sharedDateUpdated']),
-      sharedMembers: $BudgetsTable.$convertersharedMembersn
-          .fromJson(serializer.fromJson<List<dynamic>?>(json['sharedMembers'])),
-      sharedAllMembersEver: $BudgetsTable.$convertersharedAllMembersEvern
-          .fromJson(serializer
-              .fromJson<List<dynamic>?>(json['sharedAllMembersEver'])),
-      isAbsoluteSpendingLimit:
-          serializer.fromJson<bool>(json['isAbsoluteSpendingLimit']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'budgetPk': serializer.toJson<String>(budgetPk),
-      'name': serializer.toJson<String>(name),
-      'amount': serializer.toJson<double>(amount),
-      'colour': serializer.toJson<String?>(colour),
-      'startDate': serializer.toJson<DateTime>(startDate),
-      'endDate': serializer.toJson<DateTime>(endDate),
-      'walletFks': serializer.toJson<List<dynamic>?>(
-          $BudgetsTable.$converterwalletFksn.toJson(walletFks)),
-      'categoryFks': serializer.toJson<List<dynamic>?>(
-          $BudgetsTable.$convertercategoryFksn.toJson(categoryFks)),
-      'categoryFksExclude': serializer.toJson<List<dynamic>?>($BudgetsTable
-          .$convertercategoryFksExcluden
-          .toJson(categoryFksExclude)),
-      'income': serializer.toJson<bool>(income),
-      'archived': serializer.toJson<bool>(archived),
-      'addedTransactionsOnly': serializer.toJson<bool>(addedTransactionsOnly),
-      'periodLength': serializer.toJson<int>(periodLength),
-      'reoccurrence': serializer.toJson<int?>(
-          $BudgetsTable.$converterreoccurrencen.toJson(reoccurrence)),
-      'dateCreated': serializer.toJson<DateTime>(dateCreated),
-      'dateTimeModified': serializer.toJson<DateTime?>(dateTimeModified),
-      'pinned': serializer.toJson<bool>(pinned),
-      'order': serializer.toJson<int>(order),
-      'walletFk': serializer.toJson<String>(walletFk),
-      'budgetTransactionFilters': serializer.toJson<List<dynamic>?>(
-          $BudgetsTable.$converterbudgetTransactionFiltersn
-              .toJson(budgetTransactionFilters)),
-      'memberTransactionFilters': serializer.toJson<List<dynamic>?>(
-          $BudgetsTable.$convertermemberTransactionFiltersn
-              .toJson(memberTransactionFilters)),
-      'sharedKey': serializer.toJson<String?>(sharedKey),
-      'sharedOwnerMember': serializer.toJson<int?>(
-          $BudgetsTable.$convertersharedOwnerMembern.toJson(sharedOwnerMember)),
-      'sharedDateUpdated': serializer.toJson<DateTime?>(sharedDateUpdated),
-      'sharedMembers': serializer.toJson<List<dynamic>?>(
-          $BudgetsTable.$convertersharedMembersn.toJson(sharedMembers)),
-      'sharedAllMembersEver': serializer.toJson<List<dynamic>?>($BudgetsTable
-          .$convertersharedAllMembersEvern
-          .toJson(sharedAllMembersEver)),
-      'isAbsoluteSpendingLimit':
-          serializer.toJson<bool>(isAbsoluteSpendingLimit),
-    };
-  }
-
-  Budget copyWith(
-          {String? budgetPk,
-          String? name,
-          double? amount,
-          Value<String?> colour = const Value.absent(),
-          DateTime? startDate,
-          DateTime? endDate,
-          Value<List<String>?> walletFks = const Value.absent(),
-          Value<List<String>?> categoryFks = const Value.absent(),
-          Value<List<String>?> categoryFksExclude = const Value.absent(),
-          bool? income,
-          bool? archived,
-          bool? addedTransactionsOnly,
-          int? periodLength,
-          Value<BudgetReoccurence?> reoccurrence = const Value.absent(),
-          DateTime? dateCreated,
-          Value<DateTime?> dateTimeModified = const Value.absent(),
-          bool? pinned,
-          int? order,
-          String? walletFk,
-          Value<List<BudgetTransactionFilters>?> budgetTransactionFilters =
-              const Value.absent(),
-          Value<List<String>?> memberTransactionFilters = const Value.absent(),
-          Value<String?> sharedKey = const Value.absent(),
-          Value<SharedOwnerMember?> sharedOwnerMember = const Value.absent(),
-          Value<DateTime?> sharedDateUpdated = const Value.absent(),
-          Value<List<String>?> sharedMembers = const Value.absent(),
-          Value<List<String>?> sharedAllMembersEver = const Value.absent(),
-          bool? isAbsoluteSpendingLimit}) =>
-      Budget(
-        budgetPk: budgetPk ?? this.budgetPk,
-        name: name ?? this.name,
-        amount: amount ?? this.amount,
-        colour: colour.present ? colour.value : this.colour,
-        startDate: startDate ?? this.startDate,
-        endDate: endDate ?? this.endDate,
-        walletFks: walletFks.present ? walletFks.value : this.walletFks,
-        categoryFks: categoryFks.present ? categoryFks.value : this.categoryFks,
-        categoryFksExclude: categoryFksExclude.present
-            ? categoryFksExclude.value
-            : this.categoryFksExclude,
-        income: income ?? this.income,
-        archived: archived ?? this.archived,
-        addedTransactionsOnly:
-            addedTransactionsOnly ?? this.addedTransactionsOnly,
-        periodLength: periodLength ?? this.periodLength,
-        reoccurrence:
-            reoccurrence.present ? reoccurrence.value : this.reoccurrence,
-        dateCreated: dateCreated ?? this.dateCreated,
-        dateTimeModified: dateTimeModified.present
-            ? dateTimeModified.value
-            : this.dateTimeModified,
-        pinned: pinned ?? this.pinned,
-        order: order ?? this.order,
-        walletFk: walletFk ?? this.walletFk,
-        budgetTransactionFilters: budgetTransactionFilters.present
-            ? budgetTransactionFilters.value
-            : this.budgetTransactionFilters,
-        memberTransactionFilters: memberTransactionFilters.present
-            ? memberTransactionFilters.value
-            : this.memberTransactionFilters,
-        sharedKey: sharedKey.present ? sharedKey.value : this.sharedKey,
-        sharedOwnerMember: sharedOwnerMember.present
-            ? sharedOwnerMember.value
-            : this.sharedOwnerMember,
-        sharedDateUpdated: sharedDateUpdated.present
-            ? sharedDateUpdated.value
-            : this.sharedDateUpdated,
-        sharedMembers:
-            sharedMembers.present ? sharedMembers.value : this.sharedMembers,
-        sharedAllMembersEver: sharedAllMembersEver.present
-            ? sharedAllMembersEver.value
-            : this.sharedAllMembersEver,
-        isAbsoluteSpendingLimit:
-            isAbsoluteSpendingLimit ?? this.isAbsoluteSpendingLimit,
-      );
-  Budget copyWithCompanion(BudgetsCompanion data) {
-    return Budget(
-      budgetPk: data.budgetPk.present ? data.budgetPk.value : this.budgetPk,
-      name: data.name.present ? data.name.value : this.name,
-      amount: data.amount.present ? data.amount.value : this.amount,
-      colour: data.colour.present ? data.colour.value : this.colour,
-      startDate: data.startDate.present ? data.startDate.value : this.startDate,
-      endDate: data.endDate.present ? data.endDate.value : this.endDate,
-      walletFks: data.walletFks.present ? data.walletFks.value : this.walletFks,
-      categoryFks:
-          data.categoryFks.present ? data.categoryFks.value : this.categoryFks,
-      categoryFksExclude: data.categoryFksExclude.present
-          ? data.categoryFksExclude.value
-          : this.categoryFksExclude,
-      income: data.income.present ? data.income.value : this.income,
-      archived: data.archived.present ? data.archived.value : this.archived,
-      addedTransactionsOnly: data.addedTransactionsOnly.present
-          ? data.addedTransactionsOnly.value
-          : this.addedTransactionsOnly,
-      periodLength: data.periodLength.present
-          ? data.periodLength.value
-          : this.periodLength,
-      reoccurrence: data.reoccurrence.present
-          ? data.reoccurrence.value
-          : this.reoccurrence,
-      dateCreated:
-          data.dateCreated.present ? data.dateCreated.value : this.dateCreated,
-      dateTimeModified: data.dateTimeModified.present
-          ? data.dateTimeModified.value
-          : this.dateTimeModified,
-      pinned: data.pinned.present ? data.pinned.value : this.pinned,
-      order: data.order.present ? data.order.value : this.order,
-      walletFk: data.walletFk.present ? data.walletFk.value : this.walletFk,
-      budgetTransactionFilters: data.budgetTransactionFilters.present
-          ? data.budgetTransactionFilters.value
-          : this.budgetTransactionFilters,
-      memberTransactionFilters: data.memberTransactionFilters.present
-          ? data.memberTransactionFilters.value
-          : this.memberTransactionFilters,
-      sharedKey: data.sharedKey.present ? data.sharedKey.value : this.sharedKey,
-      sharedOwnerMember: data.sharedOwnerMember.present
-          ? data.sharedOwnerMember.value
-          : this.sharedOwnerMember,
-      sharedDateUpdated: data.sharedDateUpdated.present
-          ? data.sharedDateUpdated.value
-          : this.sharedDateUpdated,
-      sharedMembers: data.sharedMembers.present
-          ? data.sharedMembers.value
-          : this.sharedMembers,
-      sharedAllMembersEver: data.sharedAllMembersEver.present
-          ? data.sharedAllMembersEver.value
-          : this.sharedAllMembersEver,
-      isAbsoluteSpendingLimit: data.isAbsoluteSpendingLimit.present
-          ? data.isAbsoluteSpendingLimit.value
-          : this.isAbsoluteSpendingLimit,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('Budget(')
-          ..write('budgetPk: $budgetPk, ')
-          ..write('name: $name, ')
-          ..write('amount: $amount, ')
-          ..write('colour: $colour, ')
-          ..write('startDate: $startDate, ')
-          ..write('endDate: $endDate, ')
-          ..write('walletFks: $walletFks, ')
-          ..write('categoryFks: $categoryFks, ')
-          ..write('categoryFksExclude: $categoryFksExclude, ')
-          ..write('income: $income, ')
-          ..write('archived: $archived, ')
-          ..write('addedTransactionsOnly: $addedTransactionsOnly, ')
-          ..write('periodLength: $periodLength, ')
-          ..write('reoccurrence: $reoccurrence, ')
-          ..write('dateCreated: $dateCreated, ')
-          ..write('dateTimeModified: $dateTimeModified, ')
-          ..write('pinned: $pinned, ')
-          ..write('order: $order, ')
-          ..write('walletFk: $walletFk, ')
-          ..write('budgetTransactionFilters: $budgetTransactionFilters, ')
-          ..write('memberTransactionFilters: $memberTransactionFilters, ')
-          ..write('sharedKey: $sharedKey, ')
-          ..write('sharedOwnerMember: $sharedOwnerMember, ')
-          ..write('sharedDateUpdated: $sharedDateUpdated, ')
-          ..write('sharedMembers: $sharedMembers, ')
-          ..write('sharedAllMembersEver: $sharedAllMembersEver, ')
-          ..write('isAbsoluteSpendingLimit: $isAbsoluteSpendingLimit')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hashAll([
-        budgetPk,
-        name,
-        amount,
-        colour,
-        startDate,
-        endDate,
-        walletFks,
-        categoryFks,
-        categoryFksExclude,
-        income,
-        archived,
-        addedTransactionsOnly,
-        periodLength,
-        reoccurrence,
-        dateCreated,
-        dateTimeModified,
-        pinned,
-        order,
-        walletFk,
-        budgetTransactionFilters,
-        memberTransactionFilters,
-        sharedKey,
-        sharedOwnerMember,
-        sharedDateUpdated,
-        sharedMembers,
-        sharedAllMembersEver,
-        isAbsoluteSpendingLimit
-      ]);
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is Budget &&
-          other.budgetPk == this.budgetPk &&
-          other.name == this.name &&
-          other.amount == this.amount &&
-          other.colour == this.colour &&
-          other.startDate == this.startDate &&
-          other.endDate == this.endDate &&
-          other.walletFks == this.walletFks &&
-          other.categoryFks == this.categoryFks &&
-          other.categoryFksExclude == this.categoryFksExclude &&
-          other.income == this.income &&
-          other.archived == this.archived &&
-          other.addedTransactionsOnly == this.addedTransactionsOnly &&
-          other.periodLength == this.periodLength &&
-          other.reoccurrence == this.reoccurrence &&
-          other.dateCreated == this.dateCreated &&
-          other.dateTimeModified == this.dateTimeModified &&
-          other.pinned == this.pinned &&
-          other.order == this.order &&
-          other.walletFk == this.walletFk &&
-          other.budgetTransactionFilters == this.budgetTransactionFilters &&
-          other.memberTransactionFilters == this.memberTransactionFilters &&
-          other.sharedKey == this.sharedKey &&
-          other.sharedOwnerMember == this.sharedOwnerMember &&
-          other.sharedDateUpdated == this.sharedDateUpdated &&
-          other.sharedMembers == this.sharedMembers &&
-          other.sharedAllMembersEver == this.sharedAllMembersEver &&
-          other.isAbsoluteSpendingLimit == this.isAbsoluteSpendingLimit);
-}
-
-class BudgetsCompanion extends UpdateCompanion<Budget> {
-  final Value<String> budgetPk;
-  final Value<String> name;
-  final Value<double> amount;
-  final Value<String?> colour;
-  final Value<DateTime> startDate;
-  final Value<DateTime> endDate;
-  final Value<List<String>?> walletFks;
-  final Value<List<String>?> categoryFks;
-  final Value<List<String>?> categoryFksExclude;
-  final Value<bool> income;
-  final Value<bool> archived;
-  final Value<bool> addedTransactionsOnly;
-  final Value<int> periodLength;
-  final Value<BudgetReoccurence?> reoccurrence;
-  final Value<DateTime> dateCreated;
-  final Value<DateTime?> dateTimeModified;
-  final Value<bool> pinned;
-  final Value<int> order;
-  final Value<String> walletFk;
-  final Value<List<BudgetTransactionFilters>?> budgetTransactionFilters;
-  final Value<List<String>?> memberTransactionFilters;
-  final Value<String?> sharedKey;
-  final Value<SharedOwnerMember?> sharedOwnerMember;
-  final Value<DateTime?> sharedDateUpdated;
-  final Value<List<String>?> sharedMembers;
-  final Value<List<String>?> sharedAllMembersEver;
-  final Value<bool> isAbsoluteSpendingLimit;
-  final Value<int> rowid;
-  const BudgetsCompanion({
-    this.budgetPk = const Value.absent(),
-    this.name = const Value.absent(),
-    this.amount = const Value.absent(),
-    this.colour = const Value.absent(),
-    this.startDate = const Value.absent(),
-    this.endDate = const Value.absent(),
-    this.walletFks = const Value.absent(),
-    this.categoryFks = const Value.absent(),
-    this.categoryFksExclude = const Value.absent(),
-    this.income = const Value.absent(),
-    this.archived = const Value.absent(),
-    this.addedTransactionsOnly = const Value.absent(),
-    this.periodLength = const Value.absent(),
-    this.reoccurrence = const Value.absent(),
-    this.dateCreated = const Value.absent(),
-    this.dateTimeModified = const Value.absent(),
-    this.pinned = const Value.absent(),
-    this.order = const Value.absent(),
-    this.walletFk = const Value.absent(),
-    this.budgetTransactionFilters = const Value.absent(),
-    this.memberTransactionFilters = const Value.absent(),
-    this.sharedKey = const Value.absent(),
-    this.sharedOwnerMember = const Value.absent(),
-    this.sharedDateUpdated = const Value.absent(),
-    this.sharedMembers = const Value.absent(),
-    this.sharedAllMembersEver = const Value.absent(),
-    this.isAbsoluteSpendingLimit = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  BudgetsCompanion.insert({
-    this.budgetPk = const Value.absent(),
-    required String name,
-    required double amount,
-    this.colour = const Value.absent(),
-    required DateTime startDate,
-    required DateTime endDate,
-    this.walletFks = const Value.absent(),
-    this.categoryFks = const Value.absent(),
-    this.categoryFksExclude = const Value.absent(),
-    this.income = const Value.absent(),
-    this.archived = const Value.absent(),
-    this.addedTransactionsOnly = const Value.absent(),
-    required int periodLength,
-    this.reoccurrence = const Value.absent(),
-    this.dateCreated = const Value.absent(),
-    this.dateTimeModified = const Value.absent(),
-    this.pinned = const Value.absent(),
-    required int order,
-    this.walletFk = const Value.absent(),
-    this.budgetTransactionFilters = const Value.absent(),
-    this.memberTransactionFilters = const Value.absent(),
-    this.sharedKey = const Value.absent(),
-    this.sharedOwnerMember = const Value.absent(),
-    this.sharedDateUpdated = const Value.absent(),
-    this.sharedMembers = const Value.absent(),
-    this.sharedAllMembersEver = const Value.absent(),
-    this.isAbsoluteSpendingLimit = const Value.absent(),
-    this.rowid = const Value.absent(),
-  })  : name = Value(name),
-        amount = Value(amount),
-        startDate = Value(startDate),
-        endDate = Value(endDate),
-        periodLength = Value(periodLength),
-        order = Value(order);
-  static Insertable<Budget> custom({
-    Expression<String>? budgetPk,
-    Expression<String>? name,
-    Expression<double>? amount,
-    Expression<String>? colour,
-    Expression<DateTime>? startDate,
-    Expression<DateTime>? endDate,
-    Expression<String>? walletFks,
-    Expression<String>? categoryFks,
-    Expression<String>? categoryFksExclude,
-    Expression<bool>? income,
-    Expression<bool>? archived,
-    Expression<bool>? addedTransactionsOnly,
-    Expression<int>? periodLength,
-    Expression<int>? reoccurrence,
-    Expression<DateTime>? dateCreated,
-    Expression<DateTime>? dateTimeModified,
-    Expression<bool>? pinned,
-    Expression<int>? order,
-    Expression<String>? walletFk,
-    Expression<String>? budgetTransactionFilters,
-    Expression<String>? memberTransactionFilters,
-    Expression<String>? sharedKey,
-    Expression<int>? sharedOwnerMember,
-    Expression<DateTime>? sharedDateUpdated,
-    Expression<String>? sharedMembers,
-    Expression<String>? sharedAllMembersEver,
-    Expression<bool>? isAbsoluteSpendingLimit,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (budgetPk != null) 'budget_pk': budgetPk,
-      if (name != null) 'name': name,
-      if (amount != null) 'amount': amount,
-      if (colour != null) 'colour': colour,
-      if (startDate != null) 'start_date': startDate,
-      if (endDate != null) 'end_date': endDate,
-      if (walletFks != null) 'wallet_fks': walletFks,
-      if (categoryFks != null) 'category_fks': categoryFks,
-      if (categoryFksExclude != null)
-        'category_fks_exclude': categoryFksExclude,
-      if (income != null) 'income': income,
-      if (archived != null) 'archived': archived,
-      if (addedTransactionsOnly != null)
-        'added_transactions_only': addedTransactionsOnly,
-      if (periodLength != null) 'period_length': periodLength,
-      if (reoccurrence != null) 'reoccurrence': reoccurrence,
-      if (dateCreated != null) 'date_created': dateCreated,
-      if (dateTimeModified != null) 'date_time_modified': dateTimeModified,
-      if (pinned != null) 'pinned': pinned,
-      if (order != null) 'order': order,
-      if (walletFk != null) 'wallet_fk': walletFk,
-      if (budgetTransactionFilters != null)
-        'budget_transaction_filters': budgetTransactionFilters,
-      if (memberTransactionFilters != null)
-        'member_transaction_filters': memberTransactionFilters,
-      if (sharedKey != null) 'shared_key': sharedKey,
-      if (sharedOwnerMember != null) 'shared_owner_member': sharedOwnerMember,
-      if (sharedDateUpdated != null) 'shared_date_updated': sharedDateUpdated,
-      if (sharedMembers != null) 'shared_members': sharedMembers,
-      if (sharedAllMembersEver != null)
-        'shared_all_members_ever': sharedAllMembersEver,
-      if (isAbsoluteSpendingLimit != null)
-        'is_absolute_spending_limit': isAbsoluteSpendingLimit,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  BudgetsCompanion copyWith(
-      {Value<String>? budgetPk,
-      Value<String>? name,
-      Value<double>? amount,
-      Value<String?>? colour,
-      Value<DateTime>? startDate,
-      Value<DateTime>? endDate,
-      Value<List<String>?>? walletFks,
-      Value<List<String>?>? categoryFks,
-      Value<List<String>?>? categoryFksExclude,
-      Value<bool>? income,
-      Value<bool>? archived,
-      Value<bool>? addedTransactionsOnly,
-      Value<int>? periodLength,
-      Value<BudgetReoccurence?>? reoccurrence,
-      Value<DateTime>? dateCreated,
-      Value<DateTime?>? dateTimeModified,
-      Value<bool>? pinned,
-      Value<int>? order,
-      Value<String>? walletFk,
-      Value<List<BudgetTransactionFilters>?>? budgetTransactionFilters,
-      Value<List<String>?>? memberTransactionFilters,
-      Value<String?>? sharedKey,
-      Value<SharedOwnerMember?>? sharedOwnerMember,
-      Value<DateTime?>? sharedDateUpdated,
-      Value<List<String>?>? sharedMembers,
-      Value<List<String>?>? sharedAllMembersEver,
-      Value<bool>? isAbsoluteSpendingLimit,
-      Value<int>? rowid}) {
-    return BudgetsCompanion(
-      budgetPk: budgetPk ?? this.budgetPk,
-      name: name ?? this.name,
-      amount: amount ?? this.amount,
-      colour: colour ?? this.colour,
-      startDate: startDate ?? this.startDate,
-      endDate: endDate ?? this.endDate,
-      walletFks: walletFks ?? this.walletFks,
-      categoryFks: categoryFks ?? this.categoryFks,
-      categoryFksExclude: categoryFksExclude ?? this.categoryFksExclude,
-      income: income ?? this.income,
-      archived: archived ?? this.archived,
-      addedTransactionsOnly:
-          addedTransactionsOnly ?? this.addedTransactionsOnly,
-      periodLength: periodLength ?? this.periodLength,
-      reoccurrence: reoccurrence ?? this.reoccurrence,
-      dateCreated: dateCreated ?? this.dateCreated,
-      dateTimeModified: dateTimeModified ?? this.dateTimeModified,
-      pinned: pinned ?? this.pinned,
-      order: order ?? this.order,
-      walletFk: walletFk ?? this.walletFk,
-      budgetTransactionFilters:
-          budgetTransactionFilters ?? this.budgetTransactionFilters,
-      memberTransactionFilters:
-          memberTransactionFilters ?? this.memberTransactionFilters,
-      sharedKey: sharedKey ?? this.sharedKey,
-      sharedOwnerMember: sharedOwnerMember ?? this.sharedOwnerMember,
-      sharedDateUpdated: sharedDateUpdated ?? this.sharedDateUpdated,
-      sharedMembers: sharedMembers ?? this.sharedMembers,
-      sharedAllMembersEver: sharedAllMembersEver ?? this.sharedAllMembersEver,
-      isAbsoluteSpendingLimit:
-          isAbsoluteSpendingLimit ?? this.isAbsoluteSpendingLimit,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (budgetPk.present) {
-      map['budget_pk'] = Variable<String>(budgetPk.value);
-    }
-    if (name.present) {
-      map['name'] = Variable<String>(name.value);
-    }
-    if (amount.present) {
-      map['amount'] = Variable<double>(amount.value);
-    }
-    if (colour.present) {
-      map['colour'] = Variable<String>(colour.value);
-    }
-    if (startDate.present) {
-      map['start_date'] = Variable<DateTime>(startDate.value);
-    }
-    if (endDate.present) {
-      map['end_date'] = Variable<DateTime>(endDate.value);
-    }
-    if (walletFks.present) {
-      map['wallet_fks'] = Variable<String>(
-          $BudgetsTable.$converterwalletFksn.toSql(walletFks.value));
-    }
-    if (categoryFks.present) {
-      map['category_fks'] = Variable<String>(
-          $BudgetsTable.$convertercategoryFksn.toSql(categoryFks.value));
-    }
-    if (categoryFksExclude.present) {
-      map['category_fks_exclude'] = Variable<String>($BudgetsTable
-          .$convertercategoryFksExcluden
-          .toSql(categoryFksExclude.value));
-    }
-    if (income.present) {
-      map['income'] = Variable<bool>(income.value);
-    }
-    if (archived.present) {
-      map['archived'] = Variable<bool>(archived.value);
-    }
-    if (addedTransactionsOnly.present) {
-      map['added_transactions_only'] =
-          Variable<bool>(addedTransactionsOnly.value);
-    }
-    if (periodLength.present) {
-      map['period_length'] = Variable<int>(periodLength.value);
-    }
-    if (reoccurrence.present) {
-      map['reoccurrence'] = Variable<int>(
-          $BudgetsTable.$converterreoccurrencen.toSql(reoccurrence.value));
-    }
-    if (dateCreated.present) {
-      map['date_created'] = Variable<DateTime>(dateCreated.value);
-    }
-    if (dateTimeModified.present) {
-      map['date_time_modified'] = Variable<DateTime>(dateTimeModified.value);
-    }
-    if (pinned.present) {
-      map['pinned'] = Variable<bool>(pinned.value);
-    }
-    if (order.present) {
-      map['order'] = Variable<int>(order.value);
-    }
-    if (walletFk.present) {
-      map['wallet_fk'] = Variable<String>(walletFk.value);
-    }
-    if (budgetTransactionFilters.present) {
-      map['budget_transaction_filters'] = Variable<String>($BudgetsTable
-          .$converterbudgetTransactionFiltersn
-          .toSql(budgetTransactionFilters.value));
-    }
-    if (memberTransactionFilters.present) {
-      map['member_transaction_filters'] = Variable<String>($BudgetsTable
-          .$convertermemberTransactionFiltersn
-          .toSql(memberTransactionFilters.value));
-    }
-    if (sharedKey.present) {
-      map['shared_key'] = Variable<String>(sharedKey.value);
-    }
-    if (sharedOwnerMember.present) {
-      map['shared_owner_member'] = Variable<int>($BudgetsTable
-          .$convertersharedOwnerMembern
-          .toSql(sharedOwnerMember.value));
-    }
-    if (sharedDateUpdated.present) {
-      map['shared_date_updated'] = Variable<DateTime>(sharedDateUpdated.value);
-    }
-    if (sharedMembers.present) {
-      map['shared_members'] = Variable<String>(
-          $BudgetsTable.$convertersharedMembersn.toSql(sharedMembers.value));
-    }
-    if (sharedAllMembersEver.present) {
-      map['shared_all_members_ever'] = Variable<String>($BudgetsTable
-          .$convertersharedAllMembersEvern
-          .toSql(sharedAllMembersEver.value));
-    }
-    if (isAbsoluteSpendingLimit.present) {
-      map['is_absolute_spending_limit'] =
-          Variable<bool>(isAbsoluteSpendingLimit.value);
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('BudgetsCompanion(')
-          ..write('budgetPk: $budgetPk, ')
-          ..write('name: $name, ')
-          ..write('amount: $amount, ')
-          ..write('colour: $colour, ')
-          ..write('startDate: $startDate, ')
-          ..write('endDate: $endDate, ')
-          ..write('walletFks: $walletFks, ')
-          ..write('categoryFks: $categoryFks, ')
-          ..write('categoryFksExclude: $categoryFksExclude, ')
-          ..write('income: $income, ')
-          ..write('archived: $archived, ')
-          ..write('addedTransactionsOnly: $addedTransactionsOnly, ')
-          ..write('periodLength: $periodLength, ')
-          ..write('reoccurrence: $reoccurrence, ')
-          ..write('dateCreated: $dateCreated, ')
-          ..write('dateTimeModified: $dateTimeModified, ')
-          ..write('pinned: $pinned, ')
-          ..write('order: $order, ')
-          ..write('walletFk: $walletFk, ')
-          ..write('budgetTransactionFilters: $budgetTransactionFilters, ')
-          ..write('memberTransactionFilters: $memberTransactionFilters, ')
-          ..write('sharedKey: $sharedKey, ')
-          ..write('sharedOwnerMember: $sharedOwnerMember, ')
-          ..write('sharedDateUpdated: $sharedDateUpdated, ')
-          ..write('sharedMembers: $sharedMembers, ')
-          ..write('sharedAllMembersEver: $sharedAllMembersEver, ')
-          ..write('isAbsoluteSpendingLimit: $isAbsoluteSpendingLimit, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class $CategoryBudgetLimitsTable extends CategoryBudgetLimits
-    with TableInfo<$CategoryBudgetLimitsTable, CategoryBudgetLimit> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $CategoryBudgetLimitsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _categoryLimitPkMeta =
-      const VerificationMeta('categoryLimitPk');
-  @override
-  late final GeneratedColumn<String> categoryLimitPk = GeneratedColumn<String>(
-      'category_limit_pk', aliasedName, false,
-      type: DriftSqlType.string,
-      requiredDuringInsert: false,
-      clientDefault: () => uuid.v4());
-  static const VerificationMeta _categoryFkMeta =
-      const VerificationMeta('categoryFk');
-  @override
-  late final GeneratedColumn<String> categoryFk = GeneratedColumn<String>(
-      'category_fk', aliasedName, false,
-      type: DriftSqlType.string,
-      requiredDuringInsert: true,
-      defaultConstraints: GeneratedColumn.constraintIsAlways(
-          'REFERENCES categories (category_pk)'));
-  static const VerificationMeta _budgetFkMeta =
-      const VerificationMeta('budgetFk');
-  @override
-  late final GeneratedColumn<String> budgetFk = GeneratedColumn<String>(
-      'budget_fk', aliasedName, false,
-      type: DriftSqlType.string,
-      requiredDuringInsert: true,
-      defaultConstraints:
-          GeneratedColumn.constraintIsAlways('REFERENCES budgets (budget_pk)'));
-  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
-  @override
-  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
-      'amount', aliasedName, false,
-      type: DriftSqlType.double, requiredDuringInsert: true);
-  static const VerificationMeta _dateTimeModifiedMeta =
-      const VerificationMeta('dateTimeModified');
-  @override
-  late final GeneratedColumn<DateTime> dateTimeModified =
-      GeneratedColumn<DateTime>('date_time_modified', aliasedName, true,
-          type: DriftSqlType.dateTime,
-          requiredDuringInsert: false,
-          defaultValue: Constant(DateTime.now()));
-  static const VerificationMeta _walletFkMeta =
-      const VerificationMeta('walletFk');
-  @override
-  late final GeneratedColumn<String> walletFk = GeneratedColumn<String>(
-      'wallet_fk', aliasedName, false,
-      type: DriftSqlType.string,
-      requiredDuringInsert: false,
-      defaultConstraints:
-          GeneratedColumn.constraintIsAlways('REFERENCES wallets (wallet_pk)'),
-      defaultValue: const Constant("0"));
-  @override
-  List<GeneratedColumn> get $columns => [
-        categoryLimitPk,
-        categoryFk,
-        budgetFk,
-        amount,
-        dateTimeModified,
-        walletFk
-      ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'category_budget_limits';
-  @override
-  VerificationContext validateIntegrity(
-      Insertable<CategoryBudgetLimit> instance,
-      {bool isInserting = false}) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('category_limit_pk')) {
-      context.handle(
-          _categoryLimitPkMeta,
-          categoryLimitPk.isAcceptableOrUnknown(
-              data['category_limit_pk']!, _categoryLimitPkMeta));
-    }
-    if (data.containsKey('category_fk')) {
-      context.handle(
-          _categoryFkMeta,
-          categoryFk.isAcceptableOrUnknown(
-              data['category_fk']!, _categoryFkMeta));
-    } else if (isInserting) {
-      context.missing(_categoryFkMeta);
-    }
-    if (data.containsKey('budget_fk')) {
-      context.handle(_budgetFkMeta,
-          budgetFk.isAcceptableOrUnknown(data['budget_fk']!, _budgetFkMeta));
-    } else if (isInserting) {
-      context.missing(_budgetFkMeta);
-    }
-    if (data.containsKey('amount')) {
-      context.handle(_amountMeta,
-          amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
-    } else if (isInserting) {
-      context.missing(_amountMeta);
-    }
-    if (data.containsKey('date_time_modified')) {
-      context.handle(
-          _dateTimeModifiedMeta,
-          dateTimeModified.isAcceptableOrUnknown(
-              data['date_time_modified']!, _dateTimeModifiedMeta));
-    }
-    if (data.containsKey('wallet_fk')) {
-      context.handle(_walletFkMeta,
-          walletFk.isAcceptableOrUnknown(data['wallet_fk']!, _walletFkMeta));
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {categoryLimitPk};
-  @override
-  CategoryBudgetLimit map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return CategoryBudgetLimit(
-      categoryLimitPk: attachedDatabase.typeMapping.read(
-          DriftSqlType.string, data['${effectivePrefix}category_limit_pk'])!,
-      categoryFk: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}category_fk'])!,
-      budgetFk: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}budget_fk'])!,
-      amount: attachedDatabase.typeMapping
-          .read(DriftSqlType.double, data['${effectivePrefix}amount'])!,
-      dateTimeModified: attachedDatabase.typeMapping.read(
-          DriftSqlType.dateTime, data['${effectivePrefix}date_time_modified']),
-      walletFk: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}wallet_fk'])!,
-    );
-  }
-
-  @override
-  $CategoryBudgetLimitsTable createAlias(String alias) {
-    return $CategoryBudgetLimitsTable(attachedDatabase, alias);
-  }
-}
-
-class CategoryBudgetLimit extends DataClass
-    implements Insertable<CategoryBudgetLimit> {
-  final String categoryLimitPk;
-  final String categoryFk;
-  final String budgetFk;
-  final double amount;
-  final DateTime? dateTimeModified;
-  final String walletFk;
-  const CategoryBudgetLimit(
-      {required this.categoryLimitPk,
-      required this.categoryFk,
-      required this.budgetFk,
-      required this.amount,
-      this.dateTimeModified,
-      required this.walletFk});
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['category_limit_pk'] = Variable<String>(categoryLimitPk);
-    map['category_fk'] = Variable<String>(categoryFk);
-    map['budget_fk'] = Variable<String>(budgetFk);
-    map['amount'] = Variable<double>(amount);
-    if (!nullToAbsent || dateTimeModified != null) {
-      map['date_time_modified'] = Variable<DateTime>(dateTimeModified);
-    }
-    map['wallet_fk'] = Variable<String>(walletFk);
-    return map;
-  }
-
-  CategoryBudgetLimitsCompanion toCompanion(bool nullToAbsent) {
-    return CategoryBudgetLimitsCompanion(
-      categoryLimitPk: Value(categoryLimitPk),
-      categoryFk: Value(categoryFk),
-      budgetFk: Value(budgetFk),
-      amount: Value(amount),
-      dateTimeModified: dateTimeModified == null && nullToAbsent
-          ? const Value.absent()
-          : Value(dateTimeModified),
-      walletFk: Value(walletFk),
-    );
-  }
-
-  factory CategoryBudgetLimit.fromJson(Map<String, dynamic> json,
-      {ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return CategoryBudgetLimit(
-      categoryLimitPk: serializer.fromJson<String>(json['categoryLimitPk']),
-      categoryFk: serializer.fromJson<String>(json['categoryFk']),
-      budgetFk: serializer.fromJson<String>(json['budgetFk']),
-      amount: serializer.fromJson<double>(json['amount']),
-      dateTimeModified:
-          serializer.fromJson<DateTime?>(json['dateTimeModified']),
-      walletFk: serializer.fromJson<String>(json['walletFk']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'categoryLimitPk': serializer.toJson<String>(categoryLimitPk),
-      'categoryFk': serializer.toJson<String>(categoryFk),
-      'budgetFk': serializer.toJson<String>(budgetFk),
-      'amount': serializer.toJson<double>(amount),
-      'dateTimeModified': serializer.toJson<DateTime?>(dateTimeModified),
-      'walletFk': serializer.toJson<String>(walletFk),
-    };
-  }
-
-  CategoryBudgetLimit copyWith(
-          {String? categoryLimitPk,
-          String? categoryFk,
-          String? budgetFk,
-          double? amount,
-          Value<DateTime?> dateTimeModified = const Value.absent(),
-          String? walletFk}) =>
-      CategoryBudgetLimit(
-        categoryLimitPk: categoryLimitPk ?? this.categoryLimitPk,
-        categoryFk: categoryFk ?? this.categoryFk,
-        budgetFk: budgetFk ?? this.budgetFk,
-        amount: amount ?? this.amount,
-        dateTimeModified: dateTimeModified.present
-            ? dateTimeModified.value
-            : this.dateTimeModified,
-        walletFk: walletFk ?? this.walletFk,
-      );
-  CategoryBudgetLimit copyWithCompanion(CategoryBudgetLimitsCompanion data) {
-    return CategoryBudgetLimit(
-      categoryLimitPk: data.categoryLimitPk.present
-          ? data.categoryLimitPk.value
-          : this.categoryLimitPk,
-      categoryFk:
-          data.categoryFk.present ? data.categoryFk.value : this.categoryFk,
-      budgetFk: data.budgetFk.present ? data.budgetFk.value : this.budgetFk,
-      amount: data.amount.present ? data.amount.value : this.amount,
-      dateTimeModified: data.dateTimeModified.present
-          ? data.dateTimeModified.value
-          : this.dateTimeModified,
-      walletFk: data.walletFk.present ? data.walletFk.value : this.walletFk,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('CategoryBudgetLimit(')
-          ..write('categoryLimitPk: $categoryLimitPk, ')
-          ..write('categoryFk: $categoryFk, ')
-          ..write('budgetFk: $budgetFk, ')
-          ..write('amount: $amount, ')
-          ..write('dateTimeModified: $dateTimeModified, ')
-          ..write('walletFk: $walletFk')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(categoryLimitPk, categoryFk, budgetFk, amount,
-      dateTimeModified, walletFk);
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is CategoryBudgetLimit &&
-          other.categoryLimitPk == this.categoryLimitPk &&
-          other.categoryFk == this.categoryFk &&
-          other.budgetFk == this.budgetFk &&
-          other.amount == this.amount &&
-          other.dateTimeModified == this.dateTimeModified &&
-          other.walletFk == this.walletFk);
-}
-
-class CategoryBudgetLimitsCompanion
-    extends UpdateCompanion<CategoryBudgetLimit> {
-  final Value<String> categoryLimitPk;
-  final Value<String> categoryFk;
-  final Value<String> budgetFk;
-  final Value<double> amount;
-  final Value<DateTime?> dateTimeModified;
-  final Value<String> walletFk;
-  final Value<int> rowid;
-  const CategoryBudgetLimitsCompanion({
-    this.categoryLimitPk = const Value.absent(),
-    this.categoryFk = const Value.absent(),
-    this.budgetFk = const Value.absent(),
-    this.amount = const Value.absent(),
-    this.dateTimeModified = const Value.absent(),
-    this.walletFk = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  CategoryBudgetLimitsCompanion.insert({
-    this.categoryLimitPk = const Value.absent(),
-    required String categoryFk,
-    required String budgetFk,
-    required double amount,
-    this.dateTimeModified = const Value.absent(),
-    this.walletFk = const Value.absent(),
-    this.rowid = const Value.absent(),
-  })  : categoryFk = Value(categoryFk),
-        budgetFk = Value(budgetFk),
-        amount = Value(amount);
-  static Insertable<CategoryBudgetLimit> custom({
-    Expression<String>? categoryLimitPk,
-    Expression<String>? categoryFk,
-    Expression<String>? budgetFk,
-    Expression<double>? amount,
-    Expression<DateTime>? dateTimeModified,
-    Expression<String>? walletFk,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (categoryLimitPk != null) 'category_limit_pk': categoryLimitPk,
-      if (categoryFk != null) 'category_fk': categoryFk,
-      if (budgetFk != null) 'budget_fk': budgetFk,
-      if (amount != null) 'amount': amount,
-      if (dateTimeModified != null) 'date_time_modified': dateTimeModified,
-      if (walletFk != null) 'wallet_fk': walletFk,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  CategoryBudgetLimitsCompanion copyWith(
-      {Value<String>? categoryLimitPk,
-      Value<String>? categoryFk,
-      Value<String>? budgetFk,
-      Value<double>? amount,
-      Value<DateTime?>? dateTimeModified,
-      Value<String>? walletFk,
-      Value<int>? rowid}) {
-    return CategoryBudgetLimitsCompanion(
-      categoryLimitPk: categoryLimitPk ?? this.categoryLimitPk,
-      categoryFk: categoryFk ?? this.categoryFk,
-      budgetFk: budgetFk ?? this.budgetFk,
-      amount: amount ?? this.amount,
-      dateTimeModified: dateTimeModified ?? this.dateTimeModified,
-      walletFk: walletFk ?? this.walletFk,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (categoryLimitPk.present) {
-      map['category_limit_pk'] = Variable<String>(categoryLimitPk.value);
-    }
-    if (categoryFk.present) {
-      map['category_fk'] = Variable<String>(categoryFk.value);
-    }
-    if (budgetFk.present) {
-      map['budget_fk'] = Variable<String>(budgetFk.value);
-    }
-    if (amount.present) {
-      map['amount'] = Variable<double>(amount.value);
-    }
-    if (dateTimeModified.present) {
-      map['date_time_modified'] = Variable<DateTime>(dateTimeModified.value);
-    }
-    if (walletFk.present) {
-      map['wallet_fk'] = Variable<String>(walletFk.value);
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('CategoryBudgetLimitsCompanion(')
-          ..write('categoryLimitPk: $categoryLimitPk, ')
-          ..write('categoryFk: $categoryFk, ')
-          ..write('budgetFk: $budgetFk, ')
-          ..write('amount: $amount, ')
-          ..write('dateTimeModified: $dateTimeModified, ')
-          ..write('walletFk: $walletFk, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class $AssociatedTitlesTable extends AssociatedTitles
-    with TableInfo<$AssociatedTitlesTable, TransactionAssociatedTitle> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $AssociatedTitlesTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _associatedTitlePkMeta =
-      const VerificationMeta('associatedTitlePk');
-  @override
-  late final GeneratedColumn<String> associatedTitlePk =
-      GeneratedColumn<String>('associated_title_pk', aliasedName, false,
-          type: DriftSqlType.string,
-          requiredDuringInsert: false,
-          clientDefault: () => uuid.v4());
-  static const VerificationMeta _categoryFkMeta =
-      const VerificationMeta('categoryFk');
-  @override
-  late final GeneratedColumn<String> categoryFk = GeneratedColumn<String>(
-      'category_fk', aliasedName, false,
-      type: DriftSqlType.string,
-      requiredDuringInsert: true,
-      defaultConstraints: GeneratedColumn.constraintIsAlways(
-          'REFERENCES categories (category_pk)'));
-  static const VerificationMeta _titleMeta = const VerificationMeta('title');
-  @override
-  late final GeneratedColumn<String> title = GeneratedColumn<String>(
-      'title', aliasedName, false,
-      additionalChecks: GeneratedColumn.checkTextLength(),
-      type: DriftSqlType.string,
-      requiredDuringInsert: true);
-  static const VerificationMeta _dateCreatedMeta =
-      const VerificationMeta('dateCreated');
-  @override
-  late final GeneratedColumn<DateTime> dateCreated = GeneratedColumn<DateTime>(
-      'date_created', aliasedName, false,
-      type: DriftSqlType.dateTime,
-      requiredDuringInsert: false,
-      clientDefault: () => new DateTime.now());
-  static const VerificationMeta _dateTimeModifiedMeta =
-      const VerificationMeta('dateTimeModified');
-  @override
-  late final GeneratedColumn<DateTime> dateTimeModified =
-      GeneratedColumn<DateTime>('date_time_modified', aliasedName, true,
-          type: DriftSqlType.dateTime,
-          requiredDuringInsert: false,
-          defaultValue: Constant(DateTime.now()));
-  static const VerificationMeta _orderMeta = const VerificationMeta('order');
-  @override
-  late final GeneratedColumn<int> order = GeneratedColumn<int>(
-      'order', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
-  static const VerificationMeta _isExactMatchMeta =
-      const VerificationMeta('isExactMatch');
-  @override
-  late final GeneratedColumn<bool> isExactMatch = GeneratedColumn<bool>(
-      'is_exact_match', aliasedName, false,
-      type: DriftSqlType.bool,
-      requiredDuringInsert: false,
-      defaultConstraints: GeneratedColumn.constraintIsAlways(
-          'CHECK ("is_exact_match" IN (0, 1))'),
-      defaultValue: const Constant(false));
-  @override
-  List<GeneratedColumn> get $columns => [
-        associatedTitlePk,
-        categoryFk,
-        title,
-        dateCreated,
-        dateTimeModified,
-        order,
-        isExactMatch
-      ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'associated_titles';
-  @override
-  VerificationContext validateIntegrity(
-      Insertable<TransactionAssociatedTitle> instance,
-      {bool isInserting = false}) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('associated_title_pk')) {
-      context.handle(
-          _associatedTitlePkMeta,
-          associatedTitlePk.isAcceptableOrUnknown(
-              data['associated_title_pk']!, _associatedTitlePkMeta));
-    }
-    if (data.containsKey('category_fk')) {
-      context.handle(
-          _categoryFkMeta,
-          categoryFk.isAcceptableOrUnknown(
-              data['category_fk']!, _categoryFkMeta));
-    } else if (isInserting) {
-      context.missing(_categoryFkMeta);
-    }
-    if (data.containsKey('title')) {
-      context.handle(
-          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
-    } else if (isInserting) {
-      context.missing(_titleMeta);
-    }
-    if (data.containsKey('date_created')) {
-      context.handle(
-          _dateCreatedMeta,
-          dateCreated.isAcceptableOrUnknown(
-              data['date_created']!, _dateCreatedMeta));
-    }
-    if (data.containsKey('date_time_modified')) {
-      context.handle(
-          _dateTimeModifiedMeta,
-          dateTimeModified.isAcceptableOrUnknown(
-              data['date_time_modified']!, _dateTimeModifiedMeta));
-    }
-    if (data.containsKey('order')) {
-      context.handle(
-          _orderMeta, order.isAcceptableOrUnknown(data['order']!, _orderMeta));
-    } else if (isInserting) {
-      context.missing(_orderMeta);
-    }
-    if (data.containsKey('is_exact_match')) {
-      context.handle(
-          _isExactMatchMeta,
-          isExactMatch.isAcceptableOrUnknown(
-              data['is_exact_match']!, _isExactMatchMeta));
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {associatedTitlePk};
-  @override
-  TransactionAssociatedTitle map(Map<String, dynamic> data,
-      {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return TransactionAssociatedTitle(
-      associatedTitlePk: attachedDatabase.typeMapping.read(
-          DriftSqlType.string, data['${effectivePrefix}associated_title_pk'])!,
-      categoryFk: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}category_fk'])!,
-      title: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
-      dateCreated: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}date_created'])!,
-      dateTimeModified: attachedDatabase.typeMapping.read(
-          DriftSqlType.dateTime, data['${effectivePrefix}date_time_modified']),
-      order: attachedDatabase.typeMapping
-          .read(DriftSqlType.int, data['${effectivePrefix}order'])!,
-      isExactMatch: attachedDatabase.typeMapping
-          .read(DriftSqlType.bool, data['${effectivePrefix}is_exact_match'])!,
-    );
-  }
-
-  @override
-  $AssociatedTitlesTable createAlias(String alias) {
-    return $AssociatedTitlesTable(attachedDatabase, alias);
-  }
-}
-
-class TransactionAssociatedTitle extends DataClass
-    implements Insertable<TransactionAssociatedTitle> {
-  final String associatedTitlePk;
-  final String categoryFk;
-  final String title;
-  final DateTime dateCreated;
-  final DateTime? dateTimeModified;
-  final int order;
-  final bool isExactMatch;
-  const TransactionAssociatedTitle(
-      {required this.associatedTitlePk,
-      required this.categoryFk,
-      required this.title,
-      required this.dateCreated,
-      this.dateTimeModified,
-      required this.order,
-      required this.isExactMatch});
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['associated_title_pk'] = Variable<String>(associatedTitlePk);
-    map['category_fk'] = Variable<String>(categoryFk);
-    map['title'] = Variable<String>(title);
-    map['date_created'] = Variable<DateTime>(dateCreated);
-    if (!nullToAbsent || dateTimeModified != null) {
-      map['date_time_modified'] = Variable<DateTime>(dateTimeModified);
-    }
-    map['order'] = Variable<int>(order);
-    map['is_exact_match'] = Variable<bool>(isExactMatch);
-    return map;
-  }
-
-  AssociatedTitlesCompanion toCompanion(bool nullToAbsent) {
-    return AssociatedTitlesCompanion(
-      associatedTitlePk: Value(associatedTitlePk),
-      categoryFk: Value(categoryFk),
-      title: Value(title),
-      dateCreated: Value(dateCreated),
-      dateTimeModified: dateTimeModified == null && nullToAbsent
-          ? const Value.absent()
-          : Value(dateTimeModified),
-      order: Value(order),
-      isExactMatch: Value(isExactMatch),
-    );
-  }
-
-  factory TransactionAssociatedTitle.fromJson(Map<String, dynamic> json,
-      {ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return TransactionAssociatedTitle(
-      associatedTitlePk: serializer.fromJson<String>(json['associatedTitlePk']),
-      categoryFk: serializer.fromJson<String>(json['categoryFk']),
-      title: serializer.fromJson<String>(json['title']),
-      dateCreated: serializer.fromJson<DateTime>(json['dateCreated']),
-      dateTimeModified:
-          serializer.fromJson<DateTime?>(json['dateTimeModified']),
-      order: serializer.fromJson<int>(json['order']),
-      isExactMatch: serializer.fromJson<bool>(json['isExactMatch']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'associatedTitlePk': serializer.toJson<String>(associatedTitlePk),
-      'categoryFk': serializer.toJson<String>(categoryFk),
-      'title': serializer.toJson<String>(title),
-      'dateCreated': serializer.toJson<DateTime>(dateCreated),
-      'dateTimeModified': serializer.toJson<DateTime?>(dateTimeModified),
-      'order': serializer.toJson<int>(order),
-      'isExactMatch': serializer.toJson<bool>(isExactMatch),
-    };
-  }
-
-  TransactionAssociatedTitle copyWith(
-          {String? associatedTitlePk,
-          String? categoryFk,
-          String? title,
-          DateTime? dateCreated,
-          Value<DateTime?> dateTimeModified = const Value.absent(),
-          int? order,
-          bool? isExactMatch}) =>
-      TransactionAssociatedTitle(
-        associatedTitlePk: associatedTitlePk ?? this.associatedTitlePk,
-        categoryFk: categoryFk ?? this.categoryFk,
-        title: title ?? this.title,
-        dateCreated: dateCreated ?? this.dateCreated,
-        dateTimeModified: dateTimeModified.present
-            ? dateTimeModified.value
-            : this.dateTimeModified,
-        order: order ?? this.order,
-        isExactMatch: isExactMatch ?? this.isExactMatch,
-      );
-  TransactionAssociatedTitle copyWithCompanion(AssociatedTitlesCompanion data) {
-    return TransactionAssociatedTitle(
-      associatedTitlePk: data.associatedTitlePk.present
-          ? data.associatedTitlePk.value
-          : this.associatedTitlePk,
-      categoryFk:
-          data.categoryFk.present ? data.categoryFk.value : this.categoryFk,
-      title: data.title.present ? data.title.value : this.title,
-      dateCreated:
-          data.dateCreated.present ? data.dateCreated.value : this.dateCreated,
-      dateTimeModified: data.dateTimeModified.present
-          ? data.dateTimeModified.value
-          : this.dateTimeModified,
-      order: data.order.present ? data.order.value : this.order,
-      isExactMatch: data.isExactMatch.present
-          ? data.isExactMatch.value
-          : this.isExactMatch,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('TransactionAssociatedTitle(')
-          ..write('associatedTitlePk: $associatedTitlePk, ')
-          ..write('categoryFk: $categoryFk, ')
-          ..write('title: $title, ')
-          ..write('dateCreated: $dateCreated, ')
-          ..write('dateTimeModified: $dateTimeModified, ')
-          ..write('order: $order, ')
-          ..write('isExactMatch: $isExactMatch')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(associatedTitlePk, categoryFk, title,
-      dateCreated, dateTimeModified, order, isExactMatch);
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is TransactionAssociatedTitle &&
-          other.associatedTitlePk == this.associatedTitlePk &&
-          other.categoryFk == this.categoryFk &&
-          other.title == this.title &&
-          other.dateCreated == this.dateCreated &&
-          other.dateTimeModified == this.dateTimeModified &&
-          other.order == this.order &&
-          other.isExactMatch == this.isExactMatch);
-}
-
-class AssociatedTitlesCompanion
-    extends UpdateCompanion<TransactionAssociatedTitle> {
-  final Value<String> associatedTitlePk;
-  final Value<String> categoryFk;
-  final Value<String> title;
-  final Value<DateTime> dateCreated;
-  final Value<DateTime?> dateTimeModified;
-  final Value<int> order;
-  final Value<bool> isExactMatch;
-  final Value<int> rowid;
-  const AssociatedTitlesCompanion({
-    this.associatedTitlePk = const Value.absent(),
-    this.categoryFk = const Value.absent(),
-    this.title = const Value.absent(),
-    this.dateCreated = const Value.absent(),
-    this.dateTimeModified = const Value.absent(),
-    this.order = const Value.absent(),
-    this.isExactMatch = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  AssociatedTitlesCompanion.insert({
-    this.associatedTitlePk = const Value.absent(),
-    required String categoryFk,
-    required String title,
-    this.dateCreated = const Value.absent(),
-    this.dateTimeModified = const Value.absent(),
-    required int order,
-    this.isExactMatch = const Value.absent(),
-    this.rowid = const Value.absent(),
-  })  : categoryFk = Value(categoryFk),
-        title = Value(title),
-        order = Value(order);
-  static Insertable<TransactionAssociatedTitle> custom({
-    Expression<String>? associatedTitlePk,
-    Expression<String>? categoryFk,
-    Expression<String>? title,
-    Expression<DateTime>? dateCreated,
-    Expression<DateTime>? dateTimeModified,
-    Expression<int>? order,
-    Expression<bool>? isExactMatch,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (associatedTitlePk != null) 'associated_title_pk': associatedTitlePk,
-      if (categoryFk != null) 'category_fk': categoryFk,
-      if (title != null) 'title': title,
-      if (dateCreated != null) 'date_created': dateCreated,
-      if (dateTimeModified != null) 'date_time_modified': dateTimeModified,
-      if (order != null) 'order': order,
-      if (isExactMatch != null) 'is_exact_match': isExactMatch,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  AssociatedTitlesCompanion copyWith(
-      {Value<String>? associatedTitlePk,
-      Value<String>? categoryFk,
-      Value<String>? title,
-      Value<DateTime>? dateCreated,
-      Value<DateTime?>? dateTimeModified,
-      Value<int>? order,
-      Value<bool>? isExactMatch,
-      Value<int>? rowid}) {
-    return AssociatedTitlesCompanion(
-      associatedTitlePk: associatedTitlePk ?? this.associatedTitlePk,
-      categoryFk: categoryFk ?? this.categoryFk,
-      title: title ?? this.title,
-      dateCreated: dateCreated ?? this.dateCreated,
-      dateTimeModified: dateTimeModified ?? this.dateTimeModified,
-      order: order ?? this.order,
-      isExactMatch: isExactMatch ?? this.isExactMatch,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (associatedTitlePk.present) {
-      map['associated_title_pk'] = Variable<String>(associatedTitlePk.value);
-    }
-    if (categoryFk.present) {
-      map['category_fk'] = Variable<String>(categoryFk.value);
-    }
-    if (title.present) {
-      map['title'] = Variable<String>(title.value);
-    }
-    if (dateCreated.present) {
-      map['date_created'] = Variable<DateTime>(dateCreated.value);
-    }
-    if (dateTimeModified.present) {
-      map['date_time_modified'] = Variable<DateTime>(dateTimeModified.value);
-    }
-    if (order.present) {
-      map['order'] = Variable<int>(order.value);
-    }
-    if (isExactMatch.present) {
-      map['is_exact_match'] = Variable<bool>(isExactMatch.value);
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('AssociatedTitlesCompanion(')
-          ..write('associatedTitlePk: $associatedTitlePk, ')
-          ..write('categoryFk: $categoryFk, ')
-          ..write('title: $title, ')
-          ..write('dateCreated: $dateCreated, ')
-          ..write('dateTimeModified: $dateTimeModified, ')
-          ..write('order: $order, ')
-          ..write('isExactMatch: $isExactMatch, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5751,7 +2794,7 @@ class $AppSettingsTable extends AppSettings
       'date_updated', aliasedName, false,
       type: DriftSqlType.dateTime,
       requiredDuringInsert: false,
-      clientDefault: () => new DateTime.now());
+      clientDefault: () => DateTime.now());
   @override
   List<GeneratedColumn> get $columns => [settingsPk, settingsJSON, dateUpdated];
   @override
@@ -5976,15 +3019,13 @@ class $ScannerTemplatesTable extends ScannerTemplates
       'date_created', aliasedName, false,
       type: DriftSqlType.dateTime,
       requiredDuringInsert: false,
-      clientDefault: () => new DateTime.now());
+      clientDefault: () => DateTime.now());
   static const VerificationMeta _dateTimeModifiedMeta =
       const VerificationMeta('dateTimeModified');
   @override
   late final GeneratedColumn<DateTime> dateTimeModified =
       GeneratedColumn<DateTime>('date_time_modified', aliasedName, true,
-          type: DriftSqlType.dateTime,
-          requiredDuringInsert: false,
-          defaultValue: Constant(DateTime.now()));
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
   static const VerificationMeta _templateNameMeta =
       const VerificationMeta('templateName');
   @override
@@ -6224,6 +3265,8 @@ class ScannerTemplate extends DataClass implements Insertable<ScannerTemplate> {
   final String amountTransactionBefore;
   final String amountTransactionAfter;
   final String defaultCategoryFk;
+
+  /// "-1" means the main account, whichever it is.
   final String walletFk;
   final bool ignore;
   const ScannerTemplate(
@@ -6633,288 +3676,6 @@ class ScannerTemplatesCompanion extends UpdateCompanion<ScannerTemplate> {
   }
 }
 
-class $DeleteLogsTable extends DeleteLogs
-    with TableInfo<$DeleteLogsTable, DeleteLog> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $DeleteLogsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _deleteLogPkMeta =
-      const VerificationMeta('deleteLogPk');
-  @override
-  late final GeneratedColumn<String> deleteLogPk = GeneratedColumn<String>(
-      'delete_log_pk', aliasedName, false,
-      type: DriftSqlType.string,
-      requiredDuringInsert: false,
-      clientDefault: () => uuid.v4());
-  static const VerificationMeta _entryPkMeta =
-      const VerificationMeta('entryPk');
-  @override
-  late final GeneratedColumn<String> entryPk = GeneratedColumn<String>(
-      'entry_pk', aliasedName, false,
-      type: DriftSqlType.string, requiredDuringInsert: true);
-  static const VerificationMeta _typeMeta = const VerificationMeta('type');
-  @override
-  late final GeneratedColumnWithTypeConverter<DeleteLogType, int> type =
-      GeneratedColumn<int>('type', aliasedName, false,
-              type: DriftSqlType.int, requiredDuringInsert: true)
-          .withConverter<DeleteLogType>($DeleteLogsTable.$convertertype);
-  static const VerificationMeta _dateTimeModifiedMeta =
-      const VerificationMeta('dateTimeModified');
-  @override
-  late final GeneratedColumn<DateTime> dateTimeModified =
-      GeneratedColumn<DateTime>('date_time_modified', aliasedName, false,
-          type: DriftSqlType.dateTime,
-          requiredDuringInsert: false,
-          defaultValue: Constant(DateTime.now()));
-  @override
-  List<GeneratedColumn> get $columns =>
-      [deleteLogPk, entryPk, type, dateTimeModified];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'delete_logs';
-  @override
-  VerificationContext validateIntegrity(Insertable<DeleteLog> instance,
-      {bool isInserting = false}) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('delete_log_pk')) {
-      context.handle(
-          _deleteLogPkMeta,
-          deleteLogPk.isAcceptableOrUnknown(
-              data['delete_log_pk']!, _deleteLogPkMeta));
-    }
-    if (data.containsKey('entry_pk')) {
-      context.handle(_entryPkMeta,
-          entryPk.isAcceptableOrUnknown(data['entry_pk']!, _entryPkMeta));
-    } else if (isInserting) {
-      context.missing(_entryPkMeta);
-    }
-    context.handle(_typeMeta, const VerificationResult.success());
-    if (data.containsKey('date_time_modified')) {
-      context.handle(
-          _dateTimeModifiedMeta,
-          dateTimeModified.isAcceptableOrUnknown(
-              data['date_time_modified']!, _dateTimeModifiedMeta));
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {deleteLogPk};
-  @override
-  DeleteLog map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return DeleteLog(
-      deleteLogPk: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}delete_log_pk'])!,
-      entryPk: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}entry_pk'])!,
-      type: $DeleteLogsTable.$convertertype.fromSql(attachedDatabase.typeMapping
-          .read(DriftSqlType.int, data['${effectivePrefix}type'])!),
-      dateTimeModified: attachedDatabase.typeMapping.read(
-          DriftSqlType.dateTime, data['${effectivePrefix}date_time_modified'])!,
-    );
-  }
-
-  @override
-  $DeleteLogsTable createAlias(String alias) {
-    return $DeleteLogsTable(attachedDatabase, alias);
-  }
-
-  static JsonTypeConverter2<DeleteLogType, int, int> $convertertype =
-      const EnumIndexConverter<DeleteLogType>(DeleteLogType.values);
-}
-
-class DeleteLog extends DataClass implements Insertable<DeleteLog> {
-  final String deleteLogPk;
-  final String entryPk;
-  final DeleteLogType type;
-  final DateTime dateTimeModified;
-  const DeleteLog(
-      {required this.deleteLogPk,
-      required this.entryPk,
-      required this.type,
-      required this.dateTimeModified});
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['delete_log_pk'] = Variable<String>(deleteLogPk);
-    map['entry_pk'] = Variable<String>(entryPk);
-    {
-      map['type'] = Variable<int>($DeleteLogsTable.$convertertype.toSql(type));
-    }
-    map['date_time_modified'] = Variable<DateTime>(dateTimeModified);
-    return map;
-  }
-
-  DeleteLogsCompanion toCompanion(bool nullToAbsent) {
-    return DeleteLogsCompanion(
-      deleteLogPk: Value(deleteLogPk),
-      entryPk: Value(entryPk),
-      type: Value(type),
-      dateTimeModified: Value(dateTimeModified),
-    );
-  }
-
-  factory DeleteLog.fromJson(Map<String, dynamic> json,
-      {ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return DeleteLog(
-      deleteLogPk: serializer.fromJson<String>(json['deleteLogPk']),
-      entryPk: serializer.fromJson<String>(json['entryPk']),
-      type: $DeleteLogsTable.$convertertype
-          .fromJson(serializer.fromJson<int>(json['type'])),
-      dateTimeModified: serializer.fromJson<DateTime>(json['dateTimeModified']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'deleteLogPk': serializer.toJson<String>(deleteLogPk),
-      'entryPk': serializer.toJson<String>(entryPk),
-      'type':
-          serializer.toJson<int>($DeleteLogsTable.$convertertype.toJson(type)),
-      'dateTimeModified': serializer.toJson<DateTime>(dateTimeModified),
-    };
-  }
-
-  DeleteLog copyWith(
-          {String? deleteLogPk,
-          String? entryPk,
-          DeleteLogType? type,
-          DateTime? dateTimeModified}) =>
-      DeleteLog(
-        deleteLogPk: deleteLogPk ?? this.deleteLogPk,
-        entryPk: entryPk ?? this.entryPk,
-        type: type ?? this.type,
-        dateTimeModified: dateTimeModified ?? this.dateTimeModified,
-      );
-  DeleteLog copyWithCompanion(DeleteLogsCompanion data) {
-    return DeleteLog(
-      deleteLogPk:
-          data.deleteLogPk.present ? data.deleteLogPk.value : this.deleteLogPk,
-      entryPk: data.entryPk.present ? data.entryPk.value : this.entryPk,
-      type: data.type.present ? data.type.value : this.type,
-      dateTimeModified: data.dateTimeModified.present
-          ? data.dateTimeModified.value
-          : this.dateTimeModified,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('DeleteLog(')
-          ..write('deleteLogPk: $deleteLogPk, ')
-          ..write('entryPk: $entryPk, ')
-          ..write('type: $type, ')
-          ..write('dateTimeModified: $dateTimeModified')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(deleteLogPk, entryPk, type, dateTimeModified);
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is DeleteLog &&
-          other.deleteLogPk == this.deleteLogPk &&
-          other.entryPk == this.entryPk &&
-          other.type == this.type &&
-          other.dateTimeModified == this.dateTimeModified);
-}
-
-class DeleteLogsCompanion extends UpdateCompanion<DeleteLog> {
-  final Value<String> deleteLogPk;
-  final Value<String> entryPk;
-  final Value<DeleteLogType> type;
-  final Value<DateTime> dateTimeModified;
-  final Value<int> rowid;
-  const DeleteLogsCompanion({
-    this.deleteLogPk = const Value.absent(),
-    this.entryPk = const Value.absent(),
-    this.type = const Value.absent(),
-    this.dateTimeModified = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  DeleteLogsCompanion.insert({
-    this.deleteLogPk = const Value.absent(),
-    required String entryPk,
-    required DeleteLogType type,
-    this.dateTimeModified = const Value.absent(),
-    this.rowid = const Value.absent(),
-  })  : entryPk = Value(entryPk),
-        type = Value(type);
-  static Insertable<DeleteLog> custom({
-    Expression<String>? deleteLogPk,
-    Expression<String>? entryPk,
-    Expression<int>? type,
-    Expression<DateTime>? dateTimeModified,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (deleteLogPk != null) 'delete_log_pk': deleteLogPk,
-      if (entryPk != null) 'entry_pk': entryPk,
-      if (type != null) 'type': type,
-      if (dateTimeModified != null) 'date_time_modified': dateTimeModified,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  DeleteLogsCompanion copyWith(
-      {Value<String>? deleteLogPk,
-      Value<String>? entryPk,
-      Value<DeleteLogType>? type,
-      Value<DateTime>? dateTimeModified,
-      Value<int>? rowid}) {
-    return DeleteLogsCompanion(
-      deleteLogPk: deleteLogPk ?? this.deleteLogPk,
-      entryPk: entryPk ?? this.entryPk,
-      type: type ?? this.type,
-      dateTimeModified: dateTimeModified ?? this.dateTimeModified,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (deleteLogPk.present) {
-      map['delete_log_pk'] = Variable<String>(deleteLogPk.value);
-    }
-    if (entryPk.present) {
-      map['entry_pk'] = Variable<String>(entryPk.value);
-    }
-    if (type.present) {
-      map['type'] =
-          Variable<int>($DeleteLogsTable.$convertertype.toSql(type.value));
-    }
-    if (dateTimeModified.present) {
-      map['date_time_modified'] = Variable<DateTime>(dateTimeModified.value);
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('DeleteLogsCompanion(')
-          ..write('deleteLogPk: $deleteLogPk, ')
-          ..write('entryPk: $entryPk, ')
-          ..write('type: $type, ')
-          ..write('dateTimeModified: $dateTimeModified, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
 class $CategoryEnvelopesTable extends CategoryEnvelopes
     with TableInfo<$CategoryEnvelopesTable, CategoryEnvelope> {
   @override
@@ -6952,9 +3713,7 @@ class $CategoryEnvelopesTable extends CategoryEnvelopes
   @override
   late final GeneratedColumn<DateTime> dateTimeModified =
       GeneratedColumn<DateTime>('date_time_modified', aliasedName, true,
-          type: DriftSqlType.dateTime,
-          requiredDuringInsert: false,
-          defaultValue: Constant(DateTime.now()));
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
   static const VerificationMeta _walletFkMeta =
       const VerificationMeta('walletFk');
   @override
@@ -7050,11 +3809,17 @@ class $CategoryEnvelopesTable extends CategoryEnvelopes
 
 class CategoryEnvelope extends DataClass
     implements Insertable<CategoryEnvelope> {
+  /// "<categoryPk>:<yyyy-MM>", so two devices that plan the same month write
+  /// the same row.
   final String envelopePk;
   final String categoryFk;
+
+  /// The first day of a month, at midnight.
   final DateTime periodStart;
   final double amount;
   final DateTime? dateTimeModified;
+
+  /// The account whose currency [amount] is in.
   final String walletFk;
   const CategoryEnvelope(
       {required this.envelopePk,
@@ -7361,6 +4126,8 @@ class $ArchivedCategoriesTable extends ArchivedCategories
 class ArchivedCategory extends DataClass
     implements Insertable<ArchivedCategory> {
   final String categoryPk;
+
+  /// The first day of the first month it has no envelope in.
   final DateTime archivedFrom;
   const ArchivedCategory(
       {required this.categoryPk, required this.archivedFrom});
@@ -7596,6 +4363,7 @@ class $AttachmentsTable extends Attachments
 }
 
 class Attachment extends DataClass implements Insertable<Attachment> {
+  /// "<transactionPk>:<file>", so the same file is never listed twice.
   final String attachmentPk;
   final String transactionFk;
   final String file;
@@ -7983,21 +4751,216 @@ class ArchivedWalletsCompanion extends UpdateCompanion<ArchivedWallet> {
   }
 }
 
+class $DeletedTransactionsTable extends DeletedTransactions
+    with TableInfo<$DeletedTransactionsTable, DeletedTransaction> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DeletedTransactionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _transactionPkMeta =
+      const VerificationMeta('transactionPk');
+  @override
+  late final GeneratedColumn<String> transactionPk = GeneratedColumn<String>(
+      'transaction_pk', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _deletedAtMeta =
+      const VerificationMeta('deletedAt');
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+      'deleted_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [transactionPk, deletedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'deleted_transactions';
+  @override
+  VerificationContext validateIntegrity(Insertable<DeletedTransaction> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('transaction_pk')) {
+      context.handle(
+          _transactionPkMeta,
+          transactionPk.isAcceptableOrUnknown(
+              data['transaction_pk']!, _transactionPkMeta));
+    } else if (isInserting) {
+      context.missing(_transactionPkMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(_deletedAtMeta,
+          deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
+    } else if (isInserting) {
+      context.missing(_deletedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {transactionPk};
+  @override
+  DeletedTransaction map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DeletedTransaction(
+      transactionPk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}transaction_pk'])!,
+      deletedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at'])!,
+    );
+  }
+
+  @override
+  $DeletedTransactionsTable createAlias(String alias) {
+    return $DeletedTransactionsTable(attachedDatabase, alias);
+  }
+}
+
+class DeletedTransaction extends DataClass
+    implements Insertable<DeletedTransaction> {
+  final String transactionPk;
+  final DateTime deletedAt;
+  const DeletedTransaction(
+      {required this.transactionPk, required this.deletedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['transaction_pk'] = Variable<String>(transactionPk);
+    map['deleted_at'] = Variable<DateTime>(deletedAt);
+    return map;
+  }
+
+  DeletedTransactionsCompanion toCompanion(bool nullToAbsent) {
+    return DeletedTransactionsCompanion(
+      transactionPk: Value(transactionPk),
+      deletedAt: Value(deletedAt),
+    );
+  }
+
+  factory DeletedTransaction.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DeletedTransaction(
+      transactionPk: serializer.fromJson<String>(json['transactionPk']),
+      deletedAt: serializer.fromJson<DateTime>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'transactionPk': serializer.toJson<String>(transactionPk),
+      'deletedAt': serializer.toJson<DateTime>(deletedAt),
+    };
+  }
+
+  DeletedTransaction copyWith({String? transactionPk, DateTime? deletedAt}) =>
+      DeletedTransaction(
+        transactionPk: transactionPk ?? this.transactionPk,
+        deletedAt: deletedAt ?? this.deletedAt,
+      );
+  DeletedTransaction copyWithCompanion(DeletedTransactionsCompanion data) {
+    return DeletedTransaction(
+      transactionPk: data.transactionPk.present
+          ? data.transactionPk.value
+          : this.transactionPk,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeletedTransaction(')
+          ..write('transactionPk: $transactionPk, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(transactionPk, deletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DeletedTransaction &&
+          other.transactionPk == this.transactionPk &&
+          other.deletedAt == this.deletedAt);
+}
+
+class DeletedTransactionsCompanion extends UpdateCompanion<DeletedTransaction> {
+  final Value<String> transactionPk;
+  final Value<DateTime> deletedAt;
+  final Value<int> rowid;
+  const DeletedTransactionsCompanion({
+    this.transactionPk = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DeletedTransactionsCompanion.insert({
+    required String transactionPk,
+    required DateTime deletedAt,
+    this.rowid = const Value.absent(),
+  })  : transactionPk = Value(transactionPk),
+        deletedAt = Value(deletedAt);
+  static Insertable<DeletedTransaction> custom({
+    Expression<String>? transactionPk,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (transactionPk != null) 'transaction_pk': transactionPk,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DeletedTransactionsCompanion copyWith(
+      {Value<String>? transactionPk,
+      Value<DateTime>? deletedAt,
+      Value<int>? rowid}) {
+    return DeletedTransactionsCompanion(
+      transactionPk: transactionPk ?? this.transactionPk,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (transactionPk.present) {
+      map['transaction_pk'] = Variable<String>(transactionPk.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeletedTransactionsCompanion(')
+          ..write('transactionPk: $transactionPk, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$FinanceDatabase extends GeneratedDatabase {
   _$FinanceDatabase(QueryExecutor e) : super(e);
   late final $WalletsTable wallets = $WalletsTable(this);
   late final $CategoriesTable categories = $CategoriesTable(this);
   late final $ObjectivesTable objectives = $ObjectivesTable(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
-  late final $BudgetsTable budgets = $BudgetsTable(this);
-  late final $CategoryBudgetLimitsTable categoryBudgetLimits =
-      $CategoryBudgetLimitsTable(this);
-  late final $AssociatedTitlesTable associatedTitles =
-      $AssociatedTitlesTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   late final $ScannerTemplatesTable scannerTemplates =
       $ScannerTemplatesTable(this);
-  late final $DeleteLogsTable deleteLogs = $DeleteLogsTable(this);
   late final $CategoryEnvelopesTable categoryEnvelopes =
       $CategoryEnvelopesTable(this);
   late final $ArchivedCategoriesTable archivedCategories =
@@ -8005,6 +4968,8 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
   late final $AttachmentsTable attachments = $AttachmentsTable(this);
   late final $ArchivedWalletsTable archivedWallets =
       $ArchivedWalletsTable(this);
+  late final $DeletedTransactionsTable deletedTransactions =
+      $DeletedTransactionsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -8014,15 +4979,12 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
         categories,
         objectives,
         transactions,
-        budgets,
-        categoryBudgetLimits,
-        associatedTitles,
         appSettings,
         scannerTemplates,
-        deleteLogs,
         categoryEnvelopes,
         archivedCategories,
         attachments,
-        archivedWallets
+        archivedWallets,
+        deletedTransactions
       ];
 }

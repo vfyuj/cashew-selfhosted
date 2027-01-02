@@ -263,8 +263,8 @@ void main() {
     tearDown(() => database.close());
 
     Future<double> balance(String pk) async =>
-        (await database.getAllTransactionsFromWallet(pk))
-            .where((t) => t.paid)
+        (await database.select(database.transactions).get())
+            .where((t) => t.walletFk == pk && t.paid)
             .fold<double>(0, (sum, t) => sum + t.amount);
 
     test('merging keeps the money', () async {

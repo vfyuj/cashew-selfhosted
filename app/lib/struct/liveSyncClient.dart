@@ -9,22 +9,16 @@ import 'package:http/http.dart' as http;
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../database/initializeDefaultDatabase.dart';
 import 'currencyFunctions.dart';
-import '../colors.dart';
 import '../database/onlineProjection.dart';
 import '../database/tables.dart';
 import '../main.dart';
-import '../pages/activityPage.dart';
-import '../widgets/navigationFramework.dart';
-import '../widgets/watchAllWallets.dart';
 import 'databaseGlobal.dart';
 import 'defaultPreferences.dart';
 import 'languageMap.dart';
 import 'perUserViewSettings.dart';
 import 'selfHostedClient.dart';
 import 'settings.dart';
-
-// Legacy import boundary only. No local push cursor is used at runtime.
-final oldestPushCursor = DateTime(0).add(const Duration(milliseconds: 1));
+import 'trash.dart';
 
 enum ConnectionStateLedger {
   checking,
@@ -105,15 +99,14 @@ Future<void> disconnectLedger() async {
   _active = null;
   ledgerState.value = ConnectionStateLedger.checking;
   await previous?.dispose();
-  recentlyDeletedTransactions.clear();
+  recentlyDeleted.clear();
   recoveredCommand.value = null;
   serverRateOverrides = {};
   appStateSettings['cachedCurrencyExchange'] = {};
-  final defaults = await getDefaultPreferences();
+  final defaults = getDefaultPreferences();
   for (final key in {...syncedViewSettingKeys, ...automationKeys, 'username'}) {
     appStateSettings[key] = defaults[key];
   }
-  entireAppLoaded = false;
   ledgerState.value = ConnectionStateLedger.login;
 }
 
@@ -510,16 +503,13 @@ class _LedgerSession {
       }
       guard();
       if (initializing) {
-        final defaults = await getDefaultPreferences();
+        final defaults = getDefaultPreferences();
         guard();
         for (final key in {...syncedViewSettingKeys, ...automationKeys}) {
           appStateSettings[key] = defaults[key];
         }
         appStateSettings.addAll({
           'hasSignedIn': true,
-          'hasCompletedServerSetup': true,
-          'hasOnboarded': true,
-          'databaseJustImported': false
         });
         if (revision == 0) {
           await db.transaction(() async {
@@ -560,16 +550,6 @@ class _LedgerSession {
           }
         }
       }
-      if (changed && profile['values']['accentColor'] != null) {
-        appStateSettings['accentColor'] = profile['values']['accentColor'];
-        if (profile['values']['accentSystemColor'] == null)
-          appStateSettings['accentSystemColor'] = false;
-      }
-      if (changed && appStateSettings['accentSystemColor'] == true) {
-        final color = await getAccentColorSystemString();
-        guard();
-        if (color != null) appStateSettings['accentColor'] = color;
-      }
       if (changed || replaced) {
         final wallets = await db.getAllWallets();
         guard();
@@ -583,8 +563,6 @@ class _LedgerSession {
       // settings and rates, which no stream carries, need the whole app rebuilt.
       if (changed) {
         db.markTablesUpdated([db.wallets]);
-        selectedWalletPkController.add(SelectedWalletPk(
-            selectedWalletPk: appStateSettings['selectedWalletPk']));
         final context = appStateKey.currentContext;
         if (context != null && context.mounted) {
           final locale = supportedLocales[appStateSettings['locale']];
@@ -596,7 +574,6 @@ class _LedgerSession {
         }
         guard();
         appStateKey.currentState?.refreshAppState();
-        homePageStateKey.currentState?.refreshState();
       }
       if (initializing) {
         initializing = false;

@@ -1,5 +1,4 @@
 import 'package:cashew_selfhosted/database/tables.dart';
-import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:cashew_selfhosted/struct/currencyFunctions.dart';
 
 // Envelopes: how much a category is meant to get in a given month.
@@ -21,10 +20,9 @@ import 'package:cashew_selfhosted/struct/currencyFunctions.dart';
 //     nothing has to be de-duplicated, repaired or forced back into agreement.
 
 /// The system-reserved balance-correction / transfer category (the "0" note in
-/// defaultCategories.dart). It is created programmatically with a fixed pk by
-/// initializeBalanceCorrectionCategory() in addWalletPage.dart, so matching on
-/// the pk - unlike matching on a name - keeps working for a backup restored
-/// from a non-English original-Cashew install. The same category stands in for
+/// defaultCategories.dart). Its key is fixed, so matching on the pk - unlike
+/// matching on a name - keeps working for a backup restored from a non-English
+/// original-Cashew install. The same category stands in for
 /// account-to-account transfers. Neither a correction nor a transfer is planned
 /// spending, so it never gets an envelope.
 const String balanceCorrectionCategoryPk = "0";
@@ -38,21 +36,6 @@ bool isEnvelopeEligible(TransactionCategory category) =>
 /// The month [date] falls in, as its first day at midnight.
 DateTime envelopePeriodStart(DateTime date) =>
     DateTime(date.year, date.month, 1);
-
-/// The calendar month [month] falls in, as a range.
-///
-/// The end is the month's last day at midnight, which is what every query here
-/// wants: `onlyShowBasedOnTimeRange` ORs in `isOnDay(end)`, so the whole of the
-/// last day counts. Computed once rather than re-derived at each call site --
-/// five of them had their own `DateTime(y, m + 1, 0)`, and nothing held them to
-/// agreeing.
-DateTimeRange envelopeMonthRange(DateTime month) {
-  final DateTime start = envelopePeriodStart(month);
-  return DateTimeRange(
-    start: start,
-    end: DateTime(start.year, start.month + 1, 0),
-  );
-}
 
 /// The primary key of [categoryPk]'s envelope for the month starting at
 /// [periodStart].
@@ -112,12 +95,6 @@ CategoryEnvelope? envelopeForPeriodStart(
   }
   return resolved;
 }
-
-/// The stored amount that applies to [periodStart]. **In the row's own
-/// account's currency**, not necessarily the primary one - see [EnvelopePlan].
-double? envelopeAmountForPeriodStart(
-        List<CategoryEnvelope> envelopesOfCategory, DateTime periodStart) =>
-    envelopeForPeriodStart(envelopesOfCategory, periodStart)?.amount;
 
 /// [to]'s envelopes once [from]'s are added to them: the rows to write so that
 /// every month's total plan is what the two categories had between them.
@@ -275,9 +252,7 @@ class EnvelopePlan {
 
 /// Groups envelopes under the categories that can have one.
 ///
-/// Pure, and the only place the two halves are put together: widgets/
-/// envelopePlanBuilder.dart feeds it two live queries and the accounts, tests
-/// feed it lists.
+/// Pure, and the only place the two halves are put together.
 EnvelopePlan buildEnvelopePlan(
     List<TransactionCategory> categories, List<CategoryEnvelope> envelopes,
     {AllWallets? allWallets,

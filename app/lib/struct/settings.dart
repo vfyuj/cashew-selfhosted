@@ -1,338 +1,55 @@
-import 'liveSyncClient.dart';
 import 'dart:convert';
-import 'package:cashew_selfhosted/database/tables.dart';
-import 'package:cashew_selfhosted/functions.dart';
+
 import 'package:cashew_selfhosted/main.dart';
-import 'package:cashew_selfhosted/pages/editHomePage.dart';
-import 'package:cashew_selfhosted/pages/translationEditorPage.dart';
-import 'package:cashew_selfhosted/widgets/framework/pageFramework.dart';
-import 'package:cashew_selfhosted/widgets/tappable.dart';
-import 'package:cashew_selfhosted/widgets/textWidgets.dart';
-import 'package:cashew_selfhosted/widgets/transactionEntry/transactionEntry.dart';
-import 'package:cashew_selfhosted/widgets/watchAllWallets.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/defaultPreferences.dart';
+import 'package:cashew_selfhosted/struct/liveSyncClient.dart';
 import 'package:cashew_selfhosted/struct/perUserViewSettings.dart';
-import 'package:cashew_selfhosted/widgets/navigationFramework.dart';
-import 'package:cashew_selfhosted/colors.dart';
-import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:cashew_selfhosted/struct/languageMap.dart';
-import 'package:cashew_selfhosted/widgets/openBottomSheet.dart';
-import 'package:cashew_selfhosted/widgets/radioItems.dart';
-import 'package:easy_localization/easy_localization.dart';
-import 'package:cashew_selfhosted/widgets/framework/popupFramework.dart';
 
 Map<String, dynamic> appStateSettings = {};
-String deviceSettingsJson() => jsonEncode({
-  for(final entry in appStateSettings.entries)
-    if (!syncedViewSettingKeys.contains(entry.key) &&
-        !automationKeys.contains(entry.key) &&
-        !{'username', 'cachedCurrencyExchange'}.contains(entry.key))
-      entry.key:entry.value,
-});
-bool isDatabaseCorrupted = false;
-String databaseCorruptedError = "";
-bool isDatabaseImportedOnThisSession = false;
 PackageInfo? packageInfoGlobal;
 
-Future<bool> initializeSettings() async {
+/// What stays on the device. The rest belongs to the account or the household
+/// and comes from the server.
+String deviceSettingsJson() => jsonEncode({
+      for (final entry in appStateSettings.entries)
+        if (!syncedViewSettingKeys.contains(entry.key) &&
+            !automationKeys.contains(entry.key) &&
+            entry.key != 'cachedCurrencyExchange')
+          entry.key: entry.value,
+    });
+
+Future<void> initializeSettings() async {
   packageInfoGlobal = await PackageInfo.fromPlatform();
-
-  Map<String, dynamic> userSettings = await getUserSettings();
-  appStateSettings = userSettings;
-  print(
-      "App settings loaded: if logging is enabled, logs will now be captured");
-
-  // Do some actions based on loaded settings
-  if (appStateSettings["accentSystemColor"] == true) {
-    appStateSettings["accentColor"] = await getAccentColorSystemString();
-  }
-
-  attemptToMigrateCustomNumberFormattingSettings();
-  await attemptToMigrateUnsupportedLocale();
-
-  // Load iOS font when iOS
-  // Disable iOS font for now... Avenir looks better
-  // if (getPlatform() == PlatformOS.isIOS) {
-  //   // appStateSettings["font"] = "SFProText";
-  //   appStateSettings["font"] = "Avenir";
-  // }
-
-  if (appStateSettings["hasOnboarded"] == true) {
-    appStateSettings["numLogins"] = appStateSettings["numLogins"] + 1;
-  }
-
-  appStateSettings["appOpenedHour"] = DateTime.now().hour;
-  appStateSettings["appOpenedMinute"] = DateTime.now().minute;
-
-  String? retrievedClientID = await sharedPreferences.getString("clientID");
-  if (retrievedClientID == null) {
-    String systemID = await getDeviceInfo();
-    String newClientID = systemID
-            .substring(0, (systemID.length > 17 ? 17 : systemID.length))
-            .replaceAll("-", "_") +
-        "-" +
-        DateTime.now().millisecondsSinceEpoch.toString();
-    await sharedPreferences.setString("clientID", newClientID);
-    clientID = newClientID;
-  } else {
-    clientID = retrievedClientID;
-  }
-
-  timeDilation = double.parse(appStateSettings["animationSpeed"].toString());
-
-  selectedWalletPkController.add(SelectedWalletPk(
-      selectedWalletPk: appStateSettings["selectedWalletPk"] ?? "0"));
-
-  Map<String, dynamic> defaultPreferences = await getDefaultPreferences();
-
-  fixHomePageOrder(defaultPreferences, "homePageOrder");
-  fixHomePageOrder(defaultPreferences, "homePageOrderFullScreen");
-
-  // save settings
-  await sharedPreferences.setString(
-      "userSettings", deviceSettingsJson());
-
+  final settings = getDefaultPreferences();
   try {
-    globalCollapsedFutureID.value = (jsonDecode(
-                sharedPreferences.getString("globalCollapsedFutureID") ?? "{}")
-            as Map<String, dynamic>)
-        .map((key, value) {
-      return MapEntry(key, value is bool ? value : false);
-    });
-  } catch (e) {
-    print("There was an error restoring globalCollapsedFutureID preference: " +
-        e.toString());
+    final stored = jsonDecode(sharedPreferences.getString('userSettings') ?? '{}')
+        as Map<String, dynamic>;
+    // Settings of older versions that no longer exist are left behind.
+    for (final key in settings.keys) {
+      if (stored[key] != null) settings[key] = stored[key];
+    }
+  } catch (error) {
+    print('The stored settings could not be read: $error');
   }
-
-  return true;
+  appStateSettings = settings;
+  await sharedPreferences.setString('userSettings', deviceSettingsJson());
 }
 
-// setAppStateSettings
-Future<bool> updateSettings(
-  String setting,
-  value, {
-  required bool updateGlobalState,
-  List<int> pagesNeedingRefresh = const [],
-  bool forceGlobalStateUpdate = false,
-  bool setStateAllPageFrameworks = false,
-}) async {
-  if (syncedViewSettingKeys.contains(setting) || automationKeys.contains(setting)) {
-    if (!await saveOnlineSetting(setting, value)) return false;
+/// Saves a setting, on the server if it lives there. False if it refused.
+Future<bool> updateSettings(String setting, Object? value,
+    {required bool updateGlobalState}) async {
+  if ((syncedViewSettingKeys.contains(setting) ||
+          automationKeys.contains(setting)) &&
+      !await saveOnlineSetting(setting, value)) {
+    return false;
   }
-  bool isChanged = appStateSettings[setting] != value;
-
+  final changed = appStateSettings[setting] != value;
   appStateSettings[setting] = value;
-  await sharedPreferences.setString(
-      'userSettings', deviceSettingsJson());
-
-  if (updateGlobalState == true) {
-    // Only refresh global state if the value is different
-    if (isChanged || forceGlobalStateUpdate) {
-      print("Rebuilt Main Request from: " +
-          setting.toString() +
-          " : " +
-          value.toString());
-      appStateKey.currentState?.refreshAppState();
-    }
-  } else {
-    if (setStateAllPageFrameworks) {
-      refreshPageFrameworks();
-      // Since the transactions list page does not use PageFramework!
-      transactionsListPageStateKey.currentState?.refreshState();
-    }
-    //Refresh any pages listed
-    for (int page in pagesNeedingRefresh) {
-      print("Pages Rebuilt and Refreshed: " + pagesNeedingRefresh.toString());
-      if (page == 0) {
-        homePageStateKey.currentState?.refreshState();
-      } else if (page == 1) {
-        transactionsListPageStateKey.currentState?.refreshState();
-      } else if (page == 2) {
-        budgetsListPageStateKey.currentState?.refreshState();
-      } else if (page == 3) {
-        settingsPageStateKey.currentState?.refreshState();
-        settingsPageFrameworkStateKey.currentState?.refreshState();
-      } else if (page == 4) {
-        // Fork: the envelopes page. Its order and its total type are settings
-        // rather than queries, so nothing else would tell it to redraw.
-        envelopesPageStateKey.currentState?.refreshState();
-      }
-    }
+  await sharedPreferences.setString('userSettings', deviceSettingsJson());
+  if (updateGlobalState && changed) {
+    appStateKey.currentState?.refreshAppState();
   }
-
   return true;
-}
-
-Map<String, dynamic> getSettingConstants(Map<String, dynamic> userSettings) {
-  Map<String, dynamic> themeSetting = {
-    "system": ThemeMode.system,
-    "light": ThemeMode.light,
-    "dark": ThemeMode.dark,
-    "black": ThemeMode.dark,
-  };
-
-  Map<String, dynamic> userSettingsNew = {...userSettings};
-  userSettingsNew["theme"] = themeSetting[userSettings["theme"]];
-  userSettingsNew["accentColor"] =
-      HexColor(userSettings["accentColor"]).withOpacity(1);
-  return userSettingsNew;
-}
-
-Future<Map<String, dynamic>> getUserSettings() async {
-  Map<String, dynamic> userPreferencesDefault = await getDefaultPreferences();
-
-  String? userSettings = sharedPreferences.getString('userSettings');
-  try {
-    if (userSettings == null) {
-      throw ("no settings on file");
-    }
-    print("Found user settings on file");
-
-    Map<String, dynamic> userSettingsJSON = json.decode(userSettings);
-
-    //Set to defaults if a new setting is added, but no entry saved
-    userPreferencesDefault.forEach((key, value) {
-      userSettingsJSON =
-          attemptToMigrateCyclePreferences(userSettingsJSON, key);
-      if (userSettingsJSON[key] == null) {
-        userSettingsJSON[key] = userPreferencesDefault[key];
-      }
-    });
-    return userSettingsJSON;
-  } catch (e) {
-    print("There was an error, settings corrupted: " + e.toString());
-    await sharedPreferences.setString(
-        'userSettings', json.encode(userPreferencesDefault));
-    return userPreferencesDefault;
-  }
-}
-
-// Returns the name of the language given a key, if key is System will return system translated label
-String languageDisplayFilter(String languageKey) {
-  if (languageNamesJSON[languageKey] != null) {
-    return languageNamesJSON[languageKey].toString().capitalizeFirstofEach;
-  }
-  // if (supportedLanguagesSet.contains(item))
-  //   return supportedLanguagesSet[item];
-  if (languageKey == "System") return "system".tr();
-  return languageKey;
-}
-
-void openLanguagePicker(BuildContext context) {
-  print(appStateSettings["locale"]);
-  openBottomSheet(
-    context,
-    PopupFramework(
-      title: "language".tr(),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(bottom: 10),
-            child: TranslationsEditorTile(),
-          ),
-          RadioItems(
-            items: [
-              "System",
-              for (String localeKey in supportedLocales.keys) localeKey,
-            ],
-            initial: appStateSettings["locale"].toString(),
-            displayFilter: languageDisplayFilter,
-            onChanged: (value) async {
-              final saved = await updateSettings(
-                "locale",
-                value,
-                pagesNeedingRefresh: [3],
-                updateGlobalState: false,
-              );
-              if (!saved || !context.mounted) return;
-              if (value == "System") {
-                await context.resetLocale();
-              } else if (supportedLocales[value] != null) {
-                await context.setLocale(supportedLocales[value]!);
-              }
-              await Future.delayed(Duration(milliseconds: 50));
-              initializeLocalizedMonthNames();
-              popRoute(context);
-            },
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-Future<void> resetLanguageToSystem(BuildContext context) async {
-  if (appStateSettings["locale"].toString() == "System") return;
-  context.resetLocale();
-  await updateSettings(
-    "locale",
-    "System",
-    pagesNeedingRefresh: [],
-    updateGlobalState: false,
-  );
-}
-
-/// Offers the in-app translation editor wherever languages come up.
-///
-/// This used to be upstream's "email me your translations" card, pointing at
-/// the original author's personal address -- which for a fork is somebody
-/// else's inbox receiving corrections to strings they never wrote. There is
-/// nowhere to send them here, so the fix is to edit them in place instead.
-///
-/// Raw English on purpose, like the editor it opens: see
-/// lib/pages/translationEditorPage.dart.
-class TranslationsEditorTile extends StatelessWidget {
-  const TranslationsEditorTile({
-    super.key,
-    this.showIcon = true,
-    this.backgroundColor,
-  });
-
-  final bool showIcon;
-  final Color? backgroundColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tappable(
-      onTap: () {
-        pushRoute(context, const TranslationEditorPage());
-      },
-      color: backgroundColor ??
-          Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.7),
-      borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
-      child: Padding(
-        padding:
-            const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 12),
-        child: Row(
-          children: [
-            if (showIcon)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 12),
-                child: Icon(
-                  appStateSettings["outlinedIcons"]
-                      ? Icons.translate_outlined
-                      : Icons.translate_rounded,
-                  color: Theme.of(context).colorScheme.secondary,
-                  size: 31,
-                ),
-              ),
-            Expanded(
-              child: TextFont(
-                text: "Something worded badly? Edit any of the app's own text "
-                    "here, in any language.",
-                textColor: getColor(context, "black"),
-                textAlign:
-                    showIcon == true ? TextAlign.start : TextAlign.center,
-                maxLines: 5,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
