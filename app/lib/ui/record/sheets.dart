@@ -139,7 +139,10 @@ class AccountStrip extends StatelessWidget {
 }
 
 Future<String?> pickAccount(BuildContext context,
-        {required String title, String? selected, String? except}) =>
+        {required String title,
+        String? selected,
+        String? except,
+        String? currency}) =>
     showUiSheet<String>(
       context,
       title: title,
@@ -147,7 +150,8 @@ Future<String?> pickAccount(BuildContext context,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final account in Ledger.of(context).accounts)
-            if (account.walletPk != except)
+            if (account.walletPk != except &&
+                (currency == null || account.currency == currency))
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: AccountStrip(

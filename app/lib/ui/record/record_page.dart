@@ -6,6 +6,7 @@ import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/parts/date_wheel.dart';
+import 'package:cashew_selfhosted/ui/parts/field.dart';
 import 'package:cashew_selfhosted/ui/parts/menu.dart';
 import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/ui/parts/rows.dart';
@@ -843,60 +844,6 @@ class AccountPicker extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A text field of the sheets. It grows with long text.
-class UiField extends StatelessWidget {
-  const UiField({
-    super.key,
-    required this.controller,
-    required this.hint,
-    this.maxLength,
-    this.color = Colors.white,
-    this.autofocus = false,
-    this.maxLines = 4,
-    this.keyboard,
-    this.onSubmitted,
-  });
-
-  final TextEditingController controller;
-  final String hint;
-  final int? maxLength;
-  final int maxLines;
-  final Color color;
-  final bool autofocus;
-  final TextInputType? keyboard;
-  final ValueChanged<String>? onSubmitted;
-
-  @override
-  Widget build(BuildContext context) => TextField(
-        controller: controller,
-        autofocus: autofocus,
-        minLines: 1,
-        maxLines: maxLines,
-        maxLength: maxLength,
-        keyboardType: keyboard ?? TextInputType.text,
-        textInputAction: TextInputAction.done,
-        textCapitalization: TextCapitalization.sentences,
-        onSubmitted: onSubmitted,
-        cursorColor: Colors.black,
-        style: UiText.style(17, height: 1.3, color: Colors.black),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: UiText.style(17, height: 1.3, color: UiColors.muted),
-          counterText: '',
-          filled: true,
-          fillColor: color,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-          border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(22),
-              borderSide: BorderSide.none),
-          focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(22),
-              borderSide: const BorderSide(width: 2)),
-        ),
-      );
 }
 
 /// The main action with a line above it that says what is being waited for.

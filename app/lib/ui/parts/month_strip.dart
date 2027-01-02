@@ -1,4 +1,6 @@
+import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
+import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/gestures.dart';
@@ -39,10 +41,10 @@ class MonthStrip extends StatefulWidget {
 }
 
 class _MonthStripState extends State<MonthStrip> {
-  double get _page => widget.pages.hasClients &&
-          widget.pages.position.haveDimensions
-      ? widget.pages.page!
-      : (widget.initial - widget.first).toDouble();
+  double get _page =>
+      widget.pages.hasClients && widget.pages.position.haveDimensions
+          ? widget.pages.page!
+          : (widget.initial - widget.first).toDouble();
 
   void _go(int page) {
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -55,7 +57,8 @@ class _MonthStripState extends State<MonthStrip> {
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) =>
+      MediaQuery.withNoTextScaling(child: LayoutBuilder(
         builder: (context, box) {
           final width = box.maxWidth;
           final fit = (width / 390).clamp(.8, 1.1);
@@ -93,7 +96,7 @@ class _MonthStripState extends State<MonthStrip> {
             ),
           );
         },
-      );
+      ));
 
   Widget _month(
       BuildContext context, int i, double x, double width, double fit) {
@@ -201,4 +204,134 @@ class PickGrid extends StatelessWidget {
             ),
         ],
       );
+}
+
+/// The month on screen, shared by every page that has a strip. Null is today's.
+final shownMonth = ValueNotifier<int?>(null);
+
+/// A strip of months over pages of them. The years go from the first
+/// transaction to the end of the next year.
+class MonthPager extends StatefulWidget {
+  const MonthPager({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, DateTime month) builder;
+
+  @override
+  State<MonthPager> createState() => _MonthPagerState();
+}
+
+class _MonthPagerState extends State<MonthPager> {
+  PageController? _pages;
+  late int _first, _count;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ledger = Ledger.of(context), now = ledger.now.year;
+    final oldest = ledger.transactions.isEmpty
+        ? now
+        : ledger.transactions.last.dateCreated.year;
+    final newest = ledger.transactions.isEmpty
+        ? now
+        : ledger.transactions.first.dateCreated.year;
+    final first = (oldest < now - 2 ? oldest : now - 2) * 12;
+    final end = (newest > now + 1 ? newest : now + 1) * 12 + 12;
+    if (_pages != null && first == _first && end - first == _count) return;
+    _first = first;
+    _count = end - first;
+    final old = _pages;
+    _pages = PageController(initialPage: _shown - first);
+    if (old == null) {
+      shownMonth.addListener(_follow);
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+  }
+
+  int get _shown => (shownMonth.value ?? monthIndex(Ledger.read(context).now))
+      .clamp(_first, _first + _count - 1);
+
+  /// Another page with a strip has moved.
+  void _follow() {
+    final pages = _pages!;
+    if (!pages.hasClients || pages.page!.round() == _shown - _first) return;
+    pages.jumpToPage(_shown - _first);
+  }
+
+  @override
+  void dispose() {
+    shownMonth.removeListener(_follow);
+    _pages?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        SizedBox(height: uiTopInset(context) - 4),
+        MonthStrip(
+          key: ValueKey(_first),
+          pages: _pages!,
+          first: _first,
+          count: _count,
+          initial: _shown,
+          onPickMonth: () => pickMonth(context),
+          onPickYear: () =>
+              pickYear(context, from: _first ~/ 12, count: _count ~/ 12),
+        ),
+        Expanded(
+          child: PageView.builder(
+            key: ValueKey(_first),
+            controller: _pages,
+            itemCount: _count,
+            onPageChanged: (page) {
+              // Passing months on the way to a far one are not chosen.
+              if ((_pages!.page! - page).abs() <= .51) {
+                shownMonth.value = _first + page;
+              }
+            },
+            itemBuilder: (context, page) =>
+                widget.builder(context, monthAt(_first + page)),
+          ),
+        ),
+      ]);
+}
+
+Future<void> pickMonth(BuildContext context) {
+  final now = monthIndex(Ledger.read(context).now);
+  final shown = monthAt(shownMonth.value ?? now);
+  return showUiSheet<void>(
+    context,
+    title: '${shown.year}',
+    builder: (sheet) => PickGrid(
+      labels: [
+        for (var m = 1; m <= 12; m++)
+          monthName(context, DateTime(shown.year, m))
+      ],
+      selected: shown.month - 1,
+      today: shown.year == now ~/ 12 ? now % 12 : -1,
+      onPick: (i) {
+        Navigator.pop(sheet);
+        shownMonth.value = shown.year * 12 + i;
+      },
+    ),
+  );
+}
+
+Future<void> pickYear(BuildContext context,
+    {required int from, required int count}) {
+  final now = monthIndex(Ledger.read(context).now);
+  final shown = shownMonth.value ?? now;
+  return showUiSheet<void>(
+    context,
+    title: 'ui-year'.tr(),
+    builder: (sheet) => PickGrid(
+      labels: [for (var i = 0; i < count; i++) '${from + i}'],
+      selected: shown ~/ 12 - from,
+      today: now ~/ 12 - from,
+      onPick: (i) {
+        Navigator.pop(sheet);
+        shownMonth.value = (from + i) * 12 + shown % 12;
+      },
+    ),
+  );
 }

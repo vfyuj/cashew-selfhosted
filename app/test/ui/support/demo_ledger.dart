@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:cashew_selfhosted/struct/currencyFunctions.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
+import 'package:cashew_selfhosted/ui/parts/month_strip.dart';
+import 'package:cashew_selfhosted/ui/transactions/many.dart';
+import 'package:cashew_selfhosted/ui/transactions/transactions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,6 +57,9 @@ Future<void> showWithLedger(
   double textScale = 1,
 }) {
   uiLanguage = language;
+  shownMonth.value = null;
+  transactionFilter.reset();
+  selectedTransactions.value = const {};
   return showUi(
       tester,
       child,

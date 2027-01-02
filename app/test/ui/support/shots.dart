@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -33,6 +34,7 @@ Future<void> loadUiFonts() async {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
   EasyLocalization.logger.enableBuildModes = [];
+  sharedPreferences = await SharedPreferences.getInstance();
   await EasyLocalization.ensureInitialized();
   Future<ByteData> file(String path) async =>
       ByteData.sublistView(File(path).readAsBytesSync());

@@ -232,8 +232,7 @@ class HandleWillPopScope extends StatelessWidget {
         // Allow the back button to exit the app when on home
         if (notEmpty <= 0) {
           final shell = uiShellKey.currentState;
-          if (shell == null || shell.tab == 0) return true;
-          shell.open(0);
+          return shell == null || !shell.back();
         }
         return false;
       },

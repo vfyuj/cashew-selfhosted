@@ -170,6 +170,8 @@ class RecordDraft {
     originalPair = null;
     date = now;
     regularity = Regularity.once;
+    // A receipt belongs to one purchase, and a file to one transaction.
+    files = [];
   }
 
   // --- Money -----------------------------------------------------------------

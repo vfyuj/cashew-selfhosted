@@ -44,7 +44,7 @@ Each screen is also checked at a width of 360, with a large system font, with lo
 - [x] Format v49, server schema 8 and conversion of existing households
 - [x] Shell and home
 - [x] Recording a transaction
-- [ ] Transactions
+- [x] Transactions
 - [ ] Accounts and categories
 - [ ] Envelopes
 - [ ] Loans, scheduled payments, reports, goals, splitting a bill

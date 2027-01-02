@@ -8,7 +8,7 @@ import 'package:cashew_selfhosted/pages/editWalletsPage.dart';
 import 'package:cashew_selfhosted/pages/envelopeDetailsPage.dart';
 import 'package:cashew_selfhosted/pages/envelopesPage.dart';
 import 'package:cashew_selfhosted/pages/settingsPage.dart';
-import 'package:cashew_selfhosted/pages/transactionsListPage.dart';
+import 'package:cashew_selfhosted/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:cashew_selfhosted/pages/walletTransactionsPage.dart';
 import 'package:cashew_selfhosted/struct/upcomingTransactionsFunctions.dart';
 import 'package:cashew_selfhosted/ui/home/home.dart';
@@ -19,6 +19,9 @@ import 'package:cashew_selfhosted/ui/parts/menu.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/record/record_page.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
+import 'package:cashew_selfhosted/ui/transactions/many.dart';
+import 'package:cashew_selfhosted/ui/transactions/search.dart';
+import 'package:cashew_selfhosted/ui/transactions/transactions.dart';
 import 'package:cashew_selfhosted/widgets/navigationFramework.dart'
     show navigatorKey, runAppStartup;
 import 'package:cashew_selfhosted/widgets/openPopup.dart';
@@ -50,6 +53,10 @@ abstract final class UiGo {
       _layer(context, RecordPage(account: account));
   static void transfer(BuildContext context, String from, String to) =>
       _layer(context, RecordPage(account: from, to: to));
+  static void search(BuildContext context) =>
+      _layer(context, const SearchPage());
+  static void scheduled(BuildContext context) =>
+      _old(const UpcomingOverdueTransactions(overdueTransactions: null));
   static void newAccount(BuildContext context) => _old(AddWalletPage(
       routesToPopAfterDelete: RoutesToPopAfterDelete.PreventDelete));
   static void newCategory(BuildContext context, {required bool income}) =>
@@ -85,7 +92,8 @@ abstract final class UiGo {
           BuildContext context, TransactionCategory c, DateTime month) =>
       enterEnvelopeAmountPopup(
           navigatorKey.currentContext!, c, month, Ledger.read(context).plan);
-  static void due(BuildContext context, Transaction t) => transaction(context, t);
+  static void due(BuildContext context, Transaction t) =>
+      transaction(context, t);
   static void pay(BuildContext context, Transaction t) =>
       openPayPopup(navigatorKey.currentContext!, t);
   static void loans(BuildContext context, {required bool lent}) =>
@@ -117,7 +125,22 @@ class UiShellState extends State<UiShell> {
     runAppStartup(context);
   }
 
-  void open(int index) => setState(() => _seen.add(tab = index));
+  void open(int index) {
+    if (index != 1) selectedTransactions.value = const {};
+    setState(() => _seen.add(tab = index));
+  }
+
+  /// The system's back: false when there is nothing to go back from.
+  bool back() {
+    if (selectedTransactions.value.isNotEmpty) {
+      selectedTransactions.value = const {};
+    } else if (tab != 0) {
+      open(0);
+    } else {
+      return false;
+    }
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -140,23 +163,28 @@ class UiShellState extends State<UiShell> {
               IndexedStack(index: tab, sizing: StackFit.expand, children: [
                 const UiHome(),
                 for (final (i, page) in [
-                  const TransactionsListPage(),
-                  const EnvelopesPage(backButton: false),
-                  const MoreActionsPage(),
+                  const UiTransactions(),
+                  Theme(
+                      data: old, child: const EnvelopesPage(backButton: false)),
+                  Theme(data: old, child: const MoreActionsPage()),
                 ].indexed)
                   // Built on the first visit, then kept with its scroll place.
-                  _seen.contains(i + 1)
-                      ? Theme(data: old, child: page)
-                      : const SizedBox.shrink(),
+                  _seen.contains(i + 1) ? page : const SizedBox.shrink(),
               ]),
               if (tab < 3)
                 Positioned(
                   right: UiShape.plusInset,
                   bottom: UiShape.plusInset,
-                  child: UiPlus(
-                    label: 'add-transaction'.tr(),
-                    onTap: () => UiGo.newTransaction(context),
-                    onLongPress: () => UiGo.addMenu(context),
+                  child: ValueListenableBuilder(
+                    valueListenable: selectedTransactions,
+                    // The bar of actions takes its place.
+                    builder: (context, selected, plus) => Visibility(
+                        visible: tab != 1 || selected.isEmpty, child: plus!),
+                    child: UiPlus(
+                      label: 'add-transaction'.tr(),
+                      onTap: () => UiGo.newTransaction(context),
+                      onLongPress: () => UiGo.addMenu(context),
+                    ),
                   ),
                 ),
             ]),

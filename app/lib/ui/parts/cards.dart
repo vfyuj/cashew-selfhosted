@@ -226,7 +226,12 @@ class UiRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+          if (trailing != null) ...[
+            const SizedBox(width: 10),
+            // The name matters more when large type leaves little room.
+            MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.2, child: trailing!),
+          ],
           if (toggled != null) ...[
             const SizedBox(width: 10),
             UiSwitch(toggled!),

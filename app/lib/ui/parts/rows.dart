@@ -86,7 +86,22 @@ class TransactionRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(ledger.titleOf(t),
+              Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: ledger.titleOf(t)),
+                    if (ledger.attachments[t.transactionPk]?.isNotEmpty ??
+                        false)
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 5),
+                          child: Icon(Icons.attach_file_rounded,
+                              size: 16,
+                              color: UiColors.faint,
+                              semanticLabel: 'ui-has-attachment'.tr()),
+                        ),
+                      ),
+                  ]),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: UiText.body.copyWith(height: 1.3)),

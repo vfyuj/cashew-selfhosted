@@ -104,8 +104,15 @@ class UiLayer extends StatelessWidget {
     this.onBack,
     this.white = false,
     this.controller,
+    this.top,
+    this.fills = false,
   });
 
+  /// Takes the place of [rare]: a field next to the arrow.
+  final Widget? top;
+
+  /// The sheet is as high as it can be and [child] scrolls by itself.
+  final bool fills;
   final String? title;
   final Widget child;
   final Widget? dock;
@@ -150,18 +157,21 @@ class UiLayer extends StatelessWidget {
               const SizedBox(width: 6),
               // Long words in some languages make the actions smaller, not two
               // lines high.
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: Row(children: [
-                    for (final action in rare)
-                      Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: action),
-                  ]),
+              if (top != null)
+                Expanded(child: top!)
+              else
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Row(children: [
+                      for (final action in rare)
+                        Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: action),
+                    ]),
+                  ),
                 ),
-              ),
             ])),
           ),
           Expanded(
@@ -188,31 +198,34 @@ class UiLayer extends StatelessWidget {
                       ),
                       child: ColoredBox(
                         color: white ? UiColors.sheet : UiColors.page,
-                        child: SingleChildScrollView(
-                          controller: controller,
-                          padding: white
-                              ? const EdgeInsets.fromLTRB(16, 26, 16, 20)
-                              : const EdgeInsets.fromLTRB(0, 8, 0, 6),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (title != null)
-                                Padding(
-                                  padding: EdgeInsets.only(
-                                      top: white ? 4 : 16,
-                                      bottom: white ? 16 : 14),
-                                  child: Semantics(
-                                    header: true,
-                                    child: Text(title!,
-                                        textAlign: TextAlign.center,
-                                        style: UiText.sheetTitle),
-                                  ),
+                        child: fills
+                            ? SizedBox.expand(child: child)
+                            : SingleChildScrollView(
+                                controller: controller,
+                                padding: white
+                                    ? const EdgeInsets.fromLTRB(16, 26, 16, 20)
+                                    : const EdgeInsets.fromLTRB(0, 8, 0, 6),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (title != null)
+                                      Padding(
+                                        padding: EdgeInsets.only(
+                                            top: white ? 4 : 16,
+                                            bottom: white ? 16 : 14),
+                                        child: Semantics(
+                                          header: true,
+                                          child: Text(title!,
+                                              textAlign: TextAlign.center,
+                                              style: UiText.sheetTitle),
+                                        ),
+                                      ),
+                                    child,
+                                    if (dock == null) SizedBox(height: bottom),
+                                  ],
                                 ),
-                              child,
-                              if (dock == null) SizedBox(height: bottom),
-                            ],
-                          ),
-                        ),
+                              ),
                       ),
                     ),
                   ),

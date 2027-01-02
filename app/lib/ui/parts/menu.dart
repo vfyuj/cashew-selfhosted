@@ -26,7 +26,9 @@ Future<void> showUiMenu(
     builder: (context) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final item in items)
+        for (final (i, item) in items.indexed) ...[
+          if (i > 0)
+            const Divider(height: 1, thickness: 1, color: UiColors.page),
           UiPress(
             onTap: item.enabled ? () => Navigator.pop(context, item) : null,
             child: Opacity(
@@ -54,6 +56,7 @@ Future<void> showUiMenu(
               ),
             ),
           ),
+        ],
       ],
     ),
   );
