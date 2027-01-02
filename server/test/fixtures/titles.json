@@ -1,0 +1,279 @@
+{
+  "wallets": [
+    "Cash",
+    "Bank",
+    "Наличные",
+    "Банк"
+  ],
+  "cases": [
+    {
+      "case": "name and note",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Lunch",
+        "note": "with Ann",
+        "category_fk": "food",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "Lunch — with Ann",
+      "files": []
+    },
+    {
+      "case": "only a note",
+      "row": {
+        "transaction_pk": "a",
+        "name": "",
+        "note": "with Ann",
+        "category_fk": "food",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "with Ann",
+      "files": []
+    },
+    {
+      "case": "only a name",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Lunch",
+        "note": "",
+        "category_fk": "food",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "Lunch",
+      "files": []
+    },
+    {
+      "case": "the note repeats the name",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Lunch",
+        "note": " Lunch\n",
+        "category_fk": "food",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "Lunch",
+      "files": []
+    },
+    {
+      "case": "line breaks become spaces",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Lunch",
+        "note": "one\n\n  two\r\nthree",
+        "category_fk": "food",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "Lunch — one two three",
+      "files": []
+    },
+    {
+      "case": "nothing is cut",
+      "row": {
+        "transaction_pk": "a",
+        "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+        "note": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+        "category_fk": "food",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn — tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+      "files": []
+    },
+    {
+      "case": "an attachment leaves no text",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Lunch",
+        "note": "https://home.example/attachments/2026-10-04-112233-receipt.jpg",
+        "category_fk": "food",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "Lunch",
+      "files": [
+        "2026-10-04-112233-receipt.jpg"
+      ]
+    },
+    {
+      "case": "an attachment between words",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Lunch",
+        "note": "before\nhttps://home.example/attachments/2026-10-04-112233-receipt.jpg\nafter",
+        "category_fk": "food",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "Lunch — before after",
+      "files": [
+        "2026-10-04-112233-receipt.jpg"
+      ]
+    },
+    {
+      "case": "two attachments, one linked twice",
+      "row": {
+        "transaction_pk": "a",
+        "name": "",
+        "note": "x https://home.example/attachments/2026-10-04-112233-receipt.jpg https://home.example/attachments/2026-10-04-112233-receipt.jpg http://10.0.0.2:8080/attachments/2026-10-05-000000-bill.pdf.",
+        "category_fk": "food",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "x .",
+      "files": [
+        "2026-10-04-112233-receipt.jpg",
+        "2026-10-05-000000-bill.pdf"
+      ]
+    },
+    {
+      "case": "another link stays text",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Shoes",
+        "note": "https://shop.example/attachments/1.jpg",
+        "category_fk": "food",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "Shoes — https://shop.example/attachments/1.jpg",
+      "files": []
+    },
+    {
+      "case": "a transfer named by the app",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Cash Transfer In",
+        "note": "Transferred Balance\nBank → Cash",
+        "category_fk": "0",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "",
+      "files": []
+    },
+    {
+      "case": "a transfer named by the app, in Russian",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Наличные Перевод входящий",
+        "note": "Баланс переведён\nБанк → Наличные",
+        "category_fk": "0",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "",
+      "files": []
+    },
+    {
+      "case": "the account was renamed since",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Old purse Transfer Out",
+        "note": "Transferred Balance\nOld purse ← Bank",
+        "category_fk": "0",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "",
+      "files": []
+    },
+    {
+      "case": "the note was erased",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Cash Transfer Out",
+        "note": "",
+        "category_fk": "0",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "",
+      "files": []
+    },
+    {
+      "case": "a transfer titled by hand",
+      "row": {
+        "transaction_pk": "a",
+        "name": "For the trip",
+        "note": "Transferred Balance\nBank → Cash",
+        "category_fk": "0",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "For the trip",
+      "files": []
+    },
+    {
+      "case": "a comment added below",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Cash Transfer In",
+        "note": "Transferred Balance\nBank → Cash\nfor the trip",
+        "category_fk": "0",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "for the trip",
+      "files": []
+    },
+    {
+      "case": "a transfer with a file",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Cash Transfer In",
+        "note": "Transferred Balance\nBank → Cash\nhttps://home.example/attachments/2026-10-04-112233-receipt.jpg",
+        "category_fk": "0",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "",
+      "files": [
+        "2026-10-04-112233-receipt.jpg"
+      ]
+    },
+    {
+      "case": "a comment of two lines stays",
+      "row": {
+        "transaction_pk": "a",
+        "name": "",
+        "note": "To the sea\nHome → sea",
+        "category_fk": "0",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "To the sea Home → sea",
+      "files": []
+    },
+    {
+      "case": "a balance correction",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Count",
+        "note": "Updated Total Balance\nCash: $50.00",
+        "category_fk": "0",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "Count",
+      "files": []
+    },
+    {
+      "case": "the same words in an ordinary category",
+      "row": {
+        "transaction_pk": "a",
+        "name": "Cash Transfer In",
+        "note": "Transferred Balance\nBank → Cash",
+        "category_fk": "food",
+        "date_created": 100,
+        "amount": -5
+      },
+      "name": "Cash Transfer In — Transferred Balance Bank → Cash",
+      "files": []
+    }
+  ]
+}

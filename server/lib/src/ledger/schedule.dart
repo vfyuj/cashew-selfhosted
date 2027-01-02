@@ -46,8 +46,34 @@ bool postDue(Ledger ledger, DateTime now) {
         {'table': 'transactions', 'id': value['transaction_pk'], 'row': value});
   }
 
-  for (final item in due) {
-    final row = Json.from(item)..remove('dataset_id');
+  // A repeating transfer is two rows a second apart. Both move or neither.
+  final archived = {
+    for (final w in ledger.rows('archived_wallets')) w['wallet_pk']
+  };
+  final queue = <String, Json>{
+    for (final item in due) item['transaction_pk']: Json.from(item)
+  };
+  for (final item in queue.values.toList()) {
+    final other = ledger.db.select(
+        '''SELECT * FROM finance_transactions WHERE dataset_id=?
+        AND (transaction_pk=? OR paired_transaction_fk=?)
+        AND type IN (0,1,2) AND paid=0 AND skip_paid=0
+        AND COALESCE(created_another_future_transaction,0)=0''',
+        [
+          ledger.id,
+          item['paired_transaction_fk'],
+          item['transaction_pk']
+        ]).firstOrNull;
+    if (other != null) queue[other['transaction_pk']] = Json.from(other);
+    if (archived.contains(item['wallet_fk']) ||
+        archived.contains(other?['wallet_fk'])) {
+      queue.remove(item['transaction_pk']);
+      queue.remove(other?['transaction_pk']);
+    }
+  }
+
+  for (final item in queue.values) {
+    final row = item..remove('dataset_id');
     final type = row['type'] as int;
     row['amount'] = num.parse(row['amount'].toString());
     final flag = [

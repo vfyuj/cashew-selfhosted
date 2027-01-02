@@ -4,6 +4,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'schema.dart';
 import 'money.dart';
 import 'store.dart';
+import 'titles.dart';
 import 'preferences.dart';
 
 const legacyTables = {
@@ -80,7 +81,8 @@ class ImportReview {
     if (ledger.db.select(
         'SELECT 1 FROM dataset_members WHERE user_id=? AND dataset_id=?',
         [user, ledger.id]).isEmpty) throw LedgerError('wrong_household');
-    if (source.select('PRAGMA user_version').single.columnAt(0) != 48)
+    if (!const [48, 49]
+        .contains(source.select('PRAGMA user_version').single.columnAt(0)))
       throw LedgerError('export_v48_required');
     if (source.select('PRAGMA integrity_check').single.columnAt(0) != 'ok')
       throw LedgerError('damaged_export');
@@ -218,6 +220,7 @@ class ImportReview {
     if (decisions.keys.any((key) => !conflicts.containsKey(key)))
       throw LedgerError('unexpected_decision');
     final changes = <Json>[];
+    final chosen = {for (final table in columns.keys) table: <Json>[]};
     for (final e in _candidates.entries) {
       final source =
           conflicts.containsKey(e.key) ? decisions[e.key] : e.value.keys.first;
@@ -225,12 +228,18 @@ class ImportReview {
         throw LedgerError('unresolved_difference');
       final row = e.value[source];
       if (row == null) continue;
-      final split = e.key.indexOf('/');
-      changes.add({
-        'table': e.key.substring(0, split),
-        'id': e.key.substring(split + 1),
-        'row': row
-      });
+      chosen[e.key.substring(0, e.key.indexOf('/'))]!.add(Json.of(row));
+    }
+    final files = convertTitles(chosen['transactions']!,
+        [for (final w in chosen['wallets']!) w['name'] as String]);
+    final known = {for (final f in chosen['attachments']!) f['attachment_pk']};
+    chosen['attachments']!
+        .addAll(files.where((f) => !known.contains(f['attachment_pk'])));
+    for (final e in chosen.entries) {
+      final key = columns[e.key]!.keys.first;
+      for (final row in e.value) {
+        changes.add({'table': e.key, 'id': row[key], 'row': row});
+      }
     }
     return {
       'requestId': 'migration-$fingerprint',

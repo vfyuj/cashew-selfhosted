@@ -92,7 +92,8 @@ Handler ledgerRoutes(Database db) {
     try {
       return await router.call(req);
     } on LedgerError catch (e) {
-      return _json({'error': e.code}, e.status);
+      return _json(
+          {'error': e.code, if (e.rows != null) 'rows': e.rows}, e.status);
     } on FormatException {
       return _json({'error': 'invalid_json'}, 400);
     }

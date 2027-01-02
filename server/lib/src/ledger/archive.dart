@@ -94,6 +94,8 @@ void replayLedger(Database source, Database destination, int id) {
             previous['actor'] != row['actor'])
           throw StateError('Different history');
       } else {
+        if (row['request_id'] == schemaMarker)
+          throw StateError('The archive is older than the schema');
         target.applyCommand(row['actor'], jsonDecode(row['command']));
       }
     }

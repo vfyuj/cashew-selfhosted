@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import '../auth/auth_middleware.dart';
 import '../storage.dart';
@@ -44,7 +45,7 @@ String _mimeTypeForFilename(String filename) {
 /// A third namespace directory keeps attachments out of the way of the sync
 /// snapshot diff (which lists every file in its namespace and would otherwise
 /// treat a receipt photo as a peer device's database).
-Router buildAttachmentRouter(String dataDir) {
+Router buildAttachmentRouter(Database db, String dataDir) {
   final router = Router();
 
   // Scoped by dataset, and it has to be: attachmentUrl() bakes this server's
@@ -82,7 +83,22 @@ Router buildAttachmentRouter(String dataDir) {
     }
   });
 
+  /// A copied transaction shares the file with the original, and a deleted one
+  /// can still be brought back with it. The last row to let go removes it.
+  bool inUse(int dataset, String filename) =>
+      db.select('SELECT 1 FROM finance_attachments WHERE dataset_id=? AND file=?',
+          [dataset, filename]).isNotEmpty ||
+      db
+          .select(
+              'SELECT attachments FROM removed_transactions WHERE dataset_id=?',
+              [dataset])
+          .any((r) => (jsonDecode(r['attachments']) as List)
+              .any((file) => file['file'] == filename));
+
   router.delete('/<filename>', (Request request, String filename) {
+    if (inUse(currentUser(request).datasetId, filename)) {
+      return Response(409, body: 'in use');
+    }
     try {
       storeFor(request).delete(filename);
       return Response.ok('');

@@ -92,6 +92,9 @@ class Session {
 
 class InvalidCredentialsException implements Exception {}
 
+/// Several accounts share the name somebody tried to sign in with.
+class AmbiguousNameException implements Exception {}
+
 class InvalidSessionException implements Exception {}
 
 class EmailInUseException implements Exception {}
@@ -390,11 +393,25 @@ class AuthService {
     return user;
   }
 
-  /// Verifies email/password and issues a new session.
+  /// Resolves what was typed in "Name or email" to an account's email. A name
+  /// only works while one account has it.
+  String _emailFor(String login) {
+    final wanted = login.trim().toLowerCase();
+    final users = db.select('SELECT email, name FROM users');
+    if (users.any((u) => u['email'] == login)) return login;
+    final named = users
+        .where((u) => (u['name'] as String? ?? '').trim().toLowerCase() == wanted)
+        .toList();
+    if (named.length > 1) throw AmbiguousNameException();
+    return named.isEmpty ? login : named.single['email'] as String;
+  }
+
+  /// Verifies a name or email with its password and issues a new session.
   ///
   /// Returns the user alongside the session so callers can hand the client its
   /// profile without a second round trip.
-  Future<(Session, AuthUser)> login(String email, String password) async {
+  Future<(Session, AuthUser)> login(String login, String password) async {
+    final email = _emailFor(login);
     final rows = db.select(
       'SELECT u.id AS id, u.email AS email, u.name AS name, '
       'u.is_admin AS is_admin, u.password_hash AS password_hash, '

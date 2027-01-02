@@ -115,6 +115,8 @@ Router buildAuthRouter(AuthService authService, {RateLimiter? passwordAttemptLim
     try {
       final (session, user) = await authService.login(email, password);
       return _sessionResponse(session, user);
+    } on AmbiguousNameException {
+      return _error(409, 'several accounts have this name, use the email');
     } on InvalidCredentialsException {
       return _error(401, 'invalid email or password');
     }

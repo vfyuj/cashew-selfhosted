@@ -1,6 +1,6 @@
 import 'package:sqlite3/sqlite3.dart';
 
-// Column names and nullability follow the v48 import format. Only identifiers
+// Column names and nullability follow the v49 file format. Only identifiers
 // in this map may be interpolated into SQL. First column is the original id.
 const columns = <String, Map<String, String>>{
   'wallets': {
@@ -151,11 +151,24 @@ const columns = <String, Map<String, String>>{
     'category_pk': 'TEXT',
     'archived_from': 'INTEGER',
   },
+  'attachments': {
+    'attachment_pk': 'TEXT',
+    'transaction_fk': 'TEXT',
+    'file': 'TEXT',
+    'date_created': 'INTEGER',
+  },
+  'archived_wallets': {
+    'wallet_pk': 'TEXT',
+    'archived_at': 'INTEGER',
+  },
 };
 
-/// Tables added to the v48 format after the first v48 exports were written.
-/// An export without one has no rows for it.
-const optionalExportTables = {'archived_categories'};
+/// Tables an older export may not have. It has no rows for them.
+const optionalExportTables = {
+  'archived_categories',
+  'attachments',
+  'archived_wallets'
+};
 
 void createLedger(Database db) {
   db.execute('''CREATE TABLE IF NOT EXISTS ledger (
@@ -178,6 +191,7 @@ void createLedger(Database db) {
   db.execute('''CREATE TABLE IF NOT EXISTS removed_transactions (
     dataset_id INTEGER NOT NULL REFERENCES ledger(dataset_id) ON DELETE CASCADE,
     transaction_pk TEXT NOT NULL, deleted_at INTEGER NOT NULL, payload TEXT NOT NULL,
+    attachments TEXT NOT NULL DEFAULT '[]',
     PRIMARY KEY(dataset_id, transaction_pk)
   )''');
   for (final entry in columns.entries) {

@@ -1,11 +1,12 @@
 import 'dart:io';
 import 'ledger/schema.dart';
+import 'ledger/store.dart';
 
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 /// Bump this whenever a migration is appended to [_migrations].
-const currentSchemaVersion = 7;
+const currentSchemaVersion = 8;
 
 /// Ordered schema migrations, indexed by the version they upgrade *to*.
 ///
@@ -19,6 +20,8 @@ const currentSchemaVersion = 7;
 /// import and in-memory projection format and has separate versioning.
 /// Version 7 adds finance_archived_categories; createLedger only creates what
 /// is missing, so it serves both.
+/// Version 8 adds attachments and archived accounts, and merges every
+/// transaction's note into its title.
 final Map<int, void Function(Database db)> _migrations = {
   1: _migrateToV1,
   2: _migrateToV2,
@@ -27,6 +30,7 @@ final Map<int, void Function(Database db)> _migrations = {
   5: _migrateToV5,
   6: createLedger,
   7: createLedger,
+  8: _migrateToV8,
 };
 
 /// Everything that existed before schema versioning was introduced, including
@@ -265,6 +269,33 @@ void _migrateToV5(Database db) {
   ''');
 }
 
+/// One transaction together with its version stamp: converting a household
+/// twice would be harmless, but would leave two markers in its journal.
+void _migrateToV8(Database db) {
+  atomic(db, () {
+    createLedger(db);
+    if (!db
+        .select('PRAGMA table_info(removed_transactions)')
+        .any((c) => c['name'] == 'attachments')) {
+      db.execute(
+          "ALTER TABLE removed_transactions ADD COLUMN attachments TEXT NOT NULL DEFAULT '[]'");
+    }
+    for (final row in db.select('SELECT dataset_id FROM ledger')) {
+      Ledger(db, row['dataset_id']).convertToTitles();
+    }
+    db.execute('PRAGMA user_version = 8');
+  });
+}
+
+/// The notes are gone once version 8 has run, and the journal cannot bring
+/// them back. Keep the whole previous database beside the new one.
+void _keepBeforeV8(Database db, String dataDir) {
+  final version = db.select('PRAGMA user_version').first.columnAt(0) as int;
+  final copy = File(p.join(dataDir, 'db-before-v8.sqlite'));
+  if (version == 0 || version >= 8 || copy.existsSync()) return;
+  db.execute('VACUUM INTO ?', [copy.path]);
+}
+
 /// Applies every migration newer than the database's recorded version.
 void migrate(Database db) {
   var version = db.select('PRAGMA user_version').first.columnAt(0) as int;
@@ -297,6 +328,7 @@ Database openDatabase(String dataDir) {
   // covers anything else touching the file (an operator running sqlite3, a
   // backup tool, WAL checkpointing) by degrading into a short wait.
   db.execute('PRAGMA busy_timeout=5000;');
+  _keepBeforeV8(db, dataDir);
   migrate(db);
   return db;
 }

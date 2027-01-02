@@ -74,7 +74,7 @@ Router buildApiRouter(AuthService authService, Database db, String dataDir,
     '/attachments',
     Pipeline()
         .addMiddleware(attachmentAuthMiddleware)
-        .addHandler(buildAttachmentRouter(dataDir).call),
+        .addHandler(buildAttachmentRouter(db, dataDir).call),
   );
   // Everyone reads the rate table, only an administrator edits it. The two are
   // mounted at *distinct* prefixes rather than layered on one: mount

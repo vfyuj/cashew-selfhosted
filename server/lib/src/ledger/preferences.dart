@@ -9,7 +9,18 @@ const listKeys = {
   'walletFilter2',
   'walletFilter3',
   'walletFilter4',
-  'walletOrder'
+  'walletOrder',
+  'homeBlocks',
+  'homeBlocksWide'
+};
+const homeBlocks = {
+  'recent',
+  'envelopes',
+  'upcoming',
+  'cashFlow',
+  'loans',
+  'netWorth',
+  'heatMap'
 };
 const sections = {
   'WalletSwitcher',
@@ -30,6 +41,22 @@ const sections = {
   'UsernameWelcomeBanner'
 };
 bool validPreference(String name, dynamic value) {
+  if (name == 'homeBlocks' || name == 'homeBlocksWide') {
+    return value is List &&
+        value.every(homeBlocks.contains) &&
+        value.toSet().length == value.length;
+  }
+  if (name == 'currencyDecimals') {
+    return value is Map &&
+        value.entries.every((e) =>
+            (e.key as String).length <= 20 &&
+            e.value is int &&
+            e.value >= 0 &&
+            e.value <= 12);
+  }
+  // Where the main account stood before it was made the main one.
+  if (name == 'mainWalletPlace')
+    return value == null || value is int && value >= 0;
   if (listKeys.contains(name))
     return value is List &&
         value.every((v) => v is String) &&
