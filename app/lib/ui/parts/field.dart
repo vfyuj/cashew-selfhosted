@@ -19,7 +19,21 @@ class UiField extends StatelessWidget {
     this.onChanged,
     this.radius = 22,
     this.action = TextInputAction.done,
+    this.hidden = false,
+    this.fixed = false,
+    this.exact = false,
+    this.autofill = const [],
   });
+
+  /// A password.
+  final bool hidden;
+
+  /// Shown, but not for changing.
+  final bool fixed;
+
+  /// An address or a login: no capital letter and no corrections.
+  final bool exact;
+  final Iterable<String> autofill;
 
   final TextEditingController controller;
   final String hint;
@@ -37,18 +51,26 @@ class UiField extends StatelessWidget {
         controller: controller,
         autofocus: autofocus,
         minLines: 1,
-        maxLines: maxLines,
+        maxLines: hidden ? 1 : maxLines,
         maxLength: maxLength,
+        obscureText: hidden,
+        readOnly: fixed,
+        autofillHints: autofill,
+        autocorrect: !hidden && !exact,
+        enableSuggestions: !hidden && !exact,
         keyboardType: keyboard ?? TextInputType.text,
         textInputAction: action,
         onChanged: onChanged,
-        textCapitalization: TextCapitalization.sentences,
+        textCapitalization: hidden || exact
+            ? TextCapitalization.none
+            : TextCapitalization.sentences,
         onSubmitted: onSubmitted,
         cursorColor: ink,
         style: UiText.style(17, height: 1.3, color: ink),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: UiText.style(17, height: 1.3, 
+          hintStyle: UiText.style(17,
+              height: 1.3,
               color: ink == Colors.black
                   ? UiColors.muted
                   : ink.withValues(alpha: .7)),
@@ -67,12 +89,33 @@ class UiField extends StatelessWidget {
       );
 }
 
+/// What is wrong with the fields above it. Takes no place while all is well.
+class UiFieldError extends StatelessWidget {
+  const UiFieldError(this.text, {super.key});
+
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) => text == null
+      ? const SizedBox.shrink()
+      : Semantics(
+          liveRegion: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 8, 6, 2),
+            child: Text(text!,
+                style: UiText.style(15, height: 1.35, color: UiColors.red)),
+          ),
+        );
+}
+
 /// Asks for a few words. Null means it was dismissed; it is never empty.
 Future<String?> askText(BuildContext context,
     {required String title,
     required String hint,
     required String action,
     String initial = '',
+    bool exact = false,
+    TextInputType? keyboard,
     int? maxLength}) async {
   final text = TextEditingController(text: initial);
   final answer = await showUiSheet<String>(
@@ -92,6 +135,8 @@ Future<String?> askText(BuildContext context,
               hint: hint,
               color: UiColors.page,
               autofocus: true,
+              exact: exact,
+              keyboard: keyboard,
               maxLength: maxLength,
               onSubmitted: (_) => done()),
           const SizedBox(height: 12),

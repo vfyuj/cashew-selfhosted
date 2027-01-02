@@ -61,6 +61,40 @@ Future<void> showUiMenu(
   chosen?.onTap();
 }
 
+/// One of several values, with a mark at the present one. Null: dismissed.
+Future<T?> askChoice<T extends Object>(BuildContext context, String title,
+        List<(T, String)> choices, T? present,
+        {String? note}) =>
+    showUiSheet<T>(
+      context,
+      title: title,
+      builder: (context) => Column(children: [
+        for (final (i, (value, name)) in choices.indexed) ...[
+          if (i > 0)
+            const Divider(height: 1, thickness: 1, color: UiColors.page),
+          UiPress(
+            selected: value == present,
+            onTap: () => Navigator.pop(context, value),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 58),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              child: Row(children: [
+                Expanded(child: Text(name, style: UiText.row)),
+                if (value == present)
+                  const Icon(Icons.check_rounded,
+                      size: 24, color: Colors.black),
+              ]),
+            ),
+          ),
+        ],
+        if (note != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
+            child: Text(note, style: UiText.small),
+          ),
+      ]),
+    );
+
 /// A category, subcategory or "add" choice: picture above, name below.
 class UiTile extends StatelessWidget {
   const UiTile({
@@ -142,34 +176,36 @@ class UiTile extends StatelessWidget {
 
 /// Three equal columns whose rows are as high as their tallest tile.
 class UiGrid extends StatelessWidget {
-  const UiGrid({super.key, required this.children, this.columns = 3});
+  const UiGrid(
+      {super.key, required this.children, this.columns = 3, this.gap = 6});
 
   final List<Widget> children;
   final int columns;
+  final double gap;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, box) => _ColumnWidth(
-          (box.maxWidth - 6 * (columns - 1)) / columns,
+          (box.maxWidth - gap * (columns - 1)) / columns,
           child: Column(children: [
-        for (var i = 0; i < children.length; i += columns)
-          Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var j = i; j < i + columns; j++) ...[
-                    if (j > i) const SizedBox(width: 6),
-                    Expanded(
-                        child: j < children.length
-                            ? children[j]
-                            : const SizedBox.shrink()),
-                  ],
-                ],
+            for (var i = 0; i < children.length; i += columns)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : gap),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var j = i; j < i + columns; j++) ...[
+                        if (j > i) SizedBox(width: gap),
+                        Expanded(
+                            child: j < children.length
+                                ? children[j]
+                                : const SizedBox.shrink()),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
           ]),
         ),
       );

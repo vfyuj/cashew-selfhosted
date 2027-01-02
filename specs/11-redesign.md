@@ -48,7 +48,7 @@ Each screen is also checked at a width of 360, with a large system font, with lo
 - [x] Accounts and categories
 - [x] Envelopes
 - [x] Loans, scheduled payments, reports, goals, splitting a bill
-- [ ] Management and sign-in
+- [x] Management and sign-in
 - [ ] Wide screens
 - [ ] Old interface removed
 - [ ] Rehearsal on a copy of real data, accepted by the owner

@@ -31,6 +31,7 @@ class RecordPage extends StatefulWidget {
       this.account,
       this.to,
       this.goal,
+      this.fill,
       this.regularity = Regularity.once})
       : transaction = null,
         between = false;
@@ -40,6 +41,7 @@ class RecordPage extends StatefulWidget {
       : transaction = null,
         to = null,
         goal = null,
+        fill = null,
         regularity = Regularity.once,
         between = true;
 
@@ -47,8 +49,12 @@ class RecordPage extends StatefulWidget {
       : account = null,
         to = null,
         goal = null,
+        fill = null,
         regularity = Regularity.once,
         between = false;
+
+  /// What is already known about it, from a link that opened the form.
+  final void Function(RecordDraft draft)? fill;
 
   /// Something towards this goal.
   final Objective? goal;
@@ -104,7 +110,8 @@ class _RecordPageState extends State<RecordPage> {
       )
         ..goalPk = widget.goal?.objectivePk
         ..regularity = widget.regularity;
-      _choosing = widget.to == null;
+      widget.fill?.call(draft);
+      _choosing = widget.to == null && draft.categoryPk == null;
       if (!_choosing) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _amount());
       }

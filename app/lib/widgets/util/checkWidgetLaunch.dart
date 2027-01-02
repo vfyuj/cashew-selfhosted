@@ -2,18 +2,14 @@ import 'dart:async';
 import 'package:cashew_selfhosted/colors.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
-import 'package:cashew_selfhosted/pages/addTransactionPage.dart';
 import 'package:cashew_selfhosted/pages/transactionFilters.dart';
-import 'package:cashew_selfhosted/pages/walletDetailsPage.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
-import 'package:cashew_selfhosted/widgets/openBottomSheet.dart';
-import 'package:cashew_selfhosted/widgets/openPopup.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:provider/provider.dart';
-import 'package:cashew_selfhosted/pages/addWalletPage.dart';
+import 'package:cashew_selfhosted/ui/shell.dart';
 import "package:cashew_selfhosted/struct/throttler.dart";
 
 class AndroidOnly extends StatelessWidget {
@@ -60,38 +56,9 @@ class _CheckWidgetLaunchState extends State<CheckWidgetLaunch> {
 
     String widgetPayload = (uri ?? "").toString();
     if (widgetPayload == "addTransactionWidget") {
-      // Add a delay so the keyboard can focus
-      Future.delayed(Duration(milliseconds: 50), () {
-        pushRoute(
-          context,
-          AddTransactionPage(
-            routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-          ),
-        );
-      });
+      UiGo.outside("addTransaction");
     } else if (widgetPayload == "transferTransactionWidget") {
-      // This fixes an issue on older versions of Android where the route would popup twice
-      // We can detect when this is going to happen if the Provider is not yet loaded, so just pop
-      // the route when this is called so the first time routing does not persist (i.e. we end with one route)
-      if (Provider.of<AllWallets>(context, listen: false)
-              .indexedByPk[appStateSettings["selectedWalletPk"]] ==
-          null) popAllRoutes(context);
-
-      openBottomSheet(
-        context,
-        fullSnap: true,
-        TransferBalancePopup(
-          allowEditWallet: true,
-          wallet: Provider.of<AllWallets>(context, listen: false)
-              .indexedByPk[appStateSettings["selectedWalletPk"]],
-          showAllEditDetails: true,
-        ),
-      );
-    } else if (widgetPayload == "netWorthLaunchWidget") {
-      pushRoute(
-        context,
-        WalletDetailsPage(),
-      );
+      UiGo.outside("transferTransaction");
     }
   }
 

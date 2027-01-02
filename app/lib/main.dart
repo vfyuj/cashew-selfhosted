@@ -1,6 +1,7 @@
 import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/pages/autoTransactionsPageNotifications.dart';
-import 'package:cashew_selfhosted/pages/serverSetupWizardPage.dart';
+import 'package:cashew_selfhosted/ui/entry/entry.dart';
+import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:cashew_selfhosted/struct/currencyFunctions.dart';
 import 'package:cashew_selfhosted/struct/iconObjects.dart';
 import 'package:cashew_selfhosted/struct/keyboardIntents.dart';
@@ -117,46 +118,16 @@ class _InitializeAppState extends State<InitializeApp> {
         // hold a half-written form.
         if (state == ConnectionStateLedger.ready || ledgerKeepsScreen)
           return App();
-        final message = switch (state) {
-          ConnectionStateLedger.unknown => "ledger-unknown".tr(),
-          ConnectionStateLedger.conflict => "ledger-conflict".tr(),
-          ConnectionStateLedger.migration => "ledger-migration".tr(),
-          ConnectionStateLedger.invalid => "error-saving".tr(),
-          _ => "server-unreachable-description".tr(),
-        };
         return MaterialApp(
           key: ValueKey(state),
           localizationsDelegates: context.localizationDelegates,
           supportedLocales: context.supportedLocales,
           locale: context.locale,
-          theme: getLightTheme(),
-          darkTheme: getDarkTheme(),
+          debugShowCheckedModeBanner: false,
+          theme: uiTheme(),
           home: state == ConnectionStateLedger.login
-              ? const ServerSetupWizardPage()
-              : Scaffold(
-                  body: SafeArea(
-                      child: Center(
-                  child: state == ConnectionStateLedger.checking
-                      ? const CircularProgressIndicator()
-                      : Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(message, textAlign: TextAlign.center),
-                              const SizedBox(height: 16),
-                              FilledButton(
-                                  onPressed: connectLedger,
-                                  child: Text("try-again".tr())),
-                              TextButton(
-                                  onPressed: () async {
-                                    await selfHostedLogout();
-                                    disconnectLedger();
-                                  },
-                                  child: Text("logout".tr())),
-                            ],
-                          )),
-                ))),
+              ? EntryPage(own: kIsWeb ? Uri.base.origin : null)
+              : EntryWaiting(state),
         );
       },
     );

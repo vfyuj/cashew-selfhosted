@@ -1,11 +1,8 @@
 import 'package:animations/animations.dart';
 import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
-import 'package:cashew_selfhosted/widgets/animatedExpanded.dart';
-import 'package:cashew_selfhosted/widgets/breathingAnimation.dart';
+import 'package:cashew_selfhosted/ui/entry/entry.dart';
 import 'package:cashew_selfhosted/widgets/openPopup.dart';
-import 'package:cashew_selfhosted/widgets/tappable.dart';
-import 'package:cashew_selfhosted/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -120,60 +117,16 @@ class _InitializeBiometricsState extends State<InitializeBiometrics> {
     if (appStateSettings["requireAuth"] == false) {
       return widget.child;
     }
-    Widget child = Scaffold(
-      resizeToAvoidBottomInset: false,
-      body: Tappable(
-        onTap: () async {
-          setState(() {
-            authResult = AuthResult.waiting;
-          });
-          _biometricCheck();
-        },
-        child: Column(
-          key: ValueKey(0),
-          crossAxisAlignment: CrossAxisAlignment.center,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            BreathingWidget(
-              child: Center(
-                child: AnimatedSwitcher(
-                  duration: Duration(milliseconds: 500),
-                  switchInCurve: Curves.easeInOut,
-                  switchOutCurve: Curves.easeInOut,
-                  transitionBuilder:
-                      (Widget child, Animation<double> animation) {
-                    return FadeScaleTransition(
-                        animation: animation, child: child);
-                  },
-                  child: authResult != AuthResult.waiting
-                      ? Icon(
-                          Icons.lock,
-                          size: 50,
-                          color: Theme.of(context).colorScheme.secondary,
-                        )
-                      : SizedBox.shrink(),
-                ),
-              ),
-            ),
-            AnimatedExpanded(
-              expand: authResult == AuthResult.error ||
-                  authResult == AuthResult.errorBackupRestoreLaunch,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 18, vertical: 20),
-                child: TextFont(
-                  text: "biometrics-error-description".tr() +
-                      "\n" +
-                      "please-check-your-system-settings".tr(),
-                  textAlign: TextAlign.center,
-                  maxLines: 5,
-                  fontSize: 16,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    Widget child = EntryLock(
+      key: const ValueKey(0),
+      failed: authResult == AuthResult.error ||
+          authResult == AuthResult.errorBackupRestoreLaunch,
+      onUnlock: authResult == AuthResult.waiting
+          ? null
+          : () {
+              setState(() => authResult = AuthResult.waiting);
+              _biometricCheck();
+            },
     );
     if (authResult == AuthResult.authenticated) {
       child = SizedBox(key: ValueKey(1), child: widget.child);

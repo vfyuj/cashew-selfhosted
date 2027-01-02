@@ -1,11 +1,10 @@
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
-import 'package:cashew_selfhosted/pages/addTransactionPage.dart';
-import 'package:cashew_selfhosted/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/notificationsGlobal.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/struct/upcomingTransactionsFunctions.dart';
+import 'package:cashew_selfhosted/ui/shell.dart';
 import 'package:cashew_selfhosted/widgets/navigationFramework.dart';
 import 'package:cashew_selfhosted/widgets/notificationsSettings.dart';
 import 'package:cashew_selfhosted/widgets/openPopup.dart';
@@ -62,47 +61,15 @@ runNotificationPayLoadsNoContext() {
   runNotificationPayLoads(navigatorKey.currentContext);
 }
 
+/// Opens what the tapped notification is about, once the shell is there.
 Future<bool> runNotificationPayLoads(context) async {
-  print("Notification payload: " + notificationPayload.toString());
-  if (kIsWeb) return false;
-  if (notificationPayload == null) return false;
-  if (notificationPayload == "addTransaction") {
-    // Add a delay so the keyboard can focus
-    await Future.delayed(Duration(milliseconds: 50), () async {
-      pushRoute(
-        context,
-        AddTransactionPage(
-          routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-        ),
-      );
-    });
-    return true;
-  } else if (notificationPayload == "upcomingTransaction") {
-    // When the notification comes in, the transaction is past due!
-    pushRoute(
-      context,
-      UpcomingOverdueTransactions(overdueTransactions: null),
-    );
-    return true;
-  } else if (notificationPayload?.split("?")[0] == "openTransaction") {
-    Uri notificationPayloadUri = Uri.parse(notificationPayload ?? "");
-    if (notificationPayloadUri.queryParameters["transactionPk"] == null)
-      return false;
-    String transactionPk =
-        notificationPayloadUri.queryParameters["transactionPk"] ?? "";
-    Transaction? transaction =
-        await database.getTransactionFromPk(transactionPk);
-    pushRoute(
-      context,
-      AddTransactionPage(
-        transaction: transaction,
-        routesToPopAfterDelete: RoutesToPopAfterDelete.One,
-      ),
-    );
-    return true;
-  }
-  notificationPayload = "";
-  return false;
+  final payload = notificationPayload;
+  notificationPayload = null;
+  if (kIsWeb || payload == null || payload.isEmpty) return false;
+  WidgetsBinding.instance
+      .addPostFrameCallback((_) => UiGo.outside(payload));
+  WidgetsBinding.instance.scheduleFrame();
+  return true;
 }
 
 Future<void> setDailyNotifications(context) async {

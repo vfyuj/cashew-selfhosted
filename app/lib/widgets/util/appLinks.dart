@@ -4,6 +4,10 @@ import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/pages/addEmailTemplate.dart';
 import 'package:cashew_selfhosted/pages/addTransactionPage.dart';
+import 'package:cashew_selfhosted/ui/parts/calculator.dart';
+import 'package:cashew_selfhosted/ui/record/draft.dart';
+import 'package:cashew_selfhosted/ui/record/record_page.dart';
+import 'package:cashew_selfhosted/ui/shell.dart';
 import 'package:cashew_selfhosted/pages/autoTransactionsPageNotifications.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
@@ -236,22 +240,23 @@ Future processAddTransactionRouteFromParams(
   TransactionWallet? wallet = await getWalletFromParams(params);
   DateTime? dateCreated = await getDateTimeFromParams(params, context);
   double amount = getAmountFromParams(params);
-  // Add a delay so the keyboard can focus
-  await Future.delayed(Duration(milliseconds: 50), () async {
-    await pushRoute(
-      context,
-      AddTransactionPage(
-        routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-        selectedAmount: amount,
-        selectedCategory: mainAndSubCategory.main,
-        selectedSubCategory: mainAndSubCategory.sub,
-        selectedWallet: wallet,
-        selectedDate: dateCreated,
-        selectedTitle: params["title"],
-        selectedNotes: params["notes"],
-      ),
-    );
-  });
+  final shell = uiShellKey.currentContext;
+  if (shell == null) return;
+  await UiGo.layer(
+      shell,
+      RecordPage(
+        account: wallet?.walletPk,
+        fill: (draft) {
+          final category = mainAndSubCategory.main;
+          if (category?.income ?? amount > 0) draft.kind = RecordKind.income;
+          draft
+            ..categoryPk = category?.categoryPk
+            ..subcategoryPk = mainAndSubCategory.sub?.categoryPk
+            ..title = params["title"] ?? params["name"] ?? ""
+            ..date = dateCreated ?? draft.date
+            ..input = CalculatorInput.of(amount.abs(), decimals: 2);
+        },
+      ));
 }
 
 Future processMessageToParse(

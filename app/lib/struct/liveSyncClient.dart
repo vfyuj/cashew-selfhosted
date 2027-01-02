@@ -540,6 +540,7 @@ class _LedgerSession {
         rateVersion = result['rateVersion'];
         appStateSettings['cachedCurrencyExchange'] = exchange.rates;
         serverRateOverrides = exchange.overrides;
+        serverRatesFetchedAt = exchange.fetchedAt;
         changed = true;
       }
       for (final e in (profile['values'] as Json).entries) {

@@ -230,6 +230,9 @@ enum ServerCallResult {
   /// Couldn't reach the server at all. Never an error worth blocking on.
   unreachable,
 
+  /// Too many wrong passwords in a row.
+  tooMany,
+
   serverError,
 }
 
@@ -248,6 +251,8 @@ ServerCallResult _resultFromStatus(int statusCode) {
       return ServerCallResult.forbidden;
     case 409:
       return ServerCallResult.conflict;
+    case 429:
+      return ServerCallResult.tooMany;
     default:
       return ServerCallResult.serverError;
   }
@@ -774,6 +779,7 @@ class SelfHostedClient {
     required String email,
     required String name,
     bool shareHousehold = false,
+    bool isAdmin = false,
   }) =>
       _withRefreshRetry(() async {
         final response = await _httpClient
@@ -784,6 +790,7 @@ class SelfHostedClient {
                 'email': email,
                 'name': name,
                 if (shareHousehold) 'shareHousehold': true,
+                if (isAdmin) 'isAdmin': true,
               }),
             )
             .timeout(const Duration(seconds: 20));
@@ -1013,9 +1020,13 @@ Future<(ServerCallResult, CreatedUser?)> selfHostedCreateUser({
   required String email,
   required String name,
   bool shareHousehold = false,
+  bool isAdmin = false,
 }) =>
     _guarded((client) => client.createUser(
-        email: email, name: name, shareHousehold: shareHousehold));
+        email: email,
+        name: name,
+        shareHousehold: shareHousehold,
+        isAdmin: isAdmin));
 
 Future<(ServerCallResult, String?)> selfHostedResetUserPassword(int userId) =>
     _guarded((client) => client.resetUserPassword(userId));

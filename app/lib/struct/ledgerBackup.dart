@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 
 import '../database/onlineProjection.dart';
 import '../database/tables.dart';
@@ -404,7 +404,7 @@ class LedgerBackups {
         changes.add({'table': table, 'id': id, 'delete': true});
       }
     }
-    return RestorePreview._(this, current, replacement, changes, repairs);
+    return RestorePreview(this, current, replacement, changes, repairs);
   }
 }
 
@@ -418,7 +418,8 @@ class RestorePreview {
   final Json replacement;
   final Changes changes;
   final BackupRepairs repairs;
-  RestorePreview._(
+  @visibleForTesting
+  RestorePreview(
       this.backups, this.current, this.replacement, this.changes, this.repairs);
 
   Future<void> apply() async {

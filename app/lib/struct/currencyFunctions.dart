@@ -19,6 +19,9 @@ loadCurrencyJSON() async {
 /// conversion path has one source and cannot disagree with itself.
 Map<String, double> serverRateOverrides = {};
 
+/// When the server fetched the rates this device holds.
+DateTime? serverRatesFetchedAt;
+
 /// Refreshes the currency table.
 ///
 /// **Signed in, the table comes from this deployment's own server**, so every
@@ -38,6 +41,7 @@ Future<bool> getExchangeRates() async {
     if (!identical(owner, selfHostedSession)) return false;
     if (served != null && served.rates.isNotEmpty) {
       serverRateOverrides = served.overrides;
+      serverRatesFetchedAt = served.fetchedAt;
       await _storeExchangeRates(served.rates);
       return true;
     }

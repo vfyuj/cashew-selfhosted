@@ -1,5 +1,4 @@
 import 'package:cashew_selfhosted/database/tables.dart';
-import 'package:cashew_selfhosted/pages/settingsPage.dart';
 import 'package:cashew_selfhosted/ui/accounts/account_form.dart';
 import 'package:cashew_selfhosted/ui/accounts/account_page.dart';
 import 'package:cashew_selfhosted/ui/accounts/accounts_page.dart';
@@ -16,6 +15,14 @@ import 'package:cashew_selfhosted/ui/loans/loan_page.dart';
 import 'package:cashew_selfhosted/ui/loans/loans.dart';
 import 'package:cashew_selfhosted/ui/loans/payment_page.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
+import 'package:cashew_selfhosted/ui/more/about.dart';
+import 'package:cashew_selfhosted/ui/more/backups.dart';
+import 'package:cashew_selfhosted/ui/more/currencies.dart';
+import 'package:cashew_selfhosted/ui/more/log.dart';
+import 'package:cashew_selfhosted/ui/more/me.dart';
+import 'package:cashew_selfhosted/ui/more/more.dart';
+import 'package:cashew_selfhosted/ui/more/people.dart';
+import 'package:cashew_selfhosted/ui/more/settings.dart';
 import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/parts/menu.dart';
@@ -130,14 +137,48 @@ abstract final class UiGo {
       layer(context, LoanForm(loan: loan));
   static void reports(BuildContext context) =>
       layer(context, const ReportsPage());
-  static void split(BuildContext context) =>
-      layer(context, const SplitPage());
-  static void goals(BuildContext context) =>
-      layer(context, const GoalsPage());
+  static void split(BuildContext context) => layer(context, const SplitPage());
+  static void goals(BuildContext context) => layer(context, const GoalsPage());
   static void goal(BuildContext context, String pk) =>
       layer(context, GoalPage(pk));
   static void goalForm(BuildContext context, [Objective? goal]) =>
       layer(context, GoalForm(goal: goal));
+
+  static void me(BuildContext context) => layer(context, const MePage());
+  static void settings(BuildContext context) =>
+      layer(context, const UiSettings());
+  static void people(BuildContext context) =>
+      layer(context, const PeoplePage());
+  static void backups(BuildContext context) =>
+      layer(context, const BackupsPage());
+  static void log(BuildContext context) => layer(context, const LogPage());
+  static void currencies(BuildContext context) =>
+      layer(context, const CurrenciesPage());
+  static void about(BuildContext context) => layer(context, const AboutPage());
+
+  /// What a notification or a home screen shortcut asks for.
+  static void outside(String target, [BuildContext? from]) {
+    final context = from ?? uiShellKey.currentContext;
+    if (context == null) return;
+    final ledger = Ledger.read(context);
+    switch (target) {
+      case 'addTransaction':
+        newTransaction(context);
+      case 'transferTransaction':
+        ledger.accounts.length > 1
+            ? transferFrom(context, ledger.mainWalletPk)
+            : newTransaction(context);
+      case 'upcomingTransaction':
+        // A single payment opens right away, several open the list.
+        final soon = ledger.due
+            .where((t) =>
+                t.dateCreated.isBefore(DateUtils.addDaysToDate(ledger.now, 2)))
+            .toList();
+        soon.length == 1 && !ledger.isOverdue(soon.single)
+            ? pay(context, soon.single)
+            : scheduled(context);
+    }
+  }
 
   /// Opens with the account that was used for this goal before.
   static void towardsGoal(BuildContext context, Objective goal) {
@@ -196,7 +237,6 @@ class UiShellState extends State<UiShell> {
   Widget build(BuildContext context) {
     final leaving =
         ModalRoute.of(context)?.secondaryAnimation ?? kAlwaysDismissedAnimation;
-    final old = Theme.of(context);
     return Theme(
       data: uiTheme(),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -215,7 +255,7 @@ class UiShellState extends State<UiShell> {
                 for (final (i, page) in [
                   const UiTransactions(),
                   const UiEnvelopes(),
-                  Theme(data: old, child: const MoreActionsPage()),
+                  const UiMore(),
                 ].indexed)
                   // Built on the first visit, then kept with its scroll place.
                   _seen.contains(i + 1) ? page : const SizedBox.shrink(),
