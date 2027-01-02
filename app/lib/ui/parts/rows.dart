@@ -193,9 +193,18 @@ class DueRow extends StatelessWidget {
                     : 'ui-pay'.tr(),
             onTap: onPay,
           );
-    // On a narrow screen or with large type the sum stands over the button.
-    final tight = MediaQuery.textScalerOf(context).scale(16) / 16 * 390 >
-        MediaQuery.sizeOf(context).width * 1.05;
+    // In a narrow place or with large type the sum stands over the button.
+    final least = MediaQuery.textScalerOf(context).scale(323);
+    return LayoutBuilder(
+      builder: (context, box) =>
+          _row(context, ledger, day, sum, button, tight: box.maxWidth < least),
+    );
+  }
+
+  Widget _row(BuildContext context, Ledger ledger, String day, Widget sum,
+      Widget? button,
+      {required bool tight}) {
+    final t = transaction;
     return UiRow(
       leading: TransactionDisc(t),
       title: ledger.titleOf(t),
@@ -424,7 +433,9 @@ class ScaleLine extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [if (shadow != null) BoxShadow(color: shadow!, blurRadius: 6)],
+        boxShadow: [
+          if (shadow != null) BoxShadow(color: shadow!, blurRadius: 6)
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(children: [
@@ -463,8 +474,8 @@ class ScaleLine extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: UiText.style(14,
                                       height: 1.25,
-                                      color: ink.withValues(
-                                          alpha: ink.a * .8))),
+                                      color:
+                                          ink.withValues(alpha: ink.a * .8))),
                           ],
                         ),
                       ),

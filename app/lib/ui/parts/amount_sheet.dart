@@ -80,14 +80,13 @@ Future<(double, String)?> askAmount(
   var chosen = currency;
   final ledger = Ledger.read(context);
   int decimals() => ledger.digitsOf(chosen) < 2 ? 2 : ledger.digitsOf(chosen);
-  var input = CalculatorInput.of(initial,
-      decimals: decimals(), signed: signed);
+  var input = CalculatorInput.of(initial, decimals: decimals(), signed: signed);
   return showUiSheet<(double, String)>(
     context,
     title: title,
     builder: (_) => StatefulBuilder(builder: (context, setState) {
-      void done() => Navigator.pop(
-          context, (input.value(decimals: decimals()), chosen));
+      void done() =>
+          Navigator.pop(context, (input.value(decimals: decimals()), chosen));
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -113,11 +112,11 @@ Future<(double, String)?> askAmount(
                         selected: c == chosen,
                         onTap: () => setState(() {
                               final value = input.value(decimals: decimals());
-                              final converted = ledger.convert(value, chosen, c);
+                              final converted =
+                                  ledger.convert(value, chosen, c);
                               chosen = c;
                               input = CalculatorInput.of(converted,
-                                  decimals: ledger.digitsOf(c),
-                                  signed: signed);
+                                  decimals: ledger.digitsOf(c), signed: signed);
                             })),
                 ],
               ),

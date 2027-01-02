@@ -190,11 +190,27 @@ Future<void> showFilters(BuildContext context, TransactionFilter filter) =>
       ),
     );
 
-/// Every filter at once. Changes apply as they are made.
-class FilterForm extends StatefulWidget {
-  const FilterForm(this.filter, {super.key});
+/// The two filters in everyday use, always open on a wide page.
+class FilterBox extends StatelessWidget {
+  const FilterBox(this.filter, {super.key});
 
   final TransactionFilter filter;
+
+  @override
+  Widget build(BuildContext context) => UiBox(children: [
+        FilterForm(filter, short: true),
+        const SizedBox(height: 8),
+      ]);
+}
+
+/// Every filter at once. Changes apply as they are made.
+class FilterForm extends StatefulWidget {
+  const FilterForm(this.filter, {super.key, this.short = false});
+
+  final TransactionFilter filter;
+
+  /// Only the accounts and the categories.
+  final bool short;
 
   @override
   State<FilterForm> createState() => _FilterFormState();
@@ -216,8 +232,8 @@ class _FilterFormState extends State<FilterForm> {
     super.dispose();
   }
 
-  Widget _title(String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(2, 18, 2, 10),
+  Widget _title(String text, {bool first = false}) => Padding(
+        padding: EdgeInsets.fromLTRB(2, first ? 0 : 18, 2, 10),
         child:
             Semantics(header: true, child: Text(text, style: UiText.boxTitle)),
       );
@@ -296,57 +312,59 @@ class _FilterFormState extends State<FilterForm> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _title('ui-kind'.tr()),
-              _chips([
-                for (final kind in RecordKind.values)
+              if (!widget.short) ...[
+                _title('ui-kind'.tr()),
+                _chips([
+                  for (final kind in RecordKind.values)
+                    (
+                      TransactionFilter.kindName(kind),
+                      filter.kind == kind,
+                      () => filter.setKind(
+                          ledger, filter.kind == kind ? null : kind)
+                    )
+                ]),
+                _title('ui-range'.tr()),
+                _chips([
                   (
-                    TransactionFilter.kindName(kind),
-                    filter.kind == kind,
-                    () => filter.setKind(
-                        ledger, filter.kind == kind ? null : kind)
-                  )
-              ]),
-              _title('ui-range'.tr()),
-              _chips([
-                (
-                  'ui-range-from'.tr(args: [
-                    filter.from == null ? '…' : ledger.dayInside(filter.from!)
-                  ]),
-                  filter.from != null,
-                  () => pick(true)
-                ),
-                (
-                  'ui-range-to'.tr(args: [
-                    filter.to == null ? '…' : ledger.dayInside(filter.to!)
-                  ]),
-                  filter.to != null,
-                  () => pick(false)
-                ),
-              ]),
-              _title(
-                  '${'ui-amount'.tr()}, ${Ledger.symbolOf(ledger.mainCurrency)}'),
-              Row(children: [
-                for (final (i, (hint, text)) in [
-                  ('ui-from-sum'.tr(), _min),
-                  ('ui-to-sum'.tr(), _max),
-                ].indexed) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  Expanded(
-                    child: UiField(
-                      controller: text,
-                      hint: hint,
-                      color: UiColors.page,
-                      maxLines: 1,
-                      keyboard:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      onChanged: (value) => filter.change(() => i == 0
-                          ? filter.min = _sum(value)
-                          : filter.max = _sum(value)),
-                    ),
+                    'ui-range-from'.tr(args: [
+                      filter.from == null ? '…' : ledger.dayInside(filter.from!)
+                    ]),
+                    filter.from != null,
+                    () => pick(true)
                   ),
-                ],
-              ]),
-              _title('ui-account'.tr()),
+                  (
+                    'ui-range-to'.tr(args: [
+                      filter.to == null ? '…' : ledger.dayInside(filter.to!)
+                    ]),
+                    filter.to != null,
+                    () => pick(false)
+                  ),
+                ]),
+                _title(
+                    '${'ui-amount'.tr()}, ${Ledger.symbolOf(ledger.mainCurrency)}'),
+                Row(children: [
+                  for (final (i, (hint, text)) in [
+                    ('ui-from-sum'.tr(), _min),
+                    ('ui-to-sum'.tr(), _max),
+                  ].indexed) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    Expanded(
+                      child: UiField(
+                        controller: text,
+                        hint: hint,
+                        color: UiColors.page,
+                        maxLines: 1,
+                        keyboard: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        onChanged: (value) => filter.change(() => i == 0
+                            ? filter.min = _sum(value)
+                            : filter.max = _sum(value)),
+                      ),
+                    ),
+                  ],
+                ]),
+              ],
+              _title('ui-account'.tr(), first: widget.short),
               _chips([
                 for (final w in ledger.allAccounts)
                   (
@@ -372,16 +390,18 @@ class _FilterFormState extends State<FilterForm> {
                           }
                         })),
               ],
-              _title('ui-payment'.tr()),
-              _chips([
-                for (final status in PaymentStatus.values)
-                  (
-                    TransactionFilter.statusName(status),
-                    filter.status == status,
-                    () => filter.change(() =>
-                        filter.status = filter.status == status ? null : status)
-                  )
-              ]),
+              if (!widget.short) ...[
+                _title('ui-payment'.tr()),
+                _chips([
+                  for (final status in PaymentStatus.values)
+                    (
+                      TransactionFilter.statusName(status),
+                      filter.status == status,
+                      () => filter.change(() => filter.status =
+                          filter.status == status ? null : status)
+                    )
+                ]),
+              ],
             ],
           );
         },

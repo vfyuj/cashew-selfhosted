@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cashew_selfhosted/struct/initializeBiometrics.dart';
 import 'package:cashew_selfhosted/struct/initializeNotifications.dart';
 import 'package:cashew_selfhosted/struct/languageMap.dart';
@@ -8,9 +10,11 @@ import 'package:cashew_selfhosted/ui/home/home_settings.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/menu.dart';
+import 'package:cashew_selfhosted/ui/more/more.dart' show isAdmin;
 import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
+import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:cashew_selfhosted/widgets/notificationsSettings.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
@@ -24,8 +28,8 @@ class RowValue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
-        constraints:
-            BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .42),
+        constraints: BoxConstraints(
+            maxWidth: min(390, MediaQuery.sizeOf(context).width) * .42),
         child: Text(text,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -147,12 +151,13 @@ class _UiSettingsState extends State<UiSettings> {
   @override
   Widget build(BuildContext context) => UiLayer(
         title: 'settings'.tr(),
-        child: Column(children: [
+        child: UiMasonry(children: [
           UiBox(title: 'ui-look'.tr(), children: [
             UiRow(
               title: 'ui-home-page'.tr(),
               subtitle: 'ui-home-page-about'.tr(),
-              onTap: () => UiGo.layer(context, const HomeSettings()),
+              onTap: () => UiGo.layer(context,
+                  HomeSettings(wide: UiPlace.of(context) == UiPlace.page)),
             ),
           ]),
           UiBox(title: 'ui-language-and-formats'.tr(), children: [
@@ -202,6 +207,27 @@ class _UiSettingsState extends State<UiSettings> {
                 toggled: _on('requireAuth'),
                 onTap: _lock,
               ),
+            ]),
+          // On a phone these stand under "more".
+          if (UiPlace.of(context) == UiPlace.page)
+            UiBox(title: 'ui-management'.tr(), children: [
+              for (final (icon, color, name, go) in [
+                if (isAdmin) ('user', UiColors.peach, 'ui-people', UiGo.people),
+                ('safe-box', UiColors.mint, 'ui-backups', UiGo.backups),
+                ('clock', UiColors.mint, 'ui-log', UiGo.log),
+                (
+                  'exchange-arrows',
+                  UiColors.peach,
+                  'ui-currencies',
+                  UiGo.currencies
+                ),
+                ('note', UiColors.mint, 'ui-about', UiGo.about),
+              ])
+                UiRow(
+                  leading: UiIconDisc(asset: '$icon.png', color: color),
+                  title: name.tr(),
+                  onTap: () => go(context),
+                ),
             ]),
         ]),
       );

@@ -300,6 +300,80 @@ class _MonthPagerState extends State<MonthPager> {
       ]);
 }
 
+/// The month of a wide page: two arrows, the month and the year, and what else
+/// the page has at its top.
+class WideMonth extends StatelessWidget {
+  const WideMonth({super.key, this.actions = const [], required this.builder});
+
+  final List<Widget> actions;
+  final Widget Function(BuildContext context, DateTime month) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final ledger = Ledger.of(context);
+    final (first, count) = monthSpan(ledger);
+    return ValueListenableBuilder(
+      valueListenable: shownMonth,
+      builder: (context, chosen, _) {
+        final index =
+            (chosen ?? monthIndex(ledger.now)).clamp(first, first + count - 1);
+        final month = monthAt(index);
+        Widget arrow(int by, IconData icon, String label) => UiRound(icon,
+            label: label.tr(),
+            onTap: index + by < first || index + by >= first + count
+                ? null
+                : () => shownMonth.value = index + by);
+        return Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 18, 24, 14),
+            child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    arrow(-1, Icons.chevron_left_rounded, 'ui-earlier'),
+                    // One width for every month, so the right arrow stays in place.
+                    Flexible(
+                      child: SizedBox(
+                        width: 300,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Semantics(
+                            header: true,
+                            child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  UiPress(
+                                    onTap: () => pickMonth(context),
+                                    child: Text(monthName(context, month),
+                                        style: UiText.title),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  UiPress(
+                                    onTap: () => pickYear(context,
+                                        from: first ~/ 12, count: count ~/ 12),
+                                    child: Text('${month.year}',
+                                        style:
+                                            UiText.style(34, tracking: -.03)),
+                                  ),
+                                ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                    arrow(1, Icons.chevron_right_rounded, 'ui-later'),
+                  ])),
+                  ...actions,
+                ]),
+          ),
+          Expanded(child: builder(context, month)),
+        ]);
+      },
+    );
+  }
+}
+
 Future<void> pickMonth(BuildContext context) {
   final now = monthIndex(Ledger.read(context).now);
   final shown = monthAt(shownMonth.value ?? now);

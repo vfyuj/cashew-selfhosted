@@ -84,7 +84,7 @@ class _AccountFormState extends State<AccountForm> {
         }
       }),
     );
-    if (saved && mounted) Navigator.pop(context);
+    if (saved && mounted) uiClose(context);
   }
 
   Future<void> _pickIcon() => showUiSheet<void>(

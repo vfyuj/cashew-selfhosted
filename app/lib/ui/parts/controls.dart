@@ -1,3 +1,4 @@
+import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -29,7 +30,7 @@ class UiPress extends StatefulWidget {
 }
 
 class _UiPressState extends State<UiPress> {
-  bool _down = false, _focused = false;
+  bool _down = false, _focused = false, _hovered = false;
 
   void _set(bool down) {
     if (_down != down && mounted) setState(() => _down = down);
@@ -51,6 +52,7 @@ class _UiPressState extends State<UiPress> {
         mouseCursor:
             enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
         onShowFocusHighlight: (on) => setState(() => _focused = on),
+        onShowHoverHighlight: (on) => setState(() => _hovered = on),
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
               onInvoke: (_) => widget.onTap?.call()),
@@ -64,7 +66,11 @@ class _UiPressState extends State<UiPress> {
           onTapCancel: () => _set(false),
           child: AnimatedOpacity(
             duration: const Duration(milliseconds: 90),
-            opacity: _down ? .65 : 1,
+            opacity: _down
+                ? .65
+                : _hovered && enabled
+                    ? .8
+                    : 1,
             child: DecoratedBox(
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
@@ -143,32 +149,38 @@ class UiAction extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => UiPress(
-        onTap: onTap,
-        radius: height / 2,
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 200),
-          opacity: onTap == null ? .25 : 1,
-          child: Container(
-            constraints: BoxConstraints(minHeight: height),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(height / 2),
-            ),
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-              style: UiText.action.copyWith(
-                color: color.computeLuminance() > .3
-                    ? Colors.black
-                    : Colors.white,
-              ),
+  Widget build(BuildContext context) {
+    // At the top of a wide page there is no black base under it.
+    final top =
+        height == UiShape.actionHeight && UiPlace.of(context) == UiPlace.page;
+    final height_ = top ? 48.0 : height;
+    final color = top ? Colors.black : this.color;
+    return UiPress(
+      onTap: onTap,
+      radius: height_ / 2,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 200),
+        opacity: onTap == null ? .25 : 1,
+        child: Container(
+          constraints: BoxConstraints(minHeight: height_),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(height_ / 2),
+          ),
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: UiText.action.copyWith(
+              color:
+                  color.computeLuminance() > .3 ? Colors.black : Colors.white,
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// A text button under the main action: the way out of a question.
@@ -445,7 +457,9 @@ class UiRare extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = on ? Colors.black : Colors.white;
+    final light = UiPlace.of(context) == UiPlace.page;
+    final ink = on || light ? Colors.black : Colors.white;
+    final height = light ? 48.0 : UiShape.roundButton;
     return Tooltip(
       message: label,
       excludeFromSemantics: true,
@@ -453,14 +467,18 @@ class UiRare extends StatelessWidget {
         onTap: onTap,
         label: label,
         selected: on ? true : null,
-        radius: UiShape.roundButton / 2,
+        radius: height / 2,
         child: Container(
-          height: UiShape.roundButton,
-          constraints: const BoxConstraints(minWidth: UiShape.roundButton),
+          height: height,
+          constraints: BoxConstraints(minWidth: height),
           padding: EdgeInsets.symmetric(horizontal: text == null ? 0 : 18),
           decoration: BoxDecoration(
-            color: on ? color : UiColors.onBase,
-            borderRadius: BorderRadius.circular(UiShape.roundButton / 2),
+            color: on
+                ? color
+                : light
+                    ? Colors.white
+                    : UiColors.onBase,
+            borderRadius: BorderRadius.circular(height / 2),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

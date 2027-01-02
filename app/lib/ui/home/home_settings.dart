@@ -69,9 +69,8 @@ class _HomeSettingsState extends State<HomeSettings> {
                     child: UiRow(
                       leading: UiIconDisc(
                         asset: '${block.icon}.png',
-                        color: _on.contains(block)
-                            ? UiColors.mint
-                            : UiColors.page,
+                        color:
+                            _on.contains(block) ? UiColors.mint : UiColors.page,
                       ),
                       title: (block == HomeBlock.recent
                               ? 'ui-transactions'

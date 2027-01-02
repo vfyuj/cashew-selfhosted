@@ -10,6 +10,7 @@ import 'package:cashew_selfhosted/ui/parts/rows.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/reports/category_report.dart';
 import 'package:cashew_selfhosted/ui/reports/period.dart';
+import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -25,7 +26,7 @@ class ReportsPage extends StatefulWidget {
 class _ReportsPageState extends State<ReportsPage> {
   int _tab = 0;
   bool _income = false;
-  late ReportPeriod _period = ReportPeriod.month(_month);
+  late ReportPeriod _shown = ReportPeriod.month(_month);
 
   DateTime get _month =>
       monthAt(shownMonth.value ?? monthIndex(Ledger.read(context).now));
@@ -42,14 +43,44 @@ class _ReportsPageState extends State<ReportsPage> {
     super.dispose();
   }
 
-  void _follow() => setState(() => _period = switch (_period.kind) {
+  void _follow() => setState(() => _shown = switch (_shown.kind) {
         PeriodKind.month => ReportPeriod.month(_month),
         PeriodKind.year => ReportPeriod.year(_month.year),
-        PeriodKind.range => _period,
+        PeriodKind.range => _shown,
       });
 
   @override
-  Widget build(BuildContext context) => UiLayer(
+  Widget build(BuildContext context) =>
+      UiPlace.of(context) == UiPlace.page ? _page() : _layer();
+
+  Widget _period() =>
+      PeriodBox(_shown, onChanged: (period) => setState(() => _shown = period));
+
+  Widget _categories() => CategoriesReport(_shown,
+      income: _income, onIncome: (income) => setState(() => _income = income));
+
+  /// The three reports side by side.
+  Widget _page() => UiPage(
+        title: 'ui-reports'.tr(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 436),
+                  child: _period()),
+            ),
+            UiMasonry(children: [
+              _categories(),
+              FlowReport(_shown),
+              const NetWorthBlock(),
+            ]),
+          ],
+        ),
+      );
+
+  Widget _layer() => UiLayer(
         dock: UiSegments(
           labels: [
             'ui-categories'.tr(),
@@ -65,14 +96,8 @@ class _ReportsPageState extends State<ReportsPage> {
           children: _tab == 2
               ? const [NetWorthBlock()]
               : [
-                  PeriodBox(_period,
-                      onChanged: (period) => setState(() => _period = period)),
-                  if (_tab == 0)
-                    CategoriesReport(_period,
-                        income: _income,
-                        onIncome: (income) => setState(() => _income = income))
-                  else
-                    FlowReport(_period),
+                  _period(),
+                  if (_tab == 0) _categories() else FlowReport(_shown),
                 ],
         ),
       );
@@ -105,26 +130,25 @@ class CategoriesReport extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           IntrinsicHeight(
-            child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (side, text, color) in const [
-                    (false, 'ui-expenses', UiColors.peach),
-                    (true, 'ui-income', UiColors.mint),
-                  ]) ...[
-                    if (side) const SizedBox(width: 8),
-                    Expanded(
-                      child: SumTile(
-                        text.tr(),
-                        ledger.money(total(side)),
-                        color: color,
-                        selected: income == side,
-                        faded: income != side,
-                        onTap: () => onIncome(side),
-                      ),
-                    ),
-                  ],
-                ]),
+            child:
+                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (side, text, color) in const [
+                (false, 'ui-expenses', UiColors.peach),
+                (true, 'ui-income', UiColors.mint),
+              ]) ...[
+                if (side) const SizedBox(width: 8),
+                Expanded(
+                  child: SumTile(
+                    text.tr(),
+                    ledger.money(total(side)),
+                    color: color,
+                    selected: income == side,
+                    faded: income != side,
+                    onTap: () => onIncome(side),
+                  ),
+                ),
+              ],
+            ]),
           ),
           const SizedBox(height: 8),
           for (final (category, sum) in rows)
@@ -167,12 +191,9 @@ class FlowReport extends StatelessWidget {
     final ledger = Ledger.of(context);
     final now = monthIndex(ledger.now);
     final single = period.kind == PeriodKind.month;
-    final last = single
-        ? monthIndex(period.from)
-        : min(now, monthIndex(period.lastDay));
-    final first = single
-        ? last - 5
-        : max(monthIndex(period.from), last - 11);
+    final last =
+        single ? monthIndex(period.from) : min(now, monthIndex(period.lastDay));
+    final first = single ? last - 5 : max(monthIndex(period.from), last - 11);
     final months = [
       for (var i = first; i <= last; i++)
         () {

@@ -54,17 +54,24 @@ class EntryScene extends StatelessWidget {
           body: Padding(
             padding: EdgeInsets.only(bottom: keyboard),
             child: LayoutBuilder(
-              builder: (context, box) => Column(children: [
-                const Expanded(child: ClipRect(child: _Cards())),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                      maxWidth: 480,
-                      maxHeight: box.maxHeight -
-                          MediaQuery.paddingOf(context).top -
-                          8),
-                  child: _sheet(context),
-                ),
-              ]),
+              builder: (context, box) {
+                final wide = box.maxWidth >= UiShape.wide;
+                return Flex(
+                    direction: wide ? Axis.horizontal : Axis.vertical,
+                    children: [
+                      Expanded(child: ClipRect(child: _Cards(wide: wide))),
+                      ConstrainedBox(
+                        constraints: wide
+                            ? BoxConstraints.tightFor(
+                                width: 460, height: box.maxHeight)
+                            : BoxConstraints(
+                                maxHeight: box.maxHeight -
+                                    MediaQuery.paddingOf(context).top -
+                                    8),
+                        child: _sheet(context, wide),
+                      ),
+                    ]);
+              },
             ),
           ),
         ),
@@ -72,39 +79,47 @@ class EntryScene extends StatelessWidget {
     );
   }
 
-  Widget _sheet(BuildContext context) => Material(
+  Widget _sheet(BuildContext context, bool wide) => Material(
         color: UiColors.sheet,
-        borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(UiShape.sheetRadius)),
+        borderRadius: wide
+            ? const BorderRadius.horizontal(
+                left: Radius.circular(UiShape.sheetRadius))
+            : const BorderRadius.vertical(
+                top: Radius.circular(UiShape.sheetRadius)),
         clipBehavior: Clip.antiAlias,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-              16, 28, 16, 30 + MediaQuery.paddingOf(context).bottom),
-          child: AnimatedSize(
-            duration: UiMotion.of(context, UiMotion.quick),
-            curve: UiMotion.curve,
-            alignment: Alignment.topCenter,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Text(title,
-                          style: UiText.style(30,
-                              bold: true, height: 1.15, tracking: -.02))),
-                ),
-                if (text != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
-                    child: Text(text!,
-                        style: UiText.body
-                            .copyWith(color: const Color(0xff555555))),
+        child: Align(
+          heightFactor: wide ? null : 1,
+          child: SingleChildScrollView(
+            padding: wide
+                ? const EdgeInsets.symmetric(horizontal: 36, vertical: 40)
+                : EdgeInsets.fromLTRB(
+                    16, 28, 16, 30 + MediaQuery.paddingOf(context).bottom),
+            child: AnimatedSize(
+              duration: UiMotion.of(context, UiMotion.quick),
+              curve: UiMotion.curve,
+              alignment: Alignment.topCenter,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(title,
+                            style: UiText.style(30,
+                                bold: true, height: 1.15, tracking: -.02))),
                   ),
-                const SizedBox(height: 20),
-                ...children,
-              ],
+                  if (text != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+                      child: Text(text!,
+                          style: UiText.body
+                              .copyWith(color: const Color(0xff555555))),
+                    ),
+                  const SizedBox(height: 20),
+                  ...children,
+                ],
+              ),
             ),
           ),
         ),
@@ -112,7 +127,9 @@ class EntryScene extends StatelessWidget {
 }
 
 class _Cards extends StatelessWidget {
-  const _Cards();
+  const _Cards({required this.wide});
+
+  final bool wide;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
@@ -131,7 +148,7 @@ class _Cards extends StatelessWidget {
                   child: Transform.rotate(
                     angle: turn * 3.14159 / 180,
                     child: SizedBox(
-                      width: 270,
+                      width: wide ? 340 : 270,
                       child: RayCard(
                           tone: UiTone.of(color),
                           child: const SizedBox(width: double.infinity)),

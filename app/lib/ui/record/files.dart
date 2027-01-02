@@ -30,10 +30,8 @@ Future<List<String>> editFiles(BuildContext context, List<String> files,
     builder: (context) => _Files(
       files: list,
       onChanged: (next) {
-        deleteUnusedFiles(list
-            .toSet()
-            .difference(next.toSet())
-            .difference(stored));
+        deleteUnusedFiles(
+            list.toSet().difference(next.toSet()).difference(stored));
         list = next;
       },
     ),
@@ -113,8 +111,8 @@ class _FilesState extends State<_Files> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Text(_error!,
-                  style: UiText.style(15, color: UiColors.red)),
+              child:
+                  Text(_error!, style: UiText.style(15, color: UiColors.red)),
             ),
           if (_busy)
             Padding(
@@ -145,9 +143,8 @@ Future<void> openStoredFile(BuildContext context, String file) async {
   } catch (_) {}
   if (!context.mounted) return;
   if (bytes == null) return uiToast(context, 'ui-file-missing'.tr());
-  final isPicture =
-      RegExp(r'\.(jpe?g|png|gif|webp|bmp)$', caseSensitive: false)
-          .hasMatch(file);
+  final isPicture = RegExp(r'\.(jpe?g|png|gif|webp|bmp)$', caseSensitive: false)
+      .hasMatch(file);
   if (!isPicture) {
     await saveFile(
       boxContext: context,

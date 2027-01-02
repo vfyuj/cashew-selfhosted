@@ -71,20 +71,6 @@ class PeriodBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ledger = Ledger.of(context);
-    final (first, count) = monthSpan(ledger);
-    final step = period.kind == PeriodKind.year ? 12 : 1;
-    final shown = monthIndex(period.from);
-    Widget arrow(int by, IconData icon, String label) {
-      final to = (shownMonth.value ?? monthIndex(ledger.now)) + by;
-      return UiRound(icon,
-          label: label.tr(),
-          size: 44,
-          color: UiColors.page,
-          onTap: shown + by < first || shown + by >= first + count
-              ? null
-              : () => shownMonth.value = to);
-    }
-
     return UiBox(children: [
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final (kind, text) in const [
@@ -105,34 +91,62 @@ class PeriodBox extends StatelessWidget {
               onTap: () => _pickDay(context, first: false)),
         ])
       else
-        Row(children: [
+        MonthStepper(year: period.kind == PeriodKind.year),
+      const SizedBox(height: 4),
+    ]);
+  }
+}
+
+/// The shown month or its year between two arrows. A tap on it opens the grid.
+class MonthStepper extends StatelessWidget {
+  const MonthStepper({super.key, this.year = false});
+
+  final bool year;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+      valueListenable: shownMonth,
+      builder: (context, chosen, _) {
+        final ledger = Ledger.of(context), step = year ? 12 : 1;
+        final (first, count) = monthSpan(ledger);
+        final month = chosen ?? monthIndex(ledger.now);
+        final shown = year ? month ~/ 12 * 12 : month;
+        Widget arrow(int by, IconData icon, String label) => UiRound(icon,
+            label: label.tr(),
+            size: 44,
+            color: UiColors.page,
+            onTap: shown + by < first || shown + by >= first + count
+                ? null
+                : () => shownMonth.value = month + by);
+        return Row(children: [
           arrow(-step, Icons.chevron_left_rounded, 'ui-earlier'),
           Expanded(
             child: UiPress(
-              onTap: () => period.kind == PeriodKind.month
-                  ? pickMonth(context)
-                  : pickYear(context, from: first ~/ 12, count: count ~/ 12),
+              onTap: () => year
+                  ? pickYear(context, from: first ~/ 12, count: count ~/ 12)
+                  : pickMonth(context),
               child: SizedBox(
                 height: 44,
-                child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child:
-                              Text(period.title(ledger), style: UiText.bodyBold),
-                        ),
-                      ),
-                      const Icon(Icons.arrow_drop_down_rounded,
-                          color: UiColors.muted),
-                    ]),
+                child:
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                          (year
+                                  ? ReportPeriod.year(month ~/ 12)
+                                  : ReportPeriod.month(monthAt(month)))
+                              .title(ledger),
+                          style: UiText.bodyBold),
+                    ),
+                  ),
+                  const Icon(Icons.arrow_drop_down_rounded,
+                      color: UiColors.muted),
+                ]),
               ),
             ),
           ),
           arrow(step, Icons.chevron_right_rounded, 'ui-later'),
-        ]),
-      const SizedBox(height: 4),
-    ]);
-  }
+        ]);
+      });
 }

@@ -18,7 +18,7 @@ import 'package:flutter/material.dart';
 /// Everything that can be done with an account. In a row of the list "edit" and
 /// "transfer" come first; in the account's own form they are already at hand.
 List<UiMenuItem> accountActions(BuildContext context, TransactionWallet account,
-    {bool row = false}) {
+    {bool row = false, bool eye = false}) {
   final ledger = Ledger.read(context), pk = account.walletPk;
   final delete = UiMenuItem(
       'ui-delete'.tr(), () => deleteAccount(context, account),
@@ -43,7 +43,7 @@ List<UiMenuItem> accountActions(BuildContext context, TransactionWallet account,
             icon: Icons.arrow_forward_rounded),
     ],
     UiMenuItem('ui-fix-balance'.tr(), () => fixBalance(context, account),
-        icon: Icons.exposure_rounded),
+        icon: Icons.balance_rounded),
     if (!main)
       UiMenuItem('ui-make-main'.tr(), () => pinAccount(context, account),
           detail: 'ui-make-main-about'.tr(), icon: Icons.star_outline_rounded)
@@ -51,13 +51,13 @@ List<UiMenuItem> accountActions(BuildContext context, TransactionWallet account,
       UiMenuItem('ui-unpin'.tr(), () => unpinAccount(context),
           detail: 'ui-unpin-about'.tr(), icon: Icons.star_rounded),
     // In the list this is the eye of the row.
-    if (!main && !row)
+    if (!main && (!row || eye))
       UiMenuItem((hidden ? 'ui-show-home' : 'ui-hide-home').tr(),
           () => toggleOnHome(context, account),
           detail: 'ui-hide-home-about'.tr(),
           icon: hidden
-              ? Icons.visibility_outlined
-              : Icons.visibility_off_outlined),
+              ? Icons.visibility_off_outlined
+              : Icons.visibility_outlined),
     if (several)
       UiMenuItem('ui-merge-account'.tr(), () => mergeAccount(context, account),
           enabled: twin,

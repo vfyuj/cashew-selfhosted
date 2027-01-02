@@ -5,13 +5,13 @@ import 'package:cashew_selfhosted/struct/ledgerActions.dart';
 import 'package:cashew_selfhosted/ui/categories/category_actions.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
-import 'package:cashew_selfhosted/ui/parts/menu.dart';
 import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/ui/parts/rows.dart';
 import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/record/draft.dart' show uiCount;
 import 'package:cashew_selfhosted/ui/shell.dart';
+import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -29,14 +29,14 @@ class CategoriesPage extends StatefulWidget {
 class _CategoriesPageState extends State<CategoriesPage> {
   late bool _income = widget.income;
 
-  /// The order just made by hand, until it is saved.
-  List<TransactionCategory>? _moved;
+  /// The order just made by hand on one side, until it is saved.
+  (bool, List<TransactionCategory>)? _moved;
 
-  Future<void> _move(
-      Ledger ledger, List<TransactionCategory> shown, int from, int to) async {
+  Future<void> _move(Ledger ledger, bool income,
+      List<TransactionCategory> shown, int from, int to) async {
     final next = [...shown];
     next.insert(to, next.removeAt(from));
-    setState(() => _moved = next);
+    setState(() => _moved = (income, next));
     final places = {for (final c in shown) c.categoryPk};
     final moved = next.iterator;
     await uiCommit(
@@ -55,8 +55,10 @@ class _CategoriesPageState extends State<CategoriesPage> {
   @override
   Widget build(BuildContext context) {
     final ledger = Ledger.of(context);
-    final shown = _moved ?? ledger.mainCategories(income: _income);
-    final archive = ledger.categories.any((c) => _isArchived(ledger, c));
+    // The switch of the phone becomes two columns.
+    final page = UiPlace.of(context) == UiPlace.page;
+    final archive = ledger.categories
+        .any((c) => (page || c.income == _income) && _isArchived(ledger, c));
     return UiLayer(
       white: true,
       title: 'ui-categories'.tr(),
@@ -65,65 +67,91 @@ class _CategoriesPageState extends State<CategoriesPage> {
           UiRare(Icons.archive_outlined,
               text: 'ui-archive'.tr(),
               label: 'ui-archive'.tr(),
-              onTap: _showArchive),
+              onTap: () => _showArchive(both: page)),
       ],
-      dock: UiSegments(
-        labels: ['ui-expenses'.tr(), 'ui-income'.tr()],
-        index: _income ? 1 : 0,
-        color: _income ? UiColors.mint : UiColors.peach,
-        onChanged: (i) => setState(() {
-          _income = i == 1;
-          _moved = null;
-        }),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          NewRow('ui-new-category'.tr(),
-              onTap: () => UiGo.newCategory(context, income: _income)),
-          if (shown.isEmpty) UiNothing('ui-no-categories'.tr()),
-          UiReorder(
-            onMove: (from, to) => _move(ledger, shown, from, to),
-            children: [
-              for (final (i, c) in shown.indexed)
-                Row(key: ValueKey(c.categoryPk), children: [
-                  Expanded(
-                    child: UiRow(
-                      leading: CategoryDisc(c),
-                      title: c.name,
-                      subtitle: switch (ledger.subcategoriesOf(c).length) {
-                        0 => null,
-                        final n => uiCount('ui-subcategories-n', n),
-                      },
-                      onTap: () => UiGo.category(context, c),
-                    ),
+      dock: page
+          ? null
+          : UiSegments(
+              labels: ['ui-expenses'.tr(), 'ui-income'.tr()],
+              index: _income ? 1 : 0,
+              color: _income ? UiColors.mint : UiColors.peach,
+              onChanged: (i) => setState(() => _income = i == 1),
+            ),
+      child: page
+          ? UiMasonry(children: [
+              for (final income in const [false, true])
+                UiBox(
+                    title: (income ? 'ui-income' : 'ui-expenses').tr(),
+                    children: [
+                      LayoutBuilder(
+                          builder: (context, box) => _list(ledger, income,
+                              icons: box.maxWidth >=
+                                  MediaQuery.textScalerOf(context).scale(410))),
+                    ]),
+            ])
+          : _list(ledger, _income, icons: false),
+    );
+  }
+
+  /// The actions of a row in the order of their icons. Editing is the tap on
+  /// the row itself.
+  static const _slots = [
+    [Icons.merge_rounded],
+    [Icons.subdirectory_arrow_right_rounded],
+    [Icons.swap_vert_rounded],
+    [Icons.archive_outlined],
+    [Icons.delete_outline_rounded],
+  ];
+
+  Widget _list(Ledger ledger, bool income, {required bool icons}) {
+    final shown = _moved?.$1 == income
+        ? _moved!.$2
+        : ledger.mainCategories(income: income);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NewRow('ui-new-category'.tr(),
+            onTap: () => UiGo.newCategory(context, income: income)),
+        if (shown.isEmpty) UiNothing('ui-no-categories'.tr()),
+        UiReorder(
+          onMove: (from, to) => _move(ledger, income, shown, from, to),
+          children: [
+            for (final (i, c) in shown.indexed)
+              Row(key: ValueKey(c.categoryPk), children: [
+                Expanded(
+                  child: UiRow(
+                    leading: CategoryDisc(c),
+                    title: c.name,
+                    subtitle: switch (ledger.subcategoriesOf(c).length) {
+                      0 => null,
+                      final n => uiCount('ui-subcategories-n', n),
+                    },
+                    onTap: () => UiGo.category(context, c),
                   ),
-                  RowDots(c.name,
-                      onTap: () => showUiMenu(
-                          context, c.name, CategoryActions(context, c).menu)),
-                  UiGrip(i),
-                ]),
-            ],
-          ),
-        ],
-      ),
+                ),
+                RowActions(c.name, CategoryActions(context, c).menu,
+                    slots: _slots, icons: icons),
+                UiGrip(i),
+              ]),
+          ],
+        ),
+      ],
     );
   }
 
   bool _isArchived(Ledger ledger, TransactionCategory c) =>
       c.mainCategoryPk == null &&
-      c.income == _income &&
       c.categoryPk != balanceCorrectionCategoryPk &&
       ledger.archivedCategories.containsKey(c.categoryPk);
 
-  void _showArchive() => showUiSheet<void>(
+  void _showArchive({required bool both}) => showUiSheet<void>(
         context,
         title: 'ui-archive'.tr(),
         builder: (sheet) {
           final ledger = Ledger.of(sheet);
           return Column(children: [
             for (final c in ledger.categories)
-              if (_isArchived(ledger, c))
+              if ((both || c.income == _income) && _isArchived(ledger, c))
                 UiRow(
                   leading: CategoryDisc(c),
                   title: c.name,

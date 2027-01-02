@@ -21,8 +21,8 @@ class _Caption extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
-        child: Semantics(
-            header: true, child: Text(text, style: UiText.boxTitle)),
+        child:
+            Semantics(header: true, child: Text(text, style: UiText.boxTitle)),
       );
 }
 
@@ -85,7 +85,11 @@ Future<String?> pickSubcategory(
 /// An account as a thin coloured line: balance left, name right.
 class AccountStrip extends StatelessWidget {
   const AccountStrip(this.account,
-      {super.key, this.label, required this.onTap, this.height = 58, this.radius = 18});
+      {super.key,
+      this.label,
+      required this.onTap,
+      this.height = 58,
+      this.radius = 18});
 
   final TransactionWallet account;
   final String? label;
@@ -103,9 +107,8 @@ class AccountStrip extends StatelessWidget {
         constraints: BoxConstraints(minHeight: height),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         decoration: BoxDecoration(
-          color: tone.ink == Colors.white
-              ? const Color(0xff3a3a3a)
-              : tone.color,
+          color:
+              tone.ink == Colors.white ? const Color(0xff3a3a3a) : tone.color,
           borderRadius: BorderRadius.circular(radius),
         ),
         child: Row(children: [
@@ -122,8 +125,7 @@ class AccountStrip extends StatelessWidget {
                 if (label != null)
                   Text(label!,
                       style: UiText.style(13,
-                          color: tone.ink.withValues(alpha: .65),
-                          height: 1.2)),
+                          color: tone.ink.withValues(alpha: .65), height: 1.2)),
                 Text(account.name,
                     textAlign: TextAlign.end,
                     maxLines: 2,
@@ -164,7 +166,8 @@ Future<String?> pickAccount(BuildContext context,
           if (note != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
-              child: Text(note, textAlign: TextAlign.center, style: UiText.small),
+              child:
+                  Text(note, textAlign: TextAlign.center, style: UiText.small),
             ),
         ],
       ),
@@ -384,8 +387,8 @@ class _AmountFormState extends State<_AmountForm> {
   late final draft = widget.draft, ledger = widget.ledger;
   late final exchange = draft.isExchange(ledger);
 
-  String get _otherCurrency => ledger.currencyOf(
-      draft.typedInTarget ? draft.walletPk : draft.toWalletPk!);
+  String get _otherCurrency => ledger
+      .currencyOf(draft.typedInTarget ? draft.walletPk : draft.toWalletPk!);
   double get _otherSum =>
       draft.typedInTarget ? draft.sums(ledger).$1 : draft.sums(ledger).$2;
   int get _otherDigits {
@@ -426,8 +429,8 @@ class _AmountFormState extends State<_AmountForm> {
             children: [
               for (final target in [false, true])
                 UiChip(
-                  Ledger.symbolOf(ledger.currencyOf(
-                      target ? draft.toWalletPk! : draft.walletPk)),
+                  Ledger.symbolOf(ledger
+                      .currencyOf(target ? draft.toWalletPk! : draft.walletPk)),
                   selected: draft.typedInTarget == target,
                   onTap: () =>
                       setState(() => draft.typeIn(ledger, target: target)),
@@ -472,8 +475,8 @@ class _AmountFormState extends State<_AmountForm> {
                       constraints: const BoxConstraints(minHeight: 44),
                       alignment: Alignment.center,
                       child: Text('ui-usual-rate'.tr(),
-                          style: UiText.style(14).copyWith(
-                              decoration: TextDecoration.underline)),
+                          style: UiText.style(14)
+                              .copyWith(decoration: TextDecoration.underline)),
                     ),
                   ),
               ],

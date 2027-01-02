@@ -9,6 +9,7 @@ import 'package:cashew_selfhosted/ui/parts/rows.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/scheduled/due_actions.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
+import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -38,27 +39,47 @@ class _ScheduledPageState extends State<ScheduledPage> {
   @override
   Widget build(BuildContext context) {
     final ledger = Ledger.of(context);
-    final color = _subscriptions ? UiColors.mint : UiColors.lilac;
+    // The switch of the phone becomes two columns.
+    final page = UiPlace.of(context) == UiPlace.page;
+    Widget column(List<Widget> children, [String? title]) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                child: Semantics(
+                    header: true,
+                    child:
+                        Text(title.tr(), style: UiText.style(19, bold: true))),
+              ),
+            ...children,
+          ],
+        );
     return UiLayer(
+      name: 'ui-scheduled'.tr(),
       rare: [
         UiRare(Icons.add_rounded,
             text: 'ui-add'.tr(),
             label: 'ui-add'.tr(),
-            onTap: () =>
-                UiGo.newScheduled(context, subscription: _subscriptions)),
+            onTap: () => UiGo.newScheduled(context,
+                subscription: !page && _subscriptions)),
       ],
-      dock: UiSegments(
-        labels: ['ui-upcoming-tab'.tr(), 'ui-subscriptions'.tr()],
-        index: _subscriptions ? 1 : 0,
-        color: color,
-        onChanged: (i) => setState(() => _subscriptions = i == 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: _subscriptions
-            ? _subscriptionList(ledger)
-            : _upcoming(context, ledger),
-      ),
+      dock: page
+          ? null
+          : UiSegments(
+              labels: ['ui-upcoming-tab'.tr(), 'ui-subscriptions'.tr()],
+              index: _subscriptions ? 1 : 0,
+              color: _subscriptions ? UiColors.mint : UiColors.lilac,
+              onChanged: (i) => setState(() => _subscriptions = i == 1),
+            ),
+      child: page
+          ? UiMasonry(children: [
+              column(_upcoming(context, ledger), 'ui-upcoming-tab'),
+              column(_subscriptionList(ledger), 'ui-subscriptions'),
+            ])
+          : column(_subscriptions
+              ? _subscriptionList(ledger)
+              : _upcoming(context, ledger)),
     );
   }
 

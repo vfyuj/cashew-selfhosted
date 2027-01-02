@@ -95,7 +95,7 @@ class LoanPage extends StatelessWidget {
                   ),
                   ScaleText(
                     '${(line.lent ? 'ui-came-back' : 'ui-paid-back').tr()} '
-                        '${money(line.back)}',
+                    '${money(line.back)}',
                     'ui-of'.tr(args: [money(line.total)]),
                     value: line.total == 0 ? 0 : line.back / line.total,
                   ),

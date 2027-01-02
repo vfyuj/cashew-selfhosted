@@ -15,6 +15,8 @@ import 'package:cashew_selfhosted/ui/record/draft.dart';
 import 'package:cashew_selfhosted/ui/record/files.dart';
 import 'package:cashew_selfhosted/ui/record/sheets.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
+import 'package:cashew_selfhosted/ui/parts/form.dart';
+import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -190,7 +192,8 @@ class _RecordPageState extends State<RecordPage> {
     if (day != null && mounted) setState(() => draft.date = day);
   }
 
-  Future<void> _open(Future<void> Function(BuildContext, RecordDraft) sheet) async {
+  Future<void> _open(
+      Future<void> Function(BuildContext, RecordDraft) sheet) async {
     await sheet(context, draft);
     if (mounted) setState(() {});
   }
@@ -219,18 +222,14 @@ class _RecordPageState extends State<RecordPage> {
     }
     if (_choosing && draft.isEdit) return setState(() => _choosing = false);
     if (draft.isChanged && _saving != _Saving.checking) {
-      final stay = await askUi(
-        context,
-        title: 'ui-drop-question'.tr(),
-        message: 'ui-drop-about'.tr(),
-        confirm: 'ui-go-back'.tr(),
-        alternative: 'ui-dont-save'.tr(),
-      );
-      if (stay != false || !mounted) return;
-      deleteUnusedFiles(draft.files.toSet().difference(_storedFiles));
+      if (await askToDrop(context) != false || !mounted) return;
+      _dropFiles();
     }
-    Navigator.of(context).pop();
+    uiClose(context);
   }
+
+  void _dropFiles() =>
+      deleteUnusedFiles(draft.files.toSet().difference(_storedFiles));
 
   // --- Saving ----------------------------------------------------------------
 
@@ -283,8 +282,7 @@ class _RecordPageState extends State<RecordPage> {
         .where((r) => r['id'] == key)
         .map((r) => r['row'] as Map<String, dynamic>?)
         .firstOrNull;
-    final mine =
-        draft.rows(ledger).firstWhere((t) => t.transactionPk == key);
+    final mine = draft.rows(ledger).firstWhere((t) => t.transactionPk == key);
     String named(String? pk) => ledger.categoriesByPk[pk]?.name ?? '';
     String title(String? name, String? category) =>
         name?.trim().isNotEmpty == true ? name!.trim() : named(category);
@@ -339,8 +337,8 @@ class _RecordPageState extends State<RecordPage> {
     );
     if (!mounted || keep == null) return;
     if (!keep) return _save();
-    deleteUnusedFiles(draft.files.toSet().difference(_storedFiles));
-    Navigator.of(context).pop();
+    _dropFiles();
+    uiClose(context);
   }
 
   static DateTime? _dateOf(Object? stored) => stored is num
@@ -358,9 +356,7 @@ class _RecordPageState extends State<RecordPage> {
           draft.duplicate(_now(Ledger.read(context)));
           _storedFiles = draft.files.toSet();
         });
-      },
-          detail: 'ui-duplicate-about'.tr(),
-          icon: Icons.content_copy_rounded),
+      }, detail: 'ui-duplicate-about'.tr(), icon: Icons.content_copy_rounded),
       if (wasDue)
         UiMenuItem('ui-undo-payment'.tr(), () => _undoPayment(t),
             detail: 'ui-undo-payment-about'.tr(), icon: Icons.undo_rounded),
@@ -370,28 +366,33 @@ class _RecordPageState extends State<RecordPage> {
   }
 
   Future<void> _undoPayment(Transaction t) async {
-    final navigator = Navigator.of(context);
     if (await uiCommit(context, () => undoPayment(t),
-        done: 'ui-payment-undone'.tr())) navigator.pop();
+            done: 'ui-payment-undone'.tr()) &&
+        mounted) uiClose(context);
   }
 
   Future<void> _delete(Transaction t) async {
     if (await deleteTransaction(context, t) && mounted) {
-      Navigator.of(context).pop();
+      uiClose(context);
     }
   }
 
   // --- Drawing ---------------------------------------------------------------
 
   @override
-  Widget build(BuildContext context) => PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _back();
-        },
-        child: AbsorbPointer(
-          absorbing: _saving == _Saving.sending,
-          child: _choosing ? _chooser(context) : _form(context),
+  Widget build(BuildContext context) => UiUnsaved(
+        changed: () => draft.isChanged && _saving != _Saving.checking,
+        busy: () => _saving == _Saving.sending,
+        onDrop: _dropFiles,
+        child: PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _back();
+          },
+          child: AbsorbPointer(
+            absorbing: _saving == _Saving.sending,
+            child: _choosing ? _chooser(context) : _form(context),
+          ),
         ),
       );
 
@@ -451,26 +452,26 @@ class _RecordPageState extends State<RecordPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Stack(alignment: Alignment.center, children: [
-            Column(children: [
-              AccountStrip(ledger.walletsByPk[draft.walletPk]!,
-                  label: 'ui-from'.tr(),
-                  height: 92,
-                  radius: 24,
-                  onTap: () => pick(true)),
-              const SizedBox(height: 8),
-              AccountStrip(ledger.walletsByPk[draft.toWalletPk]!,
-                  label: 'ui-to'.tr(),
-                  height: 92,
-                  radius: 24,
-                  onTap: () => pick(false)),
-            ]),
-            UiRound(
-              Icons.swap_vert_rounded,
-              size: 52,
-              label: 'ui-swap'.tr(),
-              onTap: () => setState(() =>
-                  draft.setAccounts(ledger, from: draft.toWalletPk)),
-            ),
+          Column(children: [
+            AccountStrip(ledger.walletsByPk[draft.walletPk]!,
+                label: 'ui-from'.tr(),
+                height: 92,
+                radius: 24,
+                onTap: () => pick(true)),
+            const SizedBox(height: 8),
+            AccountStrip(ledger.walletsByPk[draft.toWalletPk]!,
+                label: 'ui-to'.tr(),
+                height: 92,
+                radius: 24,
+                onTap: () => pick(false)),
+          ]),
+          UiRound(
+            Icons.swap_vert_rounded,
+            size: 52,
+            label: 'ui-swap'.tr(),
+            onTap: () => setState(
+                () => draft.setAccounts(ledger, from: draft.toWalletPk)),
+          ),
         ]),
         const SizedBox(height: 28),
         UiAction('ui-next'.tr(), onTap: _pickTransfer),
@@ -685,9 +686,8 @@ Future<void> askAboutCorrection(BuildContext context, Transaction t) async {
   final keep = await askUi(
     context,
     title: 'ui-correction'.tr(),
-    message: 'ui-correction-about'.tr(args: [
-      '${ledger.dayOf(t.dateCreated)}, ${ledger.moneyOf(t)}'
-    ]),
+    message: 'ui-correction-about'
+        .tr(args: ['${ledger.dayOf(t.dateCreated)}, ${ledger.moneyOf(t)}']),
     confirm: 'ui-keep'.tr(),
     alternative: 'ui-delete'.tr(),
   );
@@ -725,11 +725,10 @@ class CategoryGrid extends StatelessWidget {
             key: ValueKey(c.categoryPk),
             name: c.name,
             color: ledger.toneOf(c).color,
-            picture: UiPicture(
-                asset: c.iconName, emoji: c.emojiIconName, size: 38),
+            picture:
+                UiPicture(asset: c.iconName, emoji: c.emojiIconName, size: 38),
             badge: subs == 0 ? null : '$subs',
-            badgeLabel:
-                subs == 0 ? null : uiCount('ui-subcategories-n', subs),
+            badgeLabel: subs == 0 ? null : uiCount('ui-subcategories-n', subs),
             onTap: () => onPick(c),
           );
         }(),
@@ -843,10 +842,8 @@ class AccountPicker extends StatelessWidget {
         foregroundDecoration: on
             ? const ShapeDecoration(
                 shape: RoundedRectangleBorder(
-                  side: BorderSide(
-                      width: 3,
-                      strokeAlign: 3,
-                      color: Colors.black),
+                  side:
+                      BorderSide(width: 3, strokeAlign: 3, color: Colors.black),
                   borderRadius: BorderRadius.all(Radius.circular(16)),
                 ),
               )

@@ -78,9 +78,9 @@ class _GoalFormState extends State<GoalForm> {
       iconName: Value(_icon.asset),
       emojiIconName: Value(_icon.emoji),
     );
-    final saved = await uiCommit(
-        context, () => saveObjective(goal, isNew: _old == null));
-    if (saved && mounted) Navigator.pop(context);
+    final saved =
+        await uiCommit(context, () => saveObjective(goal, isNew: _old == null));
+    if (saved && mounted) uiClose(context);
   }
 
   Future<void> _sum() async {
@@ -176,7 +176,8 @@ class _GoalFormState extends State<GoalForm> {
             ),
             UiRow(
               title: 'ui-last-day'.tr(),
-              trailing: Text(_end == null ? 'ui-no-end'.tr() : ledger.dayOf(_end!),
+              trailing: Text(
+                  _end == null ? 'ui-no-end'.tr() : ledger.dayOf(_end!),
                   style: UiText.style(15, color: UiColors.muted)),
               onTap: _askEnd,
             ),

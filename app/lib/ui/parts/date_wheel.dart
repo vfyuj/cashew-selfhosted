@@ -41,8 +41,8 @@ class _DateWheelState extends State<_DateWheel> {
 
   @override
   Widget build(BuildContext context) {
-    final yesterday = DateTime(
-        widget.today.year, widget.today.month, widget.today.day - 1);
+    final yesterday =
+        DateTime(widget.today.year, widget.today.month, widget.today.day - 1);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

@@ -81,8 +81,7 @@ class CategoryReport extends StatelessWidget {
               for (final MapEntry(key: sub, value: sum) in sorted)
                 UiRow(
                   key: ValueKey(sub),
-                  leading: CategoryDisc(
-                      ledger.categoriesByPk[sub] ?? category,
+                  leading: CategoryDisc(ledger.categoriesByPk[sub] ?? category,
                       color: tone.color),
                   title: ledger.categoriesByPk[sub]?.name ??
                       'ui-no-subcategory'.tr(),

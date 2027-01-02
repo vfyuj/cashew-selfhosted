@@ -32,7 +32,9 @@ class ColorDots extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           for (final (i, color) in colors.indexed)
-            _dot('${"color".tr()} ${i + 1}', color == value,
+            _dot(
+                '${"color".tr()} ${i + 1}',
+                color == value,
                 () => onChanged(color),
                 BoxDecoration(color: color, shape: BoxShape.circle)),
           _dot(
@@ -94,8 +96,7 @@ Future<Color?> pickCustomColor(BuildContext context,
         {required Color initial, required String name, required Widget icon}) =>
     showUiSheet<Color>(context,
         title: "custom-color".tr(),
-        builder: (_) =>
-            _CustomColor(initial: initial, name: name, icon: icon));
+        builder: (_) => _CustomColor(initial: initial, name: name, icon: icon));
 
 class _CustomColor extends StatefulWidget {
   const _CustomColor(
@@ -132,8 +133,7 @@ class _CustomColorState extends State<_CustomColor> {
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-                color: _hsl.toColor(),
-                borderRadius: BorderRadius.circular(24)),
+                color: _hsl.toColor(), borderRadius: BorderRadius.circular(24)),
             child: Row(children: [
               widget.icon,
               const SizedBox(width: 12),
@@ -198,11 +198,9 @@ class _FieldPainter extends CustomPainter {
           hsl.withSaturation(0).withLightness(lightness).toColor(),
           hsl.withSaturation(1).withLightness(lightness).toColor(),
         ]).createShader(box);
-    canvas.drawRect(
-        box, Paint()..shader = row(_CustomColorState.darkest));
+    canvas.drawRect(box, Paint()..shader = row(_CustomColorState.darkest));
     canvas.saveLayer(box, Paint());
-    canvas.drawRect(
-        box, Paint()..shader = row(_CustomColorState.lightest));
+    canvas.drawRect(box, Paint()..shader = row(_CustomColorState.lightest));
     canvas.drawRect(
         box,
         Paint()
@@ -341,17 +339,17 @@ class _IconGridState extends State<IconGrid> {
   @override
   Widget build(BuildContext context) => Column(children: [
         if (widget.emoji) ...[
-        TextField(
-          controller: _emoji,
-          onChanged: _typed,
-          style: UiText.row,
-          decoration: InputDecoration(
-            hintText: "emoji-from-keyboard".tr(),
-            prefixIcon: const Icon(Icons.sentiment_satisfied_alt_outlined,
-                color: UiColors.muted),
+          TextField(
+            controller: _emoji,
+            onChanged: _typed,
+            style: UiText.row,
+            decoration: InputDecoration(
+              hintText: "emoji-from-keyboard".tr(),
+              prefixIcon: const Icon(Icons.sentiment_satisfied_alt_outlined,
+                  color: UiColors.muted),
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
+          const SizedBox(height: 10),
         ],
         SizedBox(
           height: widget.height,

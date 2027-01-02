@@ -81,8 +81,7 @@ class _LoanFormState extends State<LoanForm> {
               pinned: false,
               archived: false,
               walletFk: ledger.accounts
-                  .firstWhere(
-                      (w) => ledger.currencyOf(w.walletPk) == _currency)
+                  .firstWhere((w) => ledger.currencyOf(w.walletPk) == _currency)
                   .walletPk,
             ))
         .copyWith(
@@ -121,7 +120,7 @@ class _LoanFormState extends State<LoanForm> {
                   await database.createOrUpdateTransaction(record);
                 }
               }));
-    if (saved && mounted) Navigator.pop(context);
+    if (saved && mounted) uiClose(context);
   }
 
   Future<void> _sum() async {
@@ -187,8 +186,7 @@ class _LoanFormState extends State<LoanForm> {
               ),
             ]),
             AccountPicker(
-                selected: _wallet,
-                onPick: (pk) => _edit(() => _wallet = pk)),
+                selected: _wallet, onPick: (pk) => _edit(() => _wallet = pk)),
           ],
         ],
       ),

@@ -5,11 +5,11 @@ import 'package:cashew_selfhosted/ui/accounts/main_account.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
-import 'package:cashew_selfhosted/ui/parts/menu.dart';
 import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/ui/parts/rows.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
+import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -76,36 +76,61 @@ class _AccountsPageState extends State<AccountsPage> {
       // Three buttons share the row with the name, so very large type would
       // break the name apart.
       child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.3,
-          child: UiBox(children: [
-            NewRow('ui-new-account'.tr(),
-                onTap: () => UiGo.newAccount(context)),
-            UiReorder(
-              onMove: _move,
-              children: [
-                for (final (i, account) in accounts.indexed)
-                  Row(key: ValueKey(account.walletPk), children: [
-                    Expanded(
-                      child: UiRow(
-                        leading: AccountDisc(account),
-                        title: account.name,
-                        subtitle: ledger.money(
-                            ledger.balanceOf(account.walletPk),
-                            currency: account.currency),
-                        onTap: () => UiGo.account(context, account),
-                      ),
-                    ),
-                    if (i > 0) _eye(context, account),
-                    RowDots(account.name,
-                        onTap: () => showUiMenu(context, account.name,
-                            accountActions(context, account, row: true))),
-                    if (accounts.length > 1) UiGrip(i),
-                  ]),
-              ],
-            ),
-          ])),
+        maxScaleFactor: 1.3,
+        child: Align(
+          alignment: AlignmentDirectional.topStart,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 776),
+            child: LayoutBuilder(
+                builder: (context, box) => _list(context, ledger, accounts,
+                    icons: UiPlace.of(context) == UiPlace.page &&
+                        box.maxWidth >= 640)),
+          ),
+        ),
+      ),
     );
   }
+
+  /// The actions of a row in the order of their icons.
+  static const _slots = [
+    [Icons.edit_outlined],
+    [Icons.arrow_forward_rounded],
+    [Icons.balance_rounded],
+    [Icons.star_outline_rounded, Icons.star_rounded],
+    [Icons.visibility_outlined, Icons.visibility_off_outlined],
+    [Icons.merge_rounded],
+    [Icons.archive_outlined],
+    [Icons.delete_outline_rounded],
+  ];
+
+  Widget _list(
+          BuildContext context, Ledger ledger, List<TransactionWallet> accounts,
+          {required bool icons}) =>
+      UiBox(children: [
+        NewRow('ui-new-account'.tr(), onTap: () => UiGo.newAccount(context)),
+        UiReorder(
+          onMove: _move,
+          children: [
+            for (final (i, account) in accounts.indexed)
+              Row(key: ValueKey(account.walletPk), children: [
+                Expanded(
+                  child: UiRow(
+                    leading: AccountDisc(account),
+                    title: account.name,
+                    subtitle: ledger.money(ledger.balanceOf(account.walletPk),
+                        currency: account.currency),
+                    onTap: () => UiGo.account(context, account),
+                  ),
+                ),
+                if (i > 0 && !icons) _eye(context, account),
+                RowActions(account.name,
+                    accountActions(context, account, row: true, eye: icons),
+                    slots: _slots, icons: icons),
+                if (accounts.length > 1) UiGrip(i),
+              ]),
+          ],
+        ),
+      ]);
 
   Widget _eye(BuildContext context, TransactionWallet account) {
     final hidden = isWalletHiddenForCurrentUser(account.walletPk);

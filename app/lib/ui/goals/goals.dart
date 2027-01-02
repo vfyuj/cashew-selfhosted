@@ -10,6 +10,7 @@ import 'package:cashew_selfhosted/ui/parts/rows.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/record/record_page.dart' show CardHead;
 import 'package:cashew_selfhosted/ui/shell.dart';
+import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -64,26 +65,27 @@ class _GoalsPageState extends State<GoalsPage> {
             label: 'ui-new-goal'.tr(),
             onTap: () => UiGo.goalForm(context)),
       ],
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          UiMasonry(children: [
             for (final line in open) _row(context, ledger, line),
-            if (ledger.goals.isEmpty) UiNothing('ui-no-goals'.tr()),
-            if (closed.isNotEmpty && !_closed)
-              UiQuietAction('ui-show-closed'.tr(args: ['${closed.length}']),
-                  onTap: () => setState(() => _closed = true)),
             if (_closed)
               for (final line in closed) _row(context, ledger, line),
-          ],
-        ),
+          ]),
+          if (ledger.goals.isEmpty) UiNothing('ui-no-goals'.tr()),
+          if (closed.isNotEmpty && !_closed)
+            UiQuietAction('ui-show-closed'.tr(args: ['${closed.length}']),
+                onTap: () => setState(() => _closed = true)),
+        ],
       ),
     );
   }
 
-  Widget _row(BuildContext context, Ledger ledger, GoalLine line) => ScaleLine(
-        key: ValueKey(line.goal.objectivePk),
+  Widget _row(BuildContext context, Ledger ledger, GoalLine line) => Padding(
+      key: ValueKey(line.goal.objectivePk),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: ScaleLine(
         color: line.tone.color,
         fill: line.part,
         leading: line.disc(),
@@ -93,10 +95,10 @@ class _GoalsPageState extends State<GoalsPage> {
             : '${'ui-left'.tr()} '
                 '${ledger.money(line.left, currency: line.currency)}',
         value: ledger.money(line.done, currency: line.currency),
-        valueDetail:
-            'ui-of'.tr(args: [ledger.money(line.total, currency: line.currency)]),
+        valueDetail: 'ui-of'
+            .tr(args: [ledger.money(line.total, currency: line.currency)]),
         onTap: () => UiGo.goal(context, line.goal.objectivePk),
-      );
+      ));
 }
 
 class GoalPage extends StatelessWidget {
@@ -106,9 +108,8 @@ class GoalPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => WhileExists(
-        find: (ledger) => ledger.goals
-            .where((g) => g.goal.objectivePk == goalPk)
-            .firstOrNull,
+        find: (ledger) =>
+            ledger.goals.where((g) => g.goal.objectivePk == goalPk).firstOrNull,
         builder: _page,
       );
 
@@ -131,7 +132,8 @@ class GoalPage extends StatelessWidget {
               color: line.tone.color,
               onTap: () => uiCommit(
                   context, () => closeObjective(goalPk, closed: false)))
-          : UiAction.dock((goal.income ? 'ui-top-up' : 'ui-record-expense').tr(),
+          : UiAction.dock(
+              (goal.income ? 'ui-top-up' : 'ui-record-expense').tr(),
               color: line.tone.color,
               onTap: () => UiGo.towardsGoal(context, goal)),
       child: Column(

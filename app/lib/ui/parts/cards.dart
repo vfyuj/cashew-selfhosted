@@ -1,10 +1,12 @@
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
+import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:flutter/material.dart';
 
 /// The two rays in the lower part of a card.
 class RayPainter extends CustomPainter {
-  const RayPainter(this.tone, {this.radius = UiShape.cardRadius, this.strength = 1});
+  const RayPainter(this.tone,
+      {this.radius = UiShape.cardRadius, this.strength = 1});
 
   final UiTone tone;
   final double radius, strength;
@@ -38,7 +40,8 @@ class RayPainter extends CustomPainter {
 
 /// An envelope: a lighter flap folded over the top of the card.
 class FlapPainter extends CustomPainter {
-  const FlapPainter(this.tone, {this.radius = UiShape.cardRadius, this.flap = .58});
+  const FlapPainter(this.tone,
+      {this.radius = UiShape.cardRadius, this.flap = .58});
 
   final UiTone tone;
   final double radius;
@@ -97,7 +100,11 @@ class RayCard extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(
               minWidth: box.maxWidth,
-              minHeight: height ?? box.maxWidth / UiShape.cardRatio,
+              minHeight: height ??
+                  // A wide column would make the card enormous.
+                  (UiPlace.of(context) == UiPlace.page
+                      ? 176
+                      : box.maxWidth / UiShape.cardRatio),
             ),
             child: Padding(
               padding: padding,
@@ -321,8 +328,8 @@ class UiLine extends StatelessWidget {
       );
 
   Widget _bar(Color color) => DecoratedBox(
-        decoration: BoxDecoration(
-            color: color, borderRadius: BorderRadius.circular(5)),
+        decoration:
+            BoxDecoration(color: color, borderRadius: BorderRadius.circular(5)),
       );
 }
 
@@ -335,8 +342,8 @@ class UiCaption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(text,
-      style: UiText.style(16,
-          height: 1.35, color: color.withValues(alpha: .8)));
+      style:
+          UiText.style(16, height: 1.35, color: color.withValues(alpha: .8)));
 }
 
 /// Two words over a thin scale: how much, and of what.

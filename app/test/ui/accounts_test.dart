@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:cashew_selfhosted/struct/csvImport.dart';
+import 'package:cashew_selfhosted/ui/more/csv.dart';
 import 'package:cashew_selfhosted/database/onlineProjection.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
@@ -179,6 +183,42 @@ void main() {
         sent.single.firstWhere((c) =>
                 c['table'] == table && (id == null || c['id'] == id))['row']
             as Map<String, dynamic>;
+
+    testWidgets('a table loads as one command', (tester) async {
+      await open(tester);
+      final table = CsvTable.read(utf8.encode('Дата;Сумма;Где;Что;Счёт\n'
+          '03/04/2027;−12,50;Кафе;Круассан;Наличные\n'
+          '03/05/2027;−4;Хобби;Краски;\n'
+          'Итого;−16,50;;;\n'));
+      await showWithLedger(tester, CsvPage(table: table), size: wide);
+      for (final (sample, kind) in [
+        ('03/04/2027', 'Дата'),
+        ('−12,50', 'Сумма'),
+        ('Кафе', 'Категория'),
+        ('Круассан', 'Название'),
+        ('Наличные', 'Счёт'),
+      ]) {
+        await tapText(tester, sample);
+        await tester.tap(find.text(kind).last);
+        await tester.pumpAndSettle();
+      }
+      expect(find.textContaining('3 апреля'), findsOneWidget);
+      await tapText(tester, 'Порядок в дате');
+      await tapText(tester, 'Сначала месяц');
+      expect(find.textContaining('4 марта'), findsOneWidget);
+      expect(find.textContaining('Хобби'), findsOneWidget);
+      await shoot(tester, 'Столбцы', folder: 'wide');
+      await save(tester, 'Загрузить 2 транзакции');
+      final rows = [
+        for (final c in sent.single)
+          if (c['table'] == 'transactions') c['row'] as Map<String, dynamic>
+      ];
+      expect(rows.map((r) => r['amount']), [-12.5, -4]);
+      expect(row('categories')['name'], 'Хобби');
+      expect(rows.last['category_fk'], row('categories')['category_pk']);
+      expect(rows.first['wallet_fk'], isNot(rows.last['wallet_fk']));
+      expect(sent.single.any((c) => c['table'] == 'wallets'), isFalse);
+    });
 
     testWidgets('a new account with its balance', (tester) async {
       await open(tester);

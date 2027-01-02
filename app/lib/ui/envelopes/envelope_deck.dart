@@ -5,6 +5,7 @@ import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/ui/home/deck.dart' show deckTarget;
 import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/parts/cards.dart';
+import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/parts/rows.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
@@ -317,6 +318,109 @@ class _EnvelopeCard extends StatelessWidget {
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// Every envelope at once, for wide pages. A card is the same scale as in the
+/// deck.
+class EnvelopeGrid extends StatelessWidget {
+  const EnvelopeGrid(this.categories, this.month, {super.key});
+
+  final List<TransactionCategory> categories;
+  final DateTime month;
+
+  @override
+  Widget build(BuildContext context) {
+    final ledger = Ledger.of(context);
+    return GridView.builder(
+      shrinkWrap: true,
+      primary: false,
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 240,
+          mainAxisExtent: 212,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10),
+      itemCount: categories.length,
+      itemBuilder: (context, i) => _tile(context, ledger, categories[i]),
+    );
+  }
+
+  Widget _tile(BuildContext context, Ledger ledger, TransactionCategory c) {
+    final face = _Face(ledger, c, Gauge(ledger, c, month));
+    final gauge = face.gauge, ink = gauge.ink;
+    Widget fit(Widget child) => FittedBox(fit: BoxFit.scaleDown, child: child);
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.2,
+      child: Container(
+        key: ValueKey(c.categoryPk),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            if (gauge.glow != null)
+              BoxShadow(color: gauge.glow!, blurRadius: 6),
+          ],
+        ),
+        child: Stack(fit: StackFit.expand, children: [
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: FractionallySizedBox(
+              heightFactor: gauge.fill.clamp(0, 1),
+              widthFactor: 1,
+              child: ColoredBox(color: face.color),
+            ),
+          ),
+          UiPress(
+            label: '${c.name}. ${face.say}',
+            radius: 22,
+            onTap: () => UiGo.envelope(context, c, month),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(15, 14, 15, 52),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(gauge.percent,
+                      style: UiText.style(24,
+                          bold: true, height: 1.1, tracking: -.02, color: ink)),
+                  fit(Text(face.say,
+                      style: UiText.style(14,
+                          height: 1.3,
+                          color: ink.withValues(
+                              alpha: gauge.over ? ink.a : ink.a * .7)))),
+                  const Spacer(),
+                  UiPicture(
+                      asset: c.iconName, emoji: c.emojiIconName, size: 42),
+                  const SizedBox(height: 6),
+                  Text(c.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.style(16, height: 1.25, color: ink)),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 15,
+            right: 15,
+            bottom: 10,
+            height: 42,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: UiPress(
+                label: '${face.planAction}. ${face.sum}',
+                onTap: () => UiGo.plan(context, c, month),
+                child: fit(Text(face.sum,
+                    style: UiText.style(face.planned ? 31 : 19,
+                        bold: true, height: 1.1, tracking: -.04, color: ink))),
+              ),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }

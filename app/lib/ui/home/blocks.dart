@@ -37,7 +37,8 @@ enum HomeBlock {
 
 List<HomeBlock> homeBlocks({required bool wide}) => [
       for (final name
-          in appStateSettings[wide ? 'homeBlocksWide' : 'homeBlocks'] as List? ??
+          in appStateSettings[wide ? 'homeBlocksWide' : 'homeBlocks']
+                  as List? ??
               const ['recent'])
         ...HomeBlock.values.where((b) => b.name == name)
     ];
@@ -61,12 +62,14 @@ class HomeBlocks extends StatelessWidget {
 final freshTransactions = ValueNotifier<Set<String>>(const {});
 
 class RecentBlock extends StatelessWidget {
-  const RecentBlock({super.key});
+  const RecentBlock({super.key, this.rows = 5});
+
+  final int rows;
 
   @override
   Widget build(BuildContext context) {
     final ledger = Ledger.of(context);
-    final rows = ledger.recorded.take(5).toList();
+    final rows = ledger.recorded.take(this.rows).toList();
     return Container(
       margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
@@ -436,7 +439,8 @@ class WorthLine extends StatelessWidget {
         const SizedBox(height: 8),
         Row(children: [
           Expanded(
-            child: Text('${ledger.monthName(first.$1)} ${ledger.money(first.$2)}',
+            child: Text(
+                '${ledger.monthName(first.$1)} ${ledger.money(first.$2)}',
                 style: caption),
           ),
           Text('ui-now'.tr(), style: caption),
@@ -461,7 +465,9 @@ class _WorthPainter extends CustomPainter {
           // A flat line stands in the middle.
           span == 0
               ? size.height / 2
-              : size.height - 14 - (values[i] - low) / span * (size.height - 28),
+              : size.height -
+                  14 -
+                  (values[i] - low) / span * (size.height - 28),
         );
     final path = Path()..moveTo(at(0).dx, at(0).dy);
     for (var i = 1; i < values.length; i++) {
@@ -535,7 +541,8 @@ class HeatMap extends StatelessWidget {
       for (var day = 1; day <= days; day++)
         () {
           final value = spent[day] ?? 0;
-          final text = value > 0 ? ledger.money(value) : 'ui-nothing-spent'.tr();
+          final text =
+              value > 0 ? ledger.money(value) : 'ui-nothing-spent'.tr();
           final isToday = ledger.now.year == first.year &&
               ledger.now.month == first.month &&
               ledger.now.day == day;

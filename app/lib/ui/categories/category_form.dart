@@ -163,7 +163,7 @@ class _CategoryFormState extends State<CategoryForm> {
               await _write();
               await also?.call();
             }));
-    if (saved && mounted) Navigator.pop(context);
+    if (saved && mounted) uiClose(context);
   }
 
   /// A rare action of the whole category takes the unsaved changes with it.

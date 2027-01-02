@@ -34,8 +34,8 @@ Future<void> showDueMenu(BuildContext context, Transaction t) {
         (isRepeating(t) ? 'ui-skip-once' : 'ui-skip').tr(),
         () => uiCommit(context, () => skipDue(t),
             done: 'ui-skipped'.tr(),
-            onUndo: () => uiCommit(
-                root, () async => returnSkipped(await _stored(t)))),
+            onUndo: () =>
+                uiCommit(root, () async => returnSkipped(await _stored(t)))),
         detail: 'ui-skip-about'.tr(),
         icon: Icons.redo_rounded),
     if (isRepeating(t))
@@ -72,7 +72,8 @@ Future<void> askPay(BuildContext context, Transaction t) async {
     title: ledger.titleOf(t),
     builder: (_) => StatefulBuilder(builder: (context, setState) {
       final ledger = Ledger.of(context);
-      final from = ledger.currencyOf(t.walletFk), to = ledger.currencyOf(wallet);
+      final from = ledger.currencyOf(t.walletFk),
+          to = ledger.currencyOf(wallet);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -81,7 +82,8 @@ Future<void> askPay(BuildContext context, Transaction t) async {
             child: Text(
                 ledger.money(ledger.convert(t.amount.abs(), from, to),
                     currency: to),
-                style: UiText.style(50, bold: true, height: 1.15, tracking: -.04)),
+                style:
+                    UiText.style(50, bold: true, height: 1.15, tracking: -.04)),
           ),
           const SizedBox(height: 8),
           if (pair != null)
@@ -111,8 +113,7 @@ Future<void> askPay(BuildContext context, Transaction t) async {
                 ? 'ui-got'
                 : 'ui-paid')
         .tr(),
-    onUndo: () => uiCommit(
-        root, () async => undoPayment(await _stored(t)),
+    onUndo: () => uiCommit(root, () async => undoPayment(await _stored(t)),
         done: 'ui-payment-undone'.tr()),
   );
 }

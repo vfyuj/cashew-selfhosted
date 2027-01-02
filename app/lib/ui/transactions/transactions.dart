@@ -11,11 +11,13 @@ import 'package:cashew_selfhosted/ui/parts/rows.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/record/draft.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
+import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:cashew_selfhosted/ui/transactions/filter.dart';
 import 'package:cashew_selfhosted/ui/transactions/many.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// The filter of the transactions page, kept while the app is open.
 final transactionFilter = TransactionFilter();
@@ -30,6 +32,9 @@ class UiTransactions extends StatelessWidget {
         builder: (context, _) {
           final filter = transactionFilter, ledger = Ledger.of(context);
           final many = selectedTransactions.value.isNotEmpty;
+          if (UiPlace.of(context) == UiPlace.page) {
+            return _wide(filter, ledger, many);
+          }
           return Stack(children: [
             if (filter.hasPeriod)
               Column(children: [
@@ -54,7 +59,60 @@ class UiTransactions extends StatelessWidget {
           ]);
         },
       );
+
+  /// The days on the left; the search, the totals and the filters always open
+  /// on the right, or above the days when there is no room.
+  Widget _wide(TransactionFilter filter, Ledger ledger, bool many) =>
+      LayoutBuilder(builder: (context, box) {
+        final both = box.maxWidth >= 800;
+        Widget body(DateTime? month) =>
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                  child: _Days(month: month, top: both ? _Top.none : _Top.all)),
+              if (both)
+                SizedBox(
+                  width: 356,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(right: 16, bottom: 100),
+                    child: Column(children: [
+                      _find(ledger),
+                      _Totals(month: month),
+                      FilterBox(filter),
+                    ]),
+                  ),
+                ),
+            ]);
+        return Stack(children: [
+          if (filter.hasPeriod)
+            Column(children: [
+              Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: _PeriodHead(filter.period(ledger))),
+              Expanded(child: body(null)),
+            ])
+          else
+            WideMonth(builder: (context, month) => body(month)),
+          if (many)
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.all(22),
+                child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: ManyBar(selectedTransactions.value)),
+              ),
+            ),
+        ]);
+      });
 }
+
+Widget _find(Ledger ledger) => Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+      child: _FindBar(
+          transactionFilter.chips(ledger).length +
+              (transactionFilter.hasPeriod ? 1 : 0),
+          flat: true),
+    );
 
 class _PeriodHead extends StatelessWidget {
   const _PeriodHead(this.period);
@@ -85,18 +143,24 @@ class _PeriodHead extends StatelessWidget {
 }
 
 class _FindBar extends StatelessWidget {
-  const _FindBar(this.count);
+  const _FindBar(this.count, {this.flat = false});
 
   final int count;
+
+  /// Part of a wide page and not over the list.
+  final bool flat;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: const [
-            BoxShadow(
-                color: Color(0x33000000), blurRadius: 16, offset: Offset(0, 5))
+          borderRadius: BorderRadius.circular(flat ? 30 : 18),
+          boxShadow: [
+            if (!flat)
+              const BoxShadow(
+                  color: Color(0x33000000),
+                  blurRadius: 16,
+                  offset: Offset(0, 5))
           ],
         ),
         child: SizedBox(
@@ -153,11 +217,62 @@ class FilterIcon extends StatelessWidget {
       );
 }
 
-/// One month, or the chosen period, day by day.
-class _Days extends StatelessWidget {
-  const _Days({this.month});
+/// What stands over the days: the totals, those with the search, or nothing
+/// when both are beside them.
+enum _Top { totals, all, none }
+
+/// Spent and received in a month or the chosen period. A tap filters.
+class _Totals extends StatelessWidget {
+  const _Totals({this.month});
 
   final DateTime? month;
+
+  @override
+  Widget build(BuildContext context) {
+    final ledger = Ledger.of(context), filter = transactionFilter;
+    double total(bool income) => month != null
+        ? ledger.totalIn(month!, income: income)
+        : ledger.recorded
+            .where((t) =>
+                t.paid &&
+                t.income == income &&
+                filter.inPeriod(t.dateCreated) &&
+                !ledger.isCorrection(t))
+            .fold(0.0, (sum, t) => sum + ledger.inMain(t))
+            .abs();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: Row(children: [
+        for (final (i, (kind, color)) in const [
+          (RecordKind.expense, UiColors.peach),
+          (RecordKind.income, UiColors.mint),
+        ].indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: SumTile(
+              TransactionFilter.kindName(kind),
+              ledger.money(total(kind == RecordKind.income)),
+              color: color,
+              selected: filter.kind == kind,
+              faded: filter.kind != null &&
+                  filter.kind != kind &&
+                  filter.kind != RecordKind.transfer,
+              onTap: () =>
+                  filter.setKind(ledger, filter.kind == kind ? null : kind),
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+/// One month, or the chosen period, day by day.
+class _Days extends StatelessWidget {
+  const _Days({this.month, this.top = _Top.totals});
+
+  final DateTime? month;
+  final _Top top;
 
   @override
   Widget build(BuildContext context) {
@@ -166,13 +281,6 @@ class _Days extends StatelessWidget {
         ? filter.inPeriod(t.dateCreated)
         : DateUtils.isSameMonth(t.dateCreated, month);
     final recorded = ledger.recorded.where(here).toList();
-    double total(bool income) => month != null
-        ? ledger.totalIn(month!, income: income)
-        : recorded
-            .where(
-                (t) => t.paid && t.income == income && !ledger.isCorrection(t))
-            .fold(0.0, (sum, t) => sum + ledger.inMain(t))
-            .abs();
     final chips = filter.chips(ledger);
     final due = ledger.due.where(here).toList();
     final skipped = [
@@ -194,7 +302,7 @@ class _Days extends StatelessWidget {
       rows = dayBoxes(
         context,
         recorded.where((t) => filter.matches(ledger, t)),
-        onTap: (t) => selectedTransactions.value.isEmpty
+        onTap: (t) => selectedTransactions.value.isEmpty && !_choosing
             ? UiGo.transaction(context, t)
             : toggleSelected(t.transactionPk),
         onLongPress: (t) => toggleSelected(t.transactionPk),
@@ -204,30 +312,8 @@ class _Days extends StatelessWidget {
     final dueSum = due.fold(0.0,
         (sum, t) => ledger.pairOf(t) != null ? sum : sum + ledger.inMain(t));
     final top = [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-        child: Row(children: [
-          for (final (i, (kind, color)) in const [
-            (RecordKind.expense, UiColors.peach),
-            (RecordKind.income, UiColors.mint),
-          ].indexed) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(
-              child: SumTile(
-                TransactionFilter.kindName(kind),
-                ledger.money(total(kind == RecordKind.income)),
-                color: color,
-                selected: filter.kind == kind,
-                faded: filter.kind != null &&
-                    filter.kind != kind &&
-                    filter.kind != RecordKind.transfer,
-                onTap: () =>
-                    filter.setKind(ledger, filter.kind == kind ? null : kind),
-              ),
-            ),
-          ],
-        ]),
-      ),
+      if (this.top == _Top.all) _find(ledger),
+      if (this.top != _Top.none) _Totals(month: month),
       FilterChips(chips),
       if (due.isNotEmpty && plain)
         UiBox(children: [
@@ -253,13 +339,20 @@ class _Days extends StatelessWidget {
     ];
     return ListView.builder(
       key: PageStorageKey('days $month'),
-      padding: const EdgeInsets.only(bottom: 92),
+      padding: UiPlace.of(context) == UiPlace.page
+          ? EdgeInsets.fromLTRB(16, 0, this.top == _Top.none ? 0 : 16, 100)
+          : const EdgeInsets.only(bottom: 92),
       itemCount: top.length + rows.length,
       itemBuilder: (context, i) =>
           i < top.length ? top[i] : rows[i - top.length],
     );
   }
 }
+
+/// Ctrl or Cmd with a click chooses, like a long press.
+bool get _choosing =>
+    HardwareKeyboard.instance.isControlPressed ||
+    HardwareKeyboard.instance.isMetaPressed;
 
 /// A box per day with its own total. Transfers do not count in it. With
 /// [currency] everything shown is in it already.

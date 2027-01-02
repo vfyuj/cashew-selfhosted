@@ -146,8 +146,7 @@ abstract final class UiText {
       );
 
   static final title = style(33, bold: true, height: 1.12, tracking: -.03);
-  static final sheetTitle =
-      style(23, bold: true, height: 1.35, tracking: -.02);
+  static final sheetTitle = style(23, bold: true, height: 1.35, tracking: -.02);
   static final section = style(19, bold: true, height: 1.35, tracking: -.01);
   static final boxTitle = style(17, bold: true, height: 1.35);
   static final row = style(17, height: 1.25);

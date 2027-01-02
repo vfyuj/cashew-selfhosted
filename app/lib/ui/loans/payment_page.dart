@@ -72,8 +72,7 @@ class _LoanPaymentPageState extends State<LoanPaymentPage> {
           _date != _record!.dateCreated);
 
   /// True when this record is the loan itself and not a payment on it.
-  bool _gives(LoanLine line) =>
-      _record != null && _record!.income != line.lent;
+  bool _gives(LoanLine line) => _record != null && _record!.income != line.lent;
 
   /// What a payment can be at most.
   double _most(LoanLine line) =>
@@ -101,15 +100,12 @@ class _LoanPaymentPageState extends State<LoanPaymentPage> {
               ]),
     );
     if (answer == null || !mounted) return;
-    setState(() => _amount =
-        gives || answer.$1 <= most ? answer.$1 : most);
+    setState(() => _amount = gives || answer.$1 <= most ? answer.$1 : most);
   }
 
   Future<void> _pickDate() async {
     final day = await pickUiDate(context,
-        title: 'ui-date'.tr(),
-        initial: _date,
-        now: Ledger.read(context).now);
+        title: 'ui-date'.tr(), initial: _date, now: Ledger.read(context).now);
     if (day != null && mounted) setState(() => _date = day);
   }
 
@@ -128,8 +124,8 @@ class _LoanPaymentPageState extends State<LoanPaymentPage> {
             .firstOrNull
             ?.categoryFk ??
         balanceCorrectionCategoryPk;
-    final end = DateTime(
-        ledger.now.year, ledger.now.month, ledger.now.day, 23, 59, 59);
+    final end =
+        DateTime(ledger.now.year, ledger.now.month, ledger.now.day, 23, 59, 59);
     final paid = !_date.isAfter(end);
     final row = (old ??
             Transaction(
@@ -165,7 +161,7 @@ class _LoanPaymentPageState extends State<LoanPaymentPage> {
               }
               await database.createOrUpdateTransaction(row);
             }));
-    if (saved && mounted) Navigator.pop(context);
+    if (saved && mounted) uiClose(context);
   }
 
   Future<void> _delete(LoanLine line) async {
@@ -176,7 +172,7 @@ class _LoanPaymentPageState extends State<LoanPaymentPage> {
     final gone = _gives(line) && line.loan!.amount == 0 && records.length == 1
         ? await askDeleteLoan(context, line.loan!)
         : await deleteTransaction(context, _record!);
-    if (gone && mounted) Navigator.pop(context);
+    if (gone && mounted) uiClose(context);
   }
 
   @override
@@ -245,8 +241,7 @@ class _LoanPaymentPageState extends State<LoanPaymentPage> {
           ),
           const SizedBox(height: 10),
           AccountPicker(
-              selected: _wallet,
-              onPick: (pk) => setState(() => _wallet = pk)),
+              selected: _wallet, onPick: (pk) => setState(() => _wallet = pk)),
         ],
       ),
     );

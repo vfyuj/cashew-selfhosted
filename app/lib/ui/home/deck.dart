@@ -66,8 +66,7 @@ class _DeckScrollState extends State<DeckScroll>
   int get _last => widget.accounts.length - 1;
   double get _max => max(0, _last).toDouble();
   double get _f => _open.value.clamp(0, _max);
-  double get _cardHeight =>
-      (widget.size.width - side * 2) / UiShape.cardRatio;
+  double get _cardHeight => (widget.size.width - side * 2) / UiShape.cardRatio;
   double get _step => _cardHeight + gap - peek;
 
   @override
@@ -93,8 +92,8 @@ class _DeckScrollState extends State<DeckScroll>
     if (MediaQuery.disableAnimationsOf(context)) {
       _open.value = to;
     } else {
-      _open.animateWith(SpringSimulation(UiMotion.spring, _f, to, velocity,
-          snapToEnd: true));
+      _open.animateWith(
+          SpringSimulation(UiMotion.spring, _f, to, velocity, snapToEnd: true));
     }
   }
 
@@ -109,8 +108,8 @@ class _DeckScrollState extends State<DeckScroll>
     }
     final next = _f + dy / _step;
     if (next < 0) {
-      _scroll.jumpTo(min(
-          _scroll.offset - next * _step, _scroll.position.maxScrollExtent));
+      _scroll.jumpTo(
+          min(_scroll.offset - next * _step, _scroll.position.maxScrollExtent));
     }
     _open.value = next.clamp(0, _max);
   }
@@ -223,9 +222,9 @@ class _DeckScrollState extends State<DeckScroll>
     final tops = _tops(f);
     // What is below travels with the lowest card and leaves the screen as soon
     // as one card has unfolded.
-    final push = max(0.0,
-            widget.size.height - deckTop - (_tops(1)[0] + height + air)) *
-        _unit(f);
+    final push =
+        max(0.0, widget.size.height - deckTop - (_tops(1)[0] + height + air)) *
+            _unit(f);
 
     return SizedBox(
       height: tops[0] + height + air + push,
@@ -327,8 +326,8 @@ class AccountCard extends StatelessWidget {
           // name gives way to it.
           final big = min(1.0, (room - 48) / sumWidth);
           final small = min(.375, (room - 40) * .6 / sumWidth);
-          final nameRoom = mix(
-              max(40, room - 52 - sumWidth * small), room - 110, across);
+          final nameRoom =
+              mix(max(40, room - 52 - sumWidth * small), room - 110, across);
           final nameWidth = min(uiTextWidth(account.name, name) + 1, nameRoom);
           Widget faded(Widget child) => visible >= 1
               ? child
@@ -355,9 +354,7 @@ class AccountCard extends StatelessWidget {
                 top: mix(14, 84),
                 width: nameWidth,
                 child: faded(Text(account.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: name)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: name)),
               ),
             ],
           ]);

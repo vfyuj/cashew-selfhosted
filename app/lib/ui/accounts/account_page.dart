@@ -33,23 +33,8 @@ class AccountPage extends StatelessWidget {
   Widget _page(BuildContext context, TransactionWallet account) {
     final ledger = Ledger.of(context);
     final live = !ledger.archivedWallets.contains(walletPk);
-    final boxes = dayBoxes(
-      context,
-      ledger.recorded.where((t) => t.walletFk == walletPk),
-      onTap: (t) => UiGo.transaction(context, t),
-      currency: account.currency,
-      detail: (t) {
-        final pair = ledger.pairOf(t);
-        if (pair != null) {
-          final other = ledger.walletsByPk[pair.walletFk]?.name ?? '';
-          return t.amount < 0 ? '→ $other' : '← $other';
-        }
-        if (ledger.isLoanRecord(t)) return ledger.loanWord(t);
-        if (ledger.isCorrection(t)) return '';
-        final category = ledger.categoryOf(t)?.name ?? '';
-        return category == ledger.titleOf(t) ? '' : category;
-      },
-    );
+    final boxes = accountDays(
+        context, account, ledger.recorded.where((t) => t.walletFk == walletPk));
     return UiLayer(
       fills: true,
       dock: live && ledger.accounts.length > 1
@@ -61,16 +46,12 @@ class AccountPage extends StatelessWidget {
           CustomScrollView(slivers: [
             SliverPersistentHeader(
               pinned: true,
-              delegate: _CardHeader(
+              delegate: _CardHeader.of(
+                context,
                 account,
                 balance: ledger.money(ledger.balanceOf(walletPk),
                     currency: account.currency),
-                height: (min(box.maxWidth, 480) - 16) / UiShape.cardRatio,
-                star: !live
-                    ? null
-                    : walletPk != ledger.mainWalletPk
-                        ? false
-                        : true,
+                width: min(box.maxWidth, 480),
               ),
             ),
             if (boxes.isEmpty)
@@ -98,9 +79,64 @@ class AccountPage extends StatelessWidget {
   }
 }
 
+/// The days of one account, in its currency. Under a title stands where the
+/// money went, not the account again.
+List<Widget> accountDays(BuildContext context, TransactionWallet account,
+    Iterable<Transaction> transactions) {
+  final ledger = Ledger.of(context);
+  return dayBoxes(
+    context,
+    transactions,
+    onTap: (t) => UiGo.transaction(context, t),
+    currency: account.currency,
+    detail: (t) {
+      final pair = ledger.pairOf(t);
+      if (pair != null) {
+        final other = ledger.walletsByPk[pair.walletFk]?.name ?? '';
+        return t.amount < 0 ? '→ $other' : '← $other';
+      }
+      if (ledger.isLoanRecord(t)) return ledger.loanWord(t);
+      if (ledger.isCorrection(t)) return '';
+      final category = ledger.categoryOf(t)?.name ?? '';
+      return category == ledger.titleOf(t) ? '' : category;
+    },
+  );
+}
+
+/// The card as it stands at the top of an account, whole.
+class WholeCard extends StatelessWidget {
+  const WholeCard(this.account,
+      {super.key, required this.balance, required this.width});
+
+  final TransactionWallet account;
+  final String balance;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final header =
+        _CardHeader.of(context, account, balance: balance, width: width);
+    return SizedBox(
+        height: header.maxExtent, child: header.build(context, 0, false));
+  }
+}
+
 class _CardHeader extends SliverPersistentHeaderDelegate {
   const _CardHeader(this.account,
       {required this.balance, required this.height, required this.star});
+
+  factory _CardHeader.of(BuildContext context, TransactionWallet account,
+      {required String balance, required double width}) {
+    final ledger = Ledger.of(context);
+    return _CardHeader(
+      account,
+      balance: balance,
+      height: (width - 16) / UiShape.cardRatio,
+      star: ledger.archivedWallets.contains(account.walletPk)
+          ? null
+          : account.walletPk == ledger.mainWalletPk,
+    );
+  }
 
   static const low = 68.0, gap = 8.0;
 

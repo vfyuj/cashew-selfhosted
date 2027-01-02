@@ -137,4 +137,31 @@ void main() {
       }
     });
   }
+
+  testWidgets('on a wide screen the question stands beside the cards',
+      (tester) async {
+    await showUi(
+        tester,
+        EntryPage(
+            ask: (_) async => false,
+            signIn: (
+                    {required serverUrl,
+                    required email,
+                    required password}) async =>
+                ServerCallResult.ok,
+            done: () async {}),
+        size: wide);
+    await tester.enterText(find.byType(TextField), 'home.example');
+    await tester.tap(find.text('Продолжить'));
+    await tester.pumpAndSettle();
+    final field = tester.getRect(find.byType(TextField).first);
+    expect(field.left, greaterThan(wide.width - 460));
+    await shoot(tester, 'Вход', folder: 'wide');
+
+    // Typed text survives a window that becomes narrow.
+    await tester.enterText(find.byType(TextField).first, 'Анна');
+    tester.view.physicalSize = phone * tester.view.devicePixelRatio;
+    await tester.pumpAndSettle();
+    expect(find.text('Анна'), findsOneWidget);
+  });
 }

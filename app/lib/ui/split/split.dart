@@ -10,6 +10,7 @@ import 'package:cashew_selfhosted/ui/parts/field.dart';
 import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
+import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -116,8 +117,8 @@ class _SplitPageState extends State<SplitPage> {
     final answer = await askAmount(context,
         title: name, currency: Ledger.read(context).mainCurrency);
     if (answer == null || answer.$1 <= 0 || !mounted) return;
-    setState(() =>
-        _bill.items.add(BillItem(name, answer.$1, _people.keys.toSet())));
+    setState(
+        () => _bill.items.add(BillItem(name, answer.$1, _people.keys.toSet())));
   }
 
   Future<void> _record(Map<int, double> parts) async {
@@ -127,8 +128,7 @@ class _SplitPageState extends State<SplitPage> {
     final saved = await uiCommit(
       context,
       () => database.transaction(() async {
-        for (final MapEntry(key: person, value: name)
-            in _bill.others.entries) {
+        for (final MapEntry(key: person, value: name) in _bill.others.entries) {
           final sum = parts[person]!;
           if (sum <= 0) continue;
           await addLoan(
@@ -158,8 +158,10 @@ class _SplitPageState extends State<SplitPage> {
     if (!saved) return;
     Bill.draft = Bill();
     if (!mounted) return;
-    Navigator.pop(context);
-    UiGo.loans(uiShellKey.currentContext ?? context, lent: true);
+    final page = UiPlace.of(context) == UiPlace.page;
+    if (!page) uiClose(context);
+    UiGo.loans(page ? context : uiShellKey.currentContext ?? context,
+        lent: true);
   }
 
   @override
@@ -180,15 +182,13 @@ class _SplitPageState extends State<SplitPage> {
       dock: UiAction.dock(
           'ui-record-loans'.tr(args: [ledger.money(owed > 0 ? owed : 0)]),
           onTap: owed >= .005 ? () => _record(parts) : null),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: UiMasonry(
         children: [
           UiBox(title: 'ui-who-shares'.tr(), children: [
             Padding(
               padding: const EdgeInsets.only(top: 6, bottom: 8),
               child: Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final MapEntry(key: person, value: name)
-                    in people.entries)
+                for (final MapEntry(key: person, value: name) in people.entries)
                   Semantics(
                     label: person == 0
                         ? null
@@ -206,9 +206,7 @@ class _SplitPageState extends State<SplitPage> {
           ]),
           UiBox(
             title: 'ui-on-the-bill'.tr(),
-            trailing: _bill.items.isEmpty
-                ? null
-                : ledger.money(_bill.total),
+            trailing: _bill.items.isEmpty ? null : ledger.money(_bill.total),
             children: [
               for (final item in _bill.items) ...[
                 _line(item.name, ledger.money(item.amount),
@@ -223,15 +221,14 @@ class _SplitPageState extends State<SplitPage> {
                         label: '${item.name}: $name',
                         color: _color(person),
                         on: item.sharedBy.contains(person),
-                        onTap: () =>
-                            setState(() => _bill.toggle(item, person)),
+                        onTap: () => setState(() => _bill.toggle(item, person)),
                       ),
                   ]),
                 ),
               ],
               UiRow(
-                leading: const UiIconDisc(
-                    asset: 'pencil.png', color: UiColors.page),
+                leading:
+                    const UiIconDisc(asset: 'pencil.png', color: UiColors.page),
                 title: 'ui-add-item'.tr(),
                 onTap: _addItem,
               ),
@@ -240,8 +237,7 @@ class _SplitPageState extends State<SplitPage> {
           if (_bill.items.isNotEmpty)
             UiBox(title: 'ui-total'.tr(), children: [
               for (final MapEntry(key: person, value: name) in people.entries)
-                _line(
-                    person == 0 ? 'ui-pays-bill'.tr(args: [name]) : name,
+                _line(person == 0 ? 'ui-pays-bill'.tr(args: [name]) : name,
                     ledger.money(parts[person]!)),
             ]),
         ],

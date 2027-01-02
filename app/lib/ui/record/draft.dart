@@ -33,8 +33,8 @@ String uiCount(String key, int n) {
   final forms = key.tr().split('|');
   final form = switch (forms.length) {
     1 => forms[0],
-    2 => Intl.pluralLogic(n,
-        locale: uiLanguage, one: forms[0], other: forms[1]),
+    2 =>
+      Intl.pluralLogic(n, locale: uiLanguage, one: forms[0], other: forms[1]),
     _ => Intl.pluralLogic(n,
         locale: uiLanguage,
         one: forms[0],
@@ -185,8 +185,8 @@ class RecordDraft {
       isTransfer &&
       ledger.currencyOf(walletPk) != ledger.currencyOf(toWalletPk ?? walletPk);
 
-  String typedCurrency(Ledger ledger) => ledger
-      .currencyOf(isTransfer && typedInTarget ? toWalletPk! : walletPk);
+  String typedCurrency(Ledger ledger) =>
+      ledger.currencyOf(isTransfer && typedInTarget ? toWalletPk! : walletPk);
 
   /// People may still type cents where the app usually hides them.
   int inputDigits(Ledger ledger) {
@@ -195,8 +195,8 @@ class RecordDraft {
   }
 
   /// Units of the target currency for one unit of the source.
-  double usualRate(Ledger ledger) => ledger.convert(
-      1, ledger.currencyOf(walletPk), ledger.currencyOf(toWalletPk ?? walletPk));
+  double usualRate(Ledger ledger) => ledger.convert(1,
+      ledger.currencyOf(walletPk), ledger.currencyOf(toWalletPk ?? walletPk));
 
   /// What leaves the first account and what reaches the second.
   (double, double) sums(Ledger ledger) {
@@ -234,8 +234,8 @@ class RecordDraft {
     if (target == typedInTarget) return;
     final (out, into) = sums(ledger);
     typedInTarget = target;
-    input = CalculatorInput.of(target ? into : out,
-        decimals: inputDigits(ledger));
+    input =
+        CalculatorInput.of(target ? into : out, decimals: inputDigits(ledger));
   }
 
   /// Another pair of accounts has another rate.
@@ -402,7 +402,8 @@ class RecordDraft {
       }
       final main = rows.last;
       if (startsRepeating) {
-        final stored = await database.tryGetTransactionFromPk(main.transactionPk);
+        final stored =
+            await database.tryGetTransactionFromPk(main.transactionPk);
         await payDue(stored!, on: date);
       }
       // A transfer keeps its files with the side the money leaves.

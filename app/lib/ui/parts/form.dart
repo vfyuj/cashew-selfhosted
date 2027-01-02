@@ -5,6 +5,7 @@ import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/parts/field.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
+import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -19,28 +20,31 @@ class UiDraftGuard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Future<void> back() async {
-      if (changed) {
-        final stay = await askUi(
-          context,
-          title: 'ui-drop-question'.tr(),
-          message: 'ui-drop-about'.tr(),
-          confirm: 'ui-go-back'.tr(),
-          alternative: 'ui-dont-save'.tr(),
-        );
-        if (stay != false || !context.mounted) return;
-      }
-      Navigator.pop(context);
+      if (changed && await askToDrop(context) != false) return;
+      if (context.mounted) Navigator.pop(context);
     }
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) back();
-      },
-      child: builder(context, back),
+    return UiUnsaved(
+      changed: () => changed,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) back();
+        },
+        child: builder(context, back),
+      ),
     );
   }
 }
+
+/// False is the only answer that lets what was typed go.
+Future<bool?> askToDrop(BuildContext context) => askUi(
+      context,
+      title: 'ui-drop-question'.tr(),
+      message: 'ui-drop-about'.tr(),
+      confirm: 'ui-go-back'.tr(),
+      alternative: 'ui-dont-save'.tr(),
+    );
 
 /// The white circle with a picture that can be changed.
 class IconSeal extends StatelessWidget {
@@ -80,8 +84,10 @@ class IconSeal extends StatelessWidget {
 /// Builds from what [find] gives. Once that is gone, deleted here or by somebody
 /// else, the screen closes by itself.
 class WhileExists<T extends Object> extends StatefulWidget {
-  const WhileExists({super.key, required this.find, required this.builder});
+  const WhileExists(
+      {super.key, required this.find, required this.builder, this.onGone});
 
+  final VoidCallback? onGone;
   final T? Function(Ledger) find;
   final Widget Function(BuildContext, T) builder;
 
@@ -93,13 +99,6 @@ class _WhileExistsState<T extends Object> extends State<WhileExists<T>> {
   T? _last;
   bool _leaving = false;
 
-  void _leave() {
-    final route = ModalRoute.of(context);
-    if (route == null || !route.isActive) return;
-    final navigator = Navigator.of(context);
-    route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
-  }
-
   @override
   Widget build(BuildContext context) {
     final now = widget.find(Ledger.of(context));
@@ -108,7 +107,11 @@ class _WhileExistsState<T extends Object> extends State<WhileExists<T>> {
     } else if (!_leaving) {
       _leaving = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _leave();
+        if (!mounted) return;
+        // A page of a wide window gives way to its section.
+        UiPlace.of(context) == UiPlace.page
+            ? widget.onGone?.call()
+            : uiClose(context);
       });
     }
     return _last == null
@@ -195,8 +198,8 @@ class SumCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               IconSeal(
-                  picture: UiPicture(
-                      asset: icon.asset, emoji: icon.emoji, size: 56),
+                  picture:
+                      UiPicture(asset: icon.asset, emoji: icon.emoji, size: 56),
                   onTap: () => _pickIcon(context)),
             ]),
             const SizedBox(height: 12),

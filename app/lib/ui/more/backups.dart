@@ -1,3 +1,5 @@
+import 'package:cashew_selfhosted/ui/parts/wide.dart';
+import 'package:cashew_selfhosted/ui/shell.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -249,6 +251,12 @@ class _BackupsPageState extends State<BackupsPage> {
                 title: 'ui-load-cashew'.tr(),
                 enabled: free,
                 onTap: () => _run('ui-reading-copy', _fromCashew)),
+          // Pairing columns needs a wide screen.
+          if (UiPlace.of(context) != UiPlace.phone)
+            UiRow(
+                title: 'ui-load-csv'.tr(),
+                enabled: free,
+                onTap: () => UiGo.csv(context)),
           UiRow(
               title: 'ui-download-csv'.tr(),
               enabled: free,
