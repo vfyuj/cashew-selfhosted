@@ -36,20 +36,22 @@ void main() {
     globals.sharedPreferences = await SharedPreferences.getInstance();
   });
 
-  test('46 to 48 creates the fork-owned envelopes table, with its account',
+  test('46 to 49 creates the fork-owned tables, usable at once',
       () async {
     final connection = await verifier.startAt(46);
     final db = FinanceDatabase(connection);
     globals.database = db;
     addTearDown(db.close);
 
-    await migrateAndValidateIgnoringClockSkew(verifier, db, 48);
+    await migrateAndValidateIgnoringClockSkew(verifier, db, 49);
 
     // Not just present in the schema -- actually usable, which is what the
     // envelopes screen needs on the very first launch after an upgrade or a
     // restored backup.
     expect(await db.getAllCategoryEnvelopes(), isEmpty);
     expect(await db.getArchivedCategories(), isEmpty);
+    expect(await db.select(db.attachments).get(), isEmpty);
+    expect(await db.select(db.archivedWallets).get(), isEmpty);
   });
 
   test('a run that straddles a second boundary still validates', () async {
@@ -65,7 +67,7 @@ void main() {
 
     await Future.delayed(const Duration(milliseconds: 1100));
 
-    await migrateAndValidateIgnoringClockSkew(verifier, db, 48);
+    await migrateAndValidateIgnoringClockSkew(verifier, db, 49);
   });
 
   test('the tolerance forgives the clock and nothing else', () {
@@ -209,7 +211,7 @@ void main() {
     final db = FinanceDatabase(connection);
     globals.database = db;
     addTearDown(db.close);
-    await migrateAndValidateIgnoringClockSkew(verifier, db, 48);
+    await migrateAndValidateIgnoringClockSkew(verifier, db, 49);
 
     await db.createOrUpdateCategory(TransactionCategory(
       categoryPk: 'cat-groceries',
@@ -275,7 +277,7 @@ void main() {
     final db = FinanceDatabase(connection);
     globals.database = db;
     addTearDown(db.close);
-    await migrateAndValidateIgnoringClockSkew(verifier, db, 48);
+    await migrateAndValidateIgnoringClockSkew(verifier, db, 49);
 
     Future<TransactionCategory> category(String pk,
         {String? mainCategoryPk}) async {
@@ -339,7 +341,7 @@ void main() {
     final db = FinanceDatabase(connection);
     globals.database = db;
     addTearDown(db.close);
-    await migrateAndValidateIgnoringClockSkew(verifier, db, 48);
+    await migrateAndValidateIgnoringClockSkew(verifier, db, 49);
 
     await db.createOrUpdateCategory(TransactionCategory(
       categoryPk: 'cat-groceries',

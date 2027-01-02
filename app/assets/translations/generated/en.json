@@ -24,6 +24,7 @@
   "backup-links": "Links to missing records will be cleared ({})",
   "backup-categories": "Missing categories will get temporary names ({})",
   "backup-limits": "Limits without a budget will be skipped ({})",
+  "backup-plans": "Plans for deleted categories will be skipped ({})",
   "backup-reassigned": "Records assigned to the selected account ({})",
   "backup-manage": "Manage backups",
   "backup-download": "Download",

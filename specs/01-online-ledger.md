@@ -17,7 +17,7 @@ Device configuration, session state, translation overrides and an unresolved req
 | Checking | Show progress while connecting. Keep the finance navigator unmounted. |
 | Login | Offer server setup or sign-in, with retry on an unreachable server. |
 | Ready | Display the confirmed household and the signed-in person's profile. Submit writes through the [command protocol](04-stage-2-instant-sync.md). |
-| Offline | Block financial screens after detecting the failed connection. Offer retry and logout. A socket disconnect alone can be covered by HTTP refresh. |
+| Offline | Before the first snapshot show an error page with retry and logout. Later report the failure over the open screen, refuse writes and keep retrying. A socket disconnect alone can be covered by HTTP refresh. |
 | Unknown write outcome | Keep the opaque request ID. Reconnect, check the command result and reload the snapshot. Show whether the server confirmed it. If confirmation is absent, review transactions before repeating it. |
 | Conflict | Reject a stale change. Reload and review current data before editing again. No automatic merge. |
 | Migration required | Stop initialization and direct the operator to [reconcile previous data](10-backups-and-recovery.md#initial-migration). |

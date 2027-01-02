@@ -17,7 +17,7 @@ Break one of these and it usually fails silently. One line each; the reasoning i
 - **`is_admin` is a role; dataset membership is what data you see.** Independent axes — never use one as a proxy for the other. `docs/server/auth.md`
 - **Ledger archives cover the instance.** Portable backups belong to the user. Attachments belong to the dataset. See [backups and recovery](specs/10-backups-and-recovery.md).
 - **Personal preferences use `/me/preferences`.** The server versions each field per user and dataset. Only allowlisted settings may be imported.
-- **Export Drift v48 and support v46–48 in the app.** Multi-source migration requires v48. Update the server schema and migration tests alongside any projection changes.
+- **Export Drift v49 and support v46–49 in the app.** Multi-source migration takes v48 and v49. A file without the `attachments` table has notes: they become titles on the way in (`app/lib/database/titles.dart`, kept identical to the server's copy). Update the server schema and migration tests alongside any projection changes.
 - **An envelope's income/expense comes from `Categories.income`, never from the envelope row.** Storing a second copy is what the previous implementation spent its life reconciling. `docs/app/envelopes.md`
 
 ## Checks
@@ -37,8 +37,8 @@ cd server && dart analyze && dart test
 
 ```bash
 # Upstream's tables still identical? Empty output = yes. (The sed drops the
-# fork's own CategoryEnvelopes and ArchivedCategories tables; every other difference is a finding.)
-diff <(sed -E '/^@DataClassName..(CategoryEnvelope|ArchivedCategory)../,/^}/d' app/lib/database/tables.dart | grep -E "^class [A-Za-z]+ extends Table|^  [A-Za-z]+Column") <(grep -E "^class [A-Za-z]+ extends Table|^  [A-Za-z]+Column" upstream/budget/lib/database/tables.dart)
+# fork's own tables; every difference but the longer transaction name is a finding.)
+diff <(sed -E '/^@DataClassName..(CategoryEnvelope|ArchivedCategory|Attachment|ArchivedWallet)../,/^}/d' app/lib/database/tables.dart | grep -E "^class [A-Za-z]+ extends Table|^  [A-Za-z]+Column") <(grep -E "^class [A-Za-z]+ extends Table|^  [A-Za-z]+Column" upstream/budget/lib/database/tables.dart)
 
 # Still de-Googled? The only expected hit is `flutter_displaymode` -- "dis-play-mode"
 # matches `play`. Any other match, and especially a `google*`/`firebase*` package
@@ -95,7 +95,7 @@ The owner has time to test and wants to do it themselves — **do not spend agen
 
 ## Upstream database compatibility
 
-An original-Cashew backup should stay importable for as long as reasonably possible. Upstream's tables are unchanged, column for column, and must stay that way; the fork owns two tables of its own (`CategoryEnvelopes` and `ArchivedCategories`), which an upstream backup simply doesn't have. Adding a table is the cheap kind of divergence, changing an existing one is not. *Incidental* drift is what to avoid.
+An original-Cashew backup should stay importable for as long as reasonably possible. Upstream's tables are unchanged, column for column, and must stay that way; the fork owns four tables of its own (`CategoryEnvelopes`, `ArchivedCategories`, `Attachments`, `ArchivedWallets`), which an upstream backup simply doesn't have. Adding a table is the cheap kind of divergence, changing an existing one is not. *Incidental* drift is what to avoid.
 
 Mechanics, the dead-column convention, and why the diff pattern is narrowed: `docs/app/database.md`.
 

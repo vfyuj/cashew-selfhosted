@@ -4,7 +4,7 @@ Choose the recovery path by what needs to survive. A household file can restore 
 
 | Goal | Input | Destination |
 |---|---|---|
-| Restore one household from one known copy | Cashew SQLite schema 46–48, usually `.sql` or `.sqlite` | A confirmed command on the current ledger |
+| Restore one household from one known copy | Cashew SQLite schema 46–49, usually `.sql` or `.sqlite` | A confirmed command on the current ledger |
 | Bring old devices onto the online service | Original v48 exports, membership and previous server feed | An uninitialized dataset on a reviewed server copy |
 | Recover an installation | Instance archive and optionally a newer, continuous command journal | A new data directory |
 
@@ -18,7 +18,7 @@ Choose the recovery path by what needs to survive. A household file can restore 
 
 ## Contents and storage
 
-Every app export and stored copy starts with a fresh authenticated server snapshot. The [portable writer](../app/lib/struct/ledgerBackup.dart) creates a separate v48 database with the ten household tables and the caller's allowlisted display preferences in settings row zero. It excludes other profiles, login credentials, the command journal, exchange rates and attachment bytes. Links to receipts remain in transaction notes. Treat the file as sensitive.
+Every app export and stored copy starts with a fresh authenticated server snapshot. The [portable writer](../app/lib/struct/ledgerBackup.dart) creates a separate v49 database with the ten household tables and the caller's allowlisted display preferences in settings row zero. It excludes other profiles, login credentials, the command journal, exchange rates and attachment bytes. Links to receipts remain in transaction notes. Treat the file as sensitive.
 
 The app stores dated `.sqlite` copies under the caller's `backup/<userId>/` folder via `/backup`. Two members share the transactions but manage their own files; there is no alternate backup destination.
 
@@ -71,7 +71,7 @@ A writable server with `LEDGER_BACKUP_DIR` configured takes an archive at startu
 
 ## Acceptance
 
-- [x] [Legacy tests](../app/test/legacy_backup_test.dart) read generated schema 46, 47 and 48 files, preserve the source, check ambiguous wallet selection and detached limits, and reject incomplete or newer schemas.
+- [x] [Legacy tests](../app/test/legacy_backup_test.dart) read generated schema 46 to 49 files, preserve the source, check ambiguous wallet selection and detached limits, and reject incomplete or newer schemas.
 - [x] [Integration tests](../app/test/online_session_test.dart) cover server storage, independent user lists, restoration, safety copies, a stale preview, rejected commands, link repairs and automatic backup intervals.
 - [x] [Migration tests](../server/test/ledger_test.dart) cover conflicting inputs, explicit deletion, isolated settings and idempotency. [Archive tests](../server/test/archive_test.dart) cover attachments, manifest failure, an occupied destination and journal replay.
 - [ ] Verify representative historical copies with their owners, including the reported file that reached confirmation and then showed “Error Saving”. Synthetic fixtures do not identify that file's exact cause.

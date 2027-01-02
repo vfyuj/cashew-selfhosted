@@ -342,7 +342,9 @@ class InvalidLoginException implements Exception {}
 /// Shared by [selfHostedLogin] and [selfHostedSetup] so the session, the
 /// settings writes and the profile cache can never drift apart.
 Future<void> _adoptSessionResponse(
-    String url, String email, Map<String, dynamic> body) async {
+    String url, String login, Map<String, dynamic> body) async {
+  // People may sign in with a name. Everything stored goes by the email.
+  final email = (body['user'] as Map?)?['email'] as String? ?? login;
   selfHostedSession = SelfHostedSession(
     serverUrl: url,
     email: email,
@@ -656,6 +658,15 @@ class SelfHostedClient {
         return response.bodyBytes;
       });
 
+  Future<void> deleteAttachmentFile(String filename) =>
+      _withRefreshRetry(() async {
+        final response = await _httpClient
+            .delete(Uri.parse('${session.serverUrl}/attachments/$filename'),
+                headers: _authHeader)
+            .timeout(const Duration(seconds: 20));
+        _throwIfUnauthenticated(response);
+      });
+
   String attachmentUrl(String filename) =>
       '${session.serverUrl}/attachments/$filename';
 
@@ -844,6 +855,10 @@ Future<String> uploadAttachmentBytes(String filename, List<int> bytes) async {
   if (client == null) throw SelfHostedSignedOutException();
   return await client.putAttachmentFile(filename, bytes);
 }
+
+/// Asks the server to drop a stored file. It refuses while something uses it.
+Future<void> deleteAttachmentFile(String filename) async =>
+    _currentClient()?.deleteAttachmentFile(filename);
 
 /// Fetches a previously uploaded attachment, or null when signed out.
 Future<List<int>?> downloadAttachmentBytes(String filename) async {

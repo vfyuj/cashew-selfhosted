@@ -17,7 +17,7 @@ Cashew Selfhosted is a GPL-3.0 fork of Cashew for a family running its own serve
 |---|---|
 | Dart Shelf server and SQLite, schema 7 | Authenticate requests, validate and commit commands, calculate wallet balances, run schedules and store profiles |
 | Flutter Web / PWA and Android APK | Show a volatile Drift view, collect edits, filter rows and calculate reports |
-| Cashew SQLite format | Write schema 48 and read compatible device copies from schemas 46–48 in the app. The multi-source migration tool requires v48 |
+| Cashew SQLite format | Write schema 49 and read compatible device copies from schemas 46–49 in the app. The multi-source migration tool takes v48 and v49 |
 | Deployment | One Dart process per data directory. The container serves the Web build and API from one origin. Use HTTPS and WebSocket forwarding for remote access |
 
 The two schema numbers have separate meanings. Upgrading server tables alone cannot recover changes that stayed on an older phone. **Collect all old exports before replacing the clients.** Follow the [cutover guide](../docs/server/ledger.md#moving-an-existing-household) on a copy first.

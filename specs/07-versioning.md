@@ -11,7 +11,7 @@ A single release name can cover several local builds. Web and API ship together,
 | Surface | Example | Meaning |
 |---|---|---|
 | Sidebar | `v2.0.0` | Release name only |
-| About | `v2.0.0+76, db-v48` | App release, build and Drift file format |
+| About | `v2.0.0+76, db-v49` | App release, build and Drift file format |
 | `GET /health` | `{"status":"ok","version":"2.0.0"}` | Web release read from the served build at startup. Omitted for API-only operation. |
 | SQLite `PRAGMA user_version` on the server | `7` | Server schema migration level, independent of the Cashew file format |
 

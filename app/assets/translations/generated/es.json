@@ -26,6 +26,7 @@
   "backup-links": "Se quitarán los enlaces a registros ausentes ({})",
   "backup-categories": "Las categorías ausentes recibirán nombres provisionales ({})",
   "backup-limits": "Se omitirán los límites sin presupuesto ({})",
+  "backup-plans": "Se omitirán los planes de categorías eliminadas ({})",
   "backup-reassigned": "Registros asignados a la cuenta elegida ({})",
   "backup-manage": "Gestionar copias",
   "backup-download": "Descargar",

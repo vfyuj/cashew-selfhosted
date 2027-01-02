@@ -26,6 +26,7 @@
   "backup-links": "将清除指向缺失记录的关联（{}）",
   "backup-categories": "缺失的分类将使用临时名称（{}）",
   "backup-limits": "将跳过没有预算的限额（{}）",
+  "backup-plans": "已删除类别的计划将被跳过（{}）",
   "backup-reassigned": "分配到所选账户的记录（{}）",
   "backup-manage": "管理备份",
   "backup-download": "下载",

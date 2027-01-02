@@ -112,7 +112,10 @@ class _InitializeAppState extends State<InitializeApp> {
     return ValueListenableBuilder<ConnectionStateLedger>(
       valueListenable: ledgerState,
       builder: (context, state, _) {
-        if (state == ConnectionStateLedger.ready) return App();
+        // A connection lost later is reported over the open screen, which may
+        // hold a half-written form.
+        if (state == ConnectionStateLedger.ready || ledgerKeepsScreen)
+          return App();
         final message = switch (state) {
           ConnectionStateLedger.unknown => "ledger-unknown".tr(),
           ConnectionStateLedger.conflict => "ledger-conflict".tr(),
@@ -197,6 +200,22 @@ class App extends StatelessWidget {
             ),
             GlobalLoadingIndeterminate(key: loadingIndeterminateKey),
             GlobalLoadingProgress(key: loadingProgressKey),
+            ValueListenableBuilder(
+              valueListenable: ledgerState,
+              builder: (context, _, __) => !ledgerKeepsScreen
+                  ? const SizedBox.shrink()
+                  : SafeArea(
+                      child: MaterialBanner(
+                        content: Text("server-unreachable-description".tr()),
+                        actions: [
+                          TextButton(
+                            onPressed: runLiveSyncCycle,
+                            child: Text("try-again".tr()),
+                          )
+                        ],
+                      ),
+                    ),
+            ),
             ValueListenableBuilder<bool?>(
               valueListenable: recoveredCommand,
               builder: (context, saved, _) => saved == null

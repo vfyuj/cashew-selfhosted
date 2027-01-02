@@ -49,6 +49,40 @@ class RestoreRejected implements Exception {
   RestoreRejected(this.code);
 }
 
+/// Why a write did not go through. Nothing of it is in the local view either,
+/// so the screen it came from can stay open and try again.
+sealed class WriteFailure implements Exception {}
+
+/// The connection was already gone, so nothing was sent.
+class WriteNotSent extends WriteFailure {}
+
+/// The answer never came. [saved] completes once the server is back and can
+/// say whether it has the write.
+class WriteLost extends WriteFailure {
+  final Future<bool> saved;
+  WriteLost(this.saved);
+}
+
+/// The server looked at the write and would not take it.
+class WriteRefused extends WriteFailure {
+  final String code;
+  WriteRefused(this.code);
+}
+
+/// Somebody else changed the same rows first. [rows] holds them as they are
+/// now: table, id and row, which is null for a deleted one.
+class WriteConflict extends WriteFailure {
+  final List<Json> rows;
+  WriteConflict(this.rows);
+}
+
+/// True while a lost connection should only be reported over the open screen.
+bool get ledgerKeepsScreen =>
+    _active != null &&
+    !_active!.initializing &&
+    const {ConnectionStateLedger.offline, ConnectionStateLedger.unknown}
+        .contains(ledgerState.value);
+
 Future<void> connectLedger() async {
   final session = selfHostedSession;
   final previous = _active;
@@ -151,6 +185,8 @@ class _LedgerSession {
   int revision = -1;
   String rateVersion = '';
   bool? recovered;
+  Completer<bool>? lost;
+  int failures = 0;
   Timer? timer;
   WebSocketChannel? socket;
   bool refreshing = false, pending = false, initializing = true;
@@ -198,17 +234,24 @@ class _LedgerSession {
 
   Future<void> dispose() async {
     stop();
+    lost?.complete(false);
+    lost = null;
     await db.close();
   }
 
   void fail(ConnectionStateLedger error) {
     if (!current) return;
     stop();
+    failures++;
     ledgerState.value = error;
+    // Keep asking, so an open screen comes back to life by itself.
+    start();
   }
 
   void start() {
-    if (!current || ledgerState.value != ConnectionStateLedger.ready) return;
+    if (!current ||
+        ledgerState.value != ConnectionStateLedger.ready && !ledgerKeepsScreen)
+      return;
     timer ??= Timer.periodic(const Duration(seconds: 5), (_) {
       refresh();
       _listen();
@@ -217,7 +260,10 @@ class _LedgerSession {
   }
 
   void _listen() {
-    if (socket != null || !current || timer == null) return;
+    if (socket != null ||
+        !current ||
+        timer == null ||
+        ledgerState.value != ConnectionStateLedger.ready) return;
     try {
       final channel = WebSocketChannel.connect(Uri.parse(
           '${session.serverUrl.replaceFirst(RegExp("^http"), "ws")}/sync-stream'));
@@ -261,6 +307,10 @@ class _LedgerSession {
     }
     // A household snapshot is megabytes of JSON, long enough to drop frames.
     // Ordinary replies are smaller than the cost of starting an isolate.
+    // A server that only allows reading answers 503 and means it. Any other
+    // 5xx, a proxy's included, says nothing about what happened to the request.
+    if (response.statusCode >= 500 && !response.body.contains('"read_only"'))
+      throw StateError('server error');
     final bytes = response.bodyBytes;
     final result =
         bytes.length < 50000 ? _decode(bytes) : await compute(_decode, bytes);
@@ -273,11 +323,18 @@ class _LedgerSession {
           result['error'] != 'migration_required') {
         throw RestoreRejected(result['error'] as String);
       }
+      // Asked and answered: the write is not there, and the screen may say why.
+      if (body != null && result['error'] != 'migration_required') {
+        if (response.statusCode == 409 && !patch) {
+          throw WriteConflict([
+            for (final row in result['rows'] as List? ?? const []) Json.from(row)
+          ]);
+        }
+        throw WriteRefused(result['error'] as String);
+      }
       fail(result['error'] == 'migration_required'
           ? ConnectionStateLedger.migration
-          : response.statusCode == 409
-              ? ConnectionStateLedger.conflict
-              : ConnectionStateLedger.invalid);
+          : ConnectionStateLedger.invalid);
       throw StateError('request rejected');
     }
     return result;
@@ -305,7 +362,7 @@ class _LedgerSession {
       {Json? automation, bool restoring = false}) async {
     guard();
     if (!initializing && ledgerState.value != ConnectionStateLedger.ready)
-      throw StateError('offline');
+      throw WriteNotSent();
     final id = uuid.v4();
     final base = revision;
     try {
@@ -320,24 +377,32 @@ class _LedgerSession {
       }
       final result = await request('/ledger/commands',
           body: command, restoring: restoring);
-      if (result['revision'] != base + 1)
-        throw StateError('unexpected revision');
+      final version = result['revision'] as int;
+      if (version <= base) throw StateError('unexpected revision');
       _balances(result);
-      revision = base + 1;
+      if (version == base + 1) {
+        revision = version;
+      } else {
+        // Other edits went in between. Keep the old revision, so the next
+        // refresh brings them together with this one.
+        pending = true;
+      }
       await sharedPreferences.remove(_pendingKey);
     } on RestoreRejected {
       await sharedPreferences.remove(_pendingKey);
       rethrow;
+    } on WriteFailure catch (error) {
+      await sharedPreferences.remove(_pendingKey);
+      if (error is WriteConflict) pending = true;
+      rethrow;
     } catch (_) {
-      if (current &&
-          [ConnectionStateLedger.conflict, ConnectionStateLedger.invalid]
-              .contains(ledgerState.value)) {
-        await sharedPreferences.remove(_pendingKey);
-      }
       if (current &&
           [ConnectionStateLedger.checking, ConnectionStateLedger.ready]
               .contains(ledgerState.value)) {
+        final answer = initializing || restoring ? null : Completer<bool>();
+        lost = answer;
         fail(ConnectionStateLedger.unknown);
+        if (answer != null) throw WriteLost(answer.future);
       }
       rethrow;
     }
@@ -351,14 +416,26 @@ class _LedgerSession {
       try {
         if (automationKeys.contains(key)) {
           await _publish([], automation: {key: copy});
-        } else {
-          final profile = await request('/me/preferences', patch: true, body: {
-            'values': {key: copy},
-            'versions': {key: versions[key] ?? 0}
-          });
-          versions[key] = profile['versions'][key] as int;
+          return current;
         }
+        Future<Json> save() => request('/me/preferences', patch: true, body: {
+              'values': {key: copy},
+              'versions': {key: versions[key] ?? 0}
+            });
+        Json profile;
+        try {
+          profile = await save();
+        } on WriteRefused catch (error) {
+          if (error.code != 'conflict') return false;
+          // Changed on this person's other device. What they chose last wins.
+          final latest = await request('/me/preferences');
+          versions[key] = latest['versions'][key] as int? ?? 0;
+          profile = await save();
+        }
+        versions[key] = profile['versions'][key] as int;
         return current;
+      } on WriteFailure {
+        return false;
       } catch (_) {
         _networkError();
         return false;
@@ -373,13 +450,19 @@ class _LedgerSession {
         (body['balances'] as Json).map((k, v) => MapEntry(k, double.parse(v)));
   }
 
-  Future<void> refresh() async {
+  /// A write fails or finishes inside Drift's transaction zone, and a refresh
+  /// started from there would try to use that closed transaction.
+  final _zone = Zone.current;
+  Future<void> refresh() => _zone.run(_refresh);
+
+  Future<void> _refresh() async {
     if (!current) return;
     if (refreshing || writing > 0) {
       pending = true;
       return;
     }
     refreshing = true;
+    final failuresBefore = failures;
     try {
       await selfHostedRefreshIfNeeded();
       final unresolved = sharedPreferences.getString(_pendingKey);
@@ -389,6 +472,10 @@ class _LedgerSession {
         recovered = status['revision'] != null;
         await sharedPreferences.remove(_pendingKey);
       }
+      final answer = lost;
+      final saved = answer == null || unresolved == null
+          ? false
+          : (await request('/ledger/commands/$unresolved'))['revision'] != null;
       final requested = revision;
       final result =
           await request('/ledger?since=$requested&rateVersion=$rateVersion');
@@ -515,6 +602,17 @@ class _LedgerSession {
         recoveredCommand.value = recovered;
         ledgerState.value = ConnectionStateLedger.ready;
         start();
+      } else if (ledgerKeepsScreen && failures == failuresBefore) {
+        // An answer from before the failure proves nothing about now.
+        stop();
+        ledgerState.value = ConnectionStateLedger.ready;
+        start();
+      }
+      if (answer != null) {
+        // Only now: whoever waits for this may write again at once.
+        lost = null;
+        await sharedPreferences.remove(_pendingKey);
+        answer.complete(saved);
       }
     } on _ObsoleteSnapshot {
       pending = true;

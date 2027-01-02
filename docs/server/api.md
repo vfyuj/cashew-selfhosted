@@ -17,7 +17,7 @@ deliberate, not drift; see [storage.md](storage.md).
 | `GET /sync-stream` | first message | dataset or user | Wake-up for a household commit or a personal preference change. |
 | `GET /auth/setup-state` | none | — | `{"needsSetup": <instance has zero users>}`. |
 | `POST /auth/setup` | none | — | Creates the first account, which becomes administrator. `409` once any account exists. Rate-limited. |
-| `POST /auth/login` | none | — | `{email, password}` → session. `401` on bad credentials. Rate-limited. |
+| `POST /auth/login` | none | — | `{email, password}` → session. `email` may also be a name, as long as one account has it; `409` if several do. `401` on bad credentials. Rate-limited. |
 | `POST /auth/refresh` | token in body | — | `{sessionToken}` → `{sessionToken, expiresAt}`, sliding expiry. `401` if expired. |
 | `POST /auth/logout` | token in body | — | `{sessionToken}` → `200`. Always `200`, even for an unknown token. |
 | `GET /auth/me` | session | user | The caller's own account JSON. |
@@ -38,7 +38,7 @@ deliberate, not drift; see [storage.md](storage.md).
 | `GET /attachments/list` | session | dataset | `[{filename, modifiedTime, size}]`. |
 | `PUT /attachments/<filename>` | session | dataset | Uploads a receipt photo or picked file. |
 | `GET /attachments/<filename>` | session | dataset | Downloads it. `404` if absent. |
-| `DELETE /attachments/<filename>` | session | dataset | Removes it. |
+| `DELETE /attachments/<filename>` | session | dataset | Removes it. `409` while a transaction, or a recently deleted one, still has it. |
 | `GET /rates` | session | **instance** | `{rates, overrides, fetchedAt}`, USD-based. `503` if the server has never managed to fetch. See [rates.md](rates.md). |
 | `PUT /rates/overrides/<currency>` | admin | instance | `{rate: <positive number>}`. `400` on zero, negative or non-numeric. |
 | `DELETE /rates/overrides/<currency>` | admin | instance | Falls that currency back to the fetched value. |

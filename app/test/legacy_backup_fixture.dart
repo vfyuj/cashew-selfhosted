@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'generated_migrations/schema_v46.dart';
 import 'generated_migrations/schema_v47.dart';
 import 'generated_migrations/schema_v48.dart';
+import 'generated_migrations/schema_v49.dart';
 
 /// Construct a previous installation's SQLite file without the online exporter.
 Future<Uint8List> legacyBackup(int version,
@@ -13,6 +14,7 @@ Future<Uint8List> legacyBackup(int version,
       46 => DatabaseAtV46(executor),
       47 => DatabaseAtV47(executor),
       48 => DatabaseAtV48(executor),
+      49 => DatabaseAtV49(executor),
       _ => throw ArgumentError.value(version),
     };
     try {

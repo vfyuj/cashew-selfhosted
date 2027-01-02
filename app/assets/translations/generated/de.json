@@ -26,6 +26,7 @@
   "backup-links": "Verweise auf fehlende Einträge werden entfernt ({})",
   "backup-categories": "Fehlende Kategorien erhalten vorläufige Namen ({})",
   "backup-limits": "Limits ohne Budget werden übersprungen ({})",
+  "backup-plans": "Pläne gelöschter Kategorien werden übersprungen ({})",
   "backup-reassigned": "Dem gewählten Konto zugewiesene Einträge ({})",
   "backup-manage": "Sicherungen verwalten",
   "backup-download": "Herunterladen",

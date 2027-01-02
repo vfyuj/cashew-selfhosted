@@ -79,6 +79,10 @@ final syncedViewSettingKeys = <String>{
   'walletFilter3',
   'walletFilter4',
   'walletOrder',
+  'mainWalletPlace',
+  'currencyDecimals',
+  'homeBlocks',
+  'homeBlocksWide',
   for (final section in profileSections) ...[
     'show$section',
     'show${section}FullScreen'

@@ -138,6 +138,8 @@ class _LedgerBackupSectionState extends State<LedgerBackupSection> {
         'backup-categories'.tr(args: ['${repairs.recoveredCategories}']),
       if (repairs.orphanLimits > 0)
         'backup-limits'.tr(args: ['${repairs.orphanLimits}']),
+      if (repairs.orphanPlans > 0)
+        'backup-plans'.tr(args: ['${repairs.orphanPlans}']),
       if (repairs.reassignedWallets > 0)
         'backup-reassigned'.tr(args: ['${repairs.reassignedWallets}']),
       '',

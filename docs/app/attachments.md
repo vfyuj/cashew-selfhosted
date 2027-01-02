@@ -1,5 +1,9 @@
 # Transaction attachments
 
+> **Changing in 3.0.** Attachments are rows of their own since file format v49 (`setAttachments` and
+> `deleteUnusedFiles` in `struct/ledgerActions.dart`). The form described below still writes links into
+> the note and is replaced with the redesign.
+
 Files: `app/lib/struct/uploadAttachment.dart` (pick/upload/download),
 `app/lib/struct/selfHostedClient.dart` (authenticated HTTP and URL recognition),
 `app/lib/pages/addTransactionPage.dart` (note links and preview),

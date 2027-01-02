@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import '../database/onlineProjection.dart';
 import '../database/tables.dart';
+import '../database/titles.dart';
 import 'databaseGlobal.dart';
 import 'liveSyncClient.dart';
 import 'perUserViewSettings.dart';
@@ -83,6 +84,7 @@ Future<Json> readBackup(Uint8List bytes) async {
     throw const FormatException('SQLite required');
   }
   final version = ByteData.sublistView(bytes).getUint32(60);
+  bool oldTitles = false;
   if (version < 46 || version > schemaVersionGlobal) {
     throw FormatException('schema version', version);
   }
@@ -99,6 +101,7 @@ Future<Json> readBackup(Uint8List bytes) async {
               "SELECT name FROM sqlite_master WHERE type='table'", []))
           .map((row) => row['name'])
           .toSet();
+      oldTitles = !tables.contains('attachments');
       for (final entry in ledgerTables.entries) {
         final name = entry.key;
         if (!tables.contains(name)) {
@@ -162,6 +165,11 @@ Future<Json> readBackup(Uint8List bytes) async {
       await executor.close();
     }
   });
+  if (oldTitles) {
+    result['attachments'] = convertTitles(
+        (result['transactions'] as List).cast<Json>(),
+        [for (final w in result['wallets'] as List) w['name'] as String]);
+  }
   return result;
 }
 
@@ -174,6 +182,7 @@ class BackupRepairs {
   int clearedLinks = 0;
   int recoveredCategories = 0;
   int orphanLimits = 0;
+  int orphanPlans = 0;
   int reassignedWallets = 0;
 
   Future<bool> prepare(
@@ -210,6 +219,16 @@ class BackupRepairs {
       orphanLimits++;
       return true;
     });
+    // A plan for a category nothing else remembers says nothing either.
+    final used = {
+      ...categories,
+      for (final row in rows('transactions')) row['category_fk']
+    };
+    rows('category_envelopes').removeWhere((plan) {
+      if (used.contains(plan['category_fk'])) return false;
+      orphanPlans++;
+      return true;
+    });
     for (final name in [
       'transactions',
       'category_envelopes',
@@ -238,6 +257,11 @@ class BackupRepairs {
     // Only a flag on a category, so without that category it says nothing.
     rows('archived_categories')
         .removeWhere((row) => !categories.contains(row['category_pk']));
+    rows('archived_wallets')
+        .removeWhere((row) => !wallets.contains(row['wallet_pk']));
+    final transactions = keys('transactions');
+    rows('attachments').removeWhere(
+        (row) => !transactions.contains(row['transaction_fk']));
     final missing = <String, List<Json>>{};
     for (final name in [
       'transactions',

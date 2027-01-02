@@ -7494,6 +7494,495 @@ class ArchivedCategoriesCompanion extends UpdateCompanion<ArchivedCategory> {
   }
 }
 
+class $AttachmentsTable extends Attachments
+    with TableInfo<$AttachmentsTable, Attachment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AttachmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _attachmentPkMeta =
+      const VerificationMeta('attachmentPk');
+  @override
+  late final GeneratedColumn<String> attachmentPk = GeneratedColumn<String>(
+      'attachment_pk', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _transactionFkMeta =
+      const VerificationMeta('transactionFk');
+  @override
+  late final GeneratedColumn<String> transactionFk = GeneratedColumn<String>(
+      'transaction_fk', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES transactions (transaction_pk)'));
+  static const VerificationMeta _fileMeta = const VerificationMeta('file');
+  @override
+  late final GeneratedColumn<String> file = GeneratedColumn<String>(
+      'file', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _dateCreatedMeta =
+      const VerificationMeta('dateCreated');
+  @override
+  late final GeneratedColumn<DateTime> dateCreated = GeneratedColumn<DateTime>(
+      'date_created', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [attachmentPk, transactionFk, file, dateCreated];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'attachments';
+  @override
+  VerificationContext validateIntegrity(Insertable<Attachment> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('attachment_pk')) {
+      context.handle(
+          _attachmentPkMeta,
+          attachmentPk.isAcceptableOrUnknown(
+              data['attachment_pk']!, _attachmentPkMeta));
+    } else if (isInserting) {
+      context.missing(_attachmentPkMeta);
+    }
+    if (data.containsKey('transaction_fk')) {
+      context.handle(
+          _transactionFkMeta,
+          transactionFk.isAcceptableOrUnknown(
+              data['transaction_fk']!, _transactionFkMeta));
+    } else if (isInserting) {
+      context.missing(_transactionFkMeta);
+    }
+    if (data.containsKey('file')) {
+      context.handle(
+          _fileMeta, file.isAcceptableOrUnknown(data['file']!, _fileMeta));
+    } else if (isInserting) {
+      context.missing(_fileMeta);
+    }
+    if (data.containsKey('date_created')) {
+      context.handle(
+          _dateCreatedMeta,
+          dateCreated.isAcceptableOrUnknown(
+              data['date_created']!, _dateCreatedMeta));
+    } else if (isInserting) {
+      context.missing(_dateCreatedMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {attachmentPk};
+  @override
+  Attachment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Attachment(
+      attachmentPk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}attachment_pk'])!,
+      transactionFk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}transaction_fk'])!,
+      file: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}file'])!,
+      dateCreated: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}date_created'])!,
+    );
+  }
+
+  @override
+  $AttachmentsTable createAlias(String alias) {
+    return $AttachmentsTable(attachedDatabase, alias);
+  }
+}
+
+class Attachment extends DataClass implements Insertable<Attachment> {
+  final String attachmentPk;
+  final String transactionFk;
+  final String file;
+  final DateTime dateCreated;
+  const Attachment(
+      {required this.attachmentPk,
+      required this.transactionFk,
+      required this.file,
+      required this.dateCreated});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['attachment_pk'] = Variable<String>(attachmentPk);
+    map['transaction_fk'] = Variable<String>(transactionFk);
+    map['file'] = Variable<String>(file);
+    map['date_created'] = Variable<DateTime>(dateCreated);
+    return map;
+  }
+
+  AttachmentsCompanion toCompanion(bool nullToAbsent) {
+    return AttachmentsCompanion(
+      attachmentPk: Value(attachmentPk),
+      transactionFk: Value(transactionFk),
+      file: Value(file),
+      dateCreated: Value(dateCreated),
+    );
+  }
+
+  factory Attachment.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Attachment(
+      attachmentPk: serializer.fromJson<String>(json['attachmentPk']),
+      transactionFk: serializer.fromJson<String>(json['transactionFk']),
+      file: serializer.fromJson<String>(json['file']),
+      dateCreated: serializer.fromJson<DateTime>(json['dateCreated']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'attachmentPk': serializer.toJson<String>(attachmentPk),
+      'transactionFk': serializer.toJson<String>(transactionFk),
+      'file': serializer.toJson<String>(file),
+      'dateCreated': serializer.toJson<DateTime>(dateCreated),
+    };
+  }
+
+  Attachment copyWith(
+          {String? attachmentPk,
+          String? transactionFk,
+          String? file,
+          DateTime? dateCreated}) =>
+      Attachment(
+        attachmentPk: attachmentPk ?? this.attachmentPk,
+        transactionFk: transactionFk ?? this.transactionFk,
+        file: file ?? this.file,
+        dateCreated: dateCreated ?? this.dateCreated,
+      );
+  Attachment copyWithCompanion(AttachmentsCompanion data) {
+    return Attachment(
+      attachmentPk: data.attachmentPk.present
+          ? data.attachmentPk.value
+          : this.attachmentPk,
+      transactionFk: data.transactionFk.present
+          ? data.transactionFk.value
+          : this.transactionFk,
+      file: data.file.present ? data.file.value : this.file,
+      dateCreated:
+          data.dateCreated.present ? data.dateCreated.value : this.dateCreated,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Attachment(')
+          ..write('attachmentPk: $attachmentPk, ')
+          ..write('transactionFk: $transactionFk, ')
+          ..write('file: $file, ')
+          ..write('dateCreated: $dateCreated')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(attachmentPk, transactionFk, file, dateCreated);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Attachment &&
+          other.attachmentPk == this.attachmentPk &&
+          other.transactionFk == this.transactionFk &&
+          other.file == this.file &&
+          other.dateCreated == this.dateCreated);
+}
+
+class AttachmentsCompanion extends UpdateCompanion<Attachment> {
+  final Value<String> attachmentPk;
+  final Value<String> transactionFk;
+  final Value<String> file;
+  final Value<DateTime> dateCreated;
+  final Value<int> rowid;
+  const AttachmentsCompanion({
+    this.attachmentPk = const Value.absent(),
+    this.transactionFk = const Value.absent(),
+    this.file = const Value.absent(),
+    this.dateCreated = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AttachmentsCompanion.insert({
+    required String attachmentPk,
+    required String transactionFk,
+    required String file,
+    required DateTime dateCreated,
+    this.rowid = const Value.absent(),
+  })  : attachmentPk = Value(attachmentPk),
+        transactionFk = Value(transactionFk),
+        file = Value(file),
+        dateCreated = Value(dateCreated);
+  static Insertable<Attachment> custom({
+    Expression<String>? attachmentPk,
+    Expression<String>? transactionFk,
+    Expression<String>? file,
+    Expression<DateTime>? dateCreated,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (attachmentPk != null) 'attachment_pk': attachmentPk,
+      if (transactionFk != null) 'transaction_fk': transactionFk,
+      if (file != null) 'file': file,
+      if (dateCreated != null) 'date_created': dateCreated,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AttachmentsCompanion copyWith(
+      {Value<String>? attachmentPk,
+      Value<String>? transactionFk,
+      Value<String>? file,
+      Value<DateTime>? dateCreated,
+      Value<int>? rowid}) {
+    return AttachmentsCompanion(
+      attachmentPk: attachmentPk ?? this.attachmentPk,
+      transactionFk: transactionFk ?? this.transactionFk,
+      file: file ?? this.file,
+      dateCreated: dateCreated ?? this.dateCreated,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (attachmentPk.present) {
+      map['attachment_pk'] = Variable<String>(attachmentPk.value);
+    }
+    if (transactionFk.present) {
+      map['transaction_fk'] = Variable<String>(transactionFk.value);
+    }
+    if (file.present) {
+      map['file'] = Variable<String>(file.value);
+    }
+    if (dateCreated.present) {
+      map['date_created'] = Variable<DateTime>(dateCreated.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AttachmentsCompanion(')
+          ..write('attachmentPk: $attachmentPk, ')
+          ..write('transactionFk: $transactionFk, ')
+          ..write('file: $file, ')
+          ..write('dateCreated: $dateCreated, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ArchivedWalletsTable extends ArchivedWallets
+    with TableInfo<$ArchivedWalletsTable, ArchivedWallet> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ArchivedWalletsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _walletPkMeta =
+      const VerificationMeta('walletPk');
+  @override
+  late final GeneratedColumn<String> walletPk = GeneratedColumn<String>(
+      'wallet_pk', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES wallets (wallet_pk)'));
+  static const VerificationMeta _archivedAtMeta =
+      const VerificationMeta('archivedAt');
+  @override
+  late final GeneratedColumn<DateTime> archivedAt = GeneratedColumn<DateTime>(
+      'archived_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [walletPk, archivedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'archived_wallets';
+  @override
+  VerificationContext validateIntegrity(Insertable<ArchivedWallet> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('wallet_pk')) {
+      context.handle(_walletPkMeta,
+          walletPk.isAcceptableOrUnknown(data['wallet_pk']!, _walletPkMeta));
+    } else if (isInserting) {
+      context.missing(_walletPkMeta);
+    }
+    if (data.containsKey('archived_at')) {
+      context.handle(
+          _archivedAtMeta,
+          archivedAt.isAcceptableOrUnknown(
+              data['archived_at']!, _archivedAtMeta));
+    } else if (isInserting) {
+      context.missing(_archivedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {walletPk};
+  @override
+  ArchivedWallet map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ArchivedWallet(
+      walletPk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}wallet_pk'])!,
+      archivedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}archived_at'])!,
+    );
+  }
+
+  @override
+  $ArchivedWalletsTable createAlias(String alias) {
+    return $ArchivedWalletsTable(attachedDatabase, alias);
+  }
+}
+
+class ArchivedWallet extends DataClass implements Insertable<ArchivedWallet> {
+  final String walletPk;
+  final DateTime archivedAt;
+  const ArchivedWallet({required this.walletPk, required this.archivedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['wallet_pk'] = Variable<String>(walletPk);
+    map['archived_at'] = Variable<DateTime>(archivedAt);
+    return map;
+  }
+
+  ArchivedWalletsCompanion toCompanion(bool nullToAbsent) {
+    return ArchivedWalletsCompanion(
+      walletPk: Value(walletPk),
+      archivedAt: Value(archivedAt),
+    );
+  }
+
+  factory ArchivedWallet.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ArchivedWallet(
+      walletPk: serializer.fromJson<String>(json['walletPk']),
+      archivedAt: serializer.fromJson<DateTime>(json['archivedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'walletPk': serializer.toJson<String>(walletPk),
+      'archivedAt': serializer.toJson<DateTime>(archivedAt),
+    };
+  }
+
+  ArchivedWallet copyWith({String? walletPk, DateTime? archivedAt}) =>
+      ArchivedWallet(
+        walletPk: walletPk ?? this.walletPk,
+        archivedAt: archivedAt ?? this.archivedAt,
+      );
+  ArchivedWallet copyWithCompanion(ArchivedWalletsCompanion data) {
+    return ArchivedWallet(
+      walletPk: data.walletPk.present ? data.walletPk.value : this.walletPk,
+      archivedAt:
+          data.archivedAt.present ? data.archivedAt.value : this.archivedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArchivedWallet(')
+          ..write('walletPk: $walletPk, ')
+          ..write('archivedAt: $archivedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(walletPk, archivedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ArchivedWallet &&
+          other.walletPk == this.walletPk &&
+          other.archivedAt == this.archivedAt);
+}
+
+class ArchivedWalletsCompanion extends UpdateCompanion<ArchivedWallet> {
+  final Value<String> walletPk;
+  final Value<DateTime> archivedAt;
+  final Value<int> rowid;
+  const ArchivedWalletsCompanion({
+    this.walletPk = const Value.absent(),
+    this.archivedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ArchivedWalletsCompanion.insert({
+    required String walletPk,
+    required DateTime archivedAt,
+    this.rowid = const Value.absent(),
+  })  : walletPk = Value(walletPk),
+        archivedAt = Value(archivedAt);
+  static Insertable<ArchivedWallet> custom({
+    Expression<String>? walletPk,
+    Expression<DateTime>? archivedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (walletPk != null) 'wallet_pk': walletPk,
+      if (archivedAt != null) 'archived_at': archivedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ArchivedWalletsCompanion copyWith(
+      {Value<String>? walletPk,
+      Value<DateTime>? archivedAt,
+      Value<int>? rowid}) {
+    return ArchivedWalletsCompanion(
+      walletPk: walletPk ?? this.walletPk,
+      archivedAt: archivedAt ?? this.archivedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (walletPk.present) {
+      map['wallet_pk'] = Variable<String>(walletPk.value);
+    }
+    if (archivedAt.present) {
+      map['archived_at'] = Variable<DateTime>(archivedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArchivedWalletsCompanion(')
+          ..write('walletPk: $walletPk, ')
+          ..write('archivedAt: $archivedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$FinanceDatabase extends GeneratedDatabase {
   _$FinanceDatabase(QueryExecutor e) : super(e);
   late final $WalletsTable wallets = $WalletsTable(this);
@@ -7513,6 +8002,9 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
       $CategoryEnvelopesTable(this);
   late final $ArchivedCategoriesTable archivedCategories =
       $ArchivedCategoriesTable(this);
+  late final $AttachmentsTable attachments = $AttachmentsTable(this);
+  late final $ArchivedWalletsTable archivedWallets =
+      $ArchivedWalletsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7529,6 +8021,8 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
         scannerTemplates,
         deleteLogs,
         categoryEnvelopes,
-        archivedCategories
+        archivedCategories,
+        attachments,
+        archivedWallets
       ];
 }

@@ -14,11 +14,21 @@ const ledgerTables = {
   'scanner_templates': 'scanner_template_pk',
   'category_envelopes': 'envelope_pk',
   'archived_categories': 'category_pk',
+  'attachments': 'attachment_pk',
+  'archived_wallets': 'wallet_pk',
 };
 
 /// The fork's own tables. Upstream backups, and servers or files written before
 /// a table was added, do not have them; that means no rows, not a damaged file.
-const forkLedgerTables = {'category_envelopes', 'archived_categories'};
+const forkLedgerTables = {
+  'category_envelopes',
+  'archived_categories',
+  'attachments',
+  'archived_wallets'
+};
+
+/// What the recently deleted transactions had attached, by transaction.
+final removedAttachments = <String, List<Attachment>>{};
 
 typedef Changes = List<Map<String, dynamic>>;
 
@@ -62,19 +72,62 @@ class OnlineProjection extends QueryInterceptor {
     // the (still volatile) in-memory database file on web.
     await db.customStatement(
         'CREATE TABLE dirty(tbl TEXT, pk TEXT, PRIMARY KEY(tbl,pk))');
+    for (final table in ledgerTables.keys) {
+      await db.customStatement(
+          'CREATE TABLE was_$table AS SELECT * FROM $table WHERE 0');
+    }
+    await _track(db);
+    _installed = true;
+  }
+
+  /// A row's first change in a transaction also keeps what it was, so the
+  /// server can tell an edit of this row from an edit of any other.
+  Future<void> _track(FinanceDatabase db) async {
     for (final e in ledgerTables.entries) {
       for (final operation in ['insert', 'update', 'delete']) {
-        final source = operation == 'delete' ? 'OLD' : 'NEW';
+        final source = operation == 'insert' ? 'NEW' : 'OLD';
+        // BEFORE, because "insert or replace" drops the old row silently.
+        await db.customStatement(
+            '''CREATE TRIGGER was_${e.key}_$operation BEFORE $operation ON ${e.key}
+          WHEN NOT EXISTS (SELECT 1 FROM dirty WHERE tbl='${e.key}' AND pk=$source.${e.value})
+            AND NOT EXISTS (SELECT 1 FROM was_${e.key} WHERE ${e.value}=$source.${e.value})
+          BEGIN
+            INSERT INTO was_${e.key} SELECT * FROM ${e.key} WHERE ${e.value}=$source.${e.value};
+          END''');
+        final changed = operation == 'delete' ? 'OLD' : 'NEW';
         await db.customStatement(
             '''CREATE TRIGGER track_${e.key}_$operation AFTER $operation ON ${e.key}
           BEGIN
-            INSERT INTO dirty SELECT '${e.key}', $source.${e.value}
-            WHERE NOT EXISTS (SELECT 1 FROM dirty WHERE tbl='${e.key}' AND pk=$source.${e.value});
+            INSERT INTO dirty SELECT '${e.key}', $changed.${e.value}
+            WHERE NOT EXISTS (SELECT 1 FROM dirty WHERE tbl='${e.key}' AND pk=$changed.${e.value});
           END''');
       }
     }
-    _installed = true;
+    for (final (child, field, parent) in _followers) {
+      await db.customStatement(
+          '''CREATE TRIGGER follow_$child AFTER DELETE ON $parent
+          BEGIN DELETE FROM $child WHERE $field=OLD.${ledgerTables[parent]!}; END''');
+    }
   }
+
+  Future<void> _untrack(FinanceDatabase db) async {
+    for (final table in ledgerTables.keys) {
+      for (final operation in ['insert', 'update', 'delete']) {
+        await db.customStatement('DROP TRIGGER was_${table}_$operation');
+        await db.customStatement('DROP TRIGGER track_${table}_$operation');
+      }
+    }
+    for (final (child, _, _) in _followers) {
+      await db.customStatement('DROP TRIGGER follow_$child');
+    }
+  }
+
+  // Rows that only say something about another row, as on the server.
+  static const _followers = [
+    ('attachments', 'transaction_fk', 'transactions'),
+    ('archived_wallets', 'wallet_pk', 'wallets'),
+    ('archived_categories', 'category_pk', 'categories'),
+  ];
 
   Future<void> replace(FinanceDatabase db, Map<String, dynamic> tables,
       void Function() before, void Function() applied,
@@ -83,6 +136,7 @@ class OnlineProjection extends QueryInterceptor {
     await runZoned(
         () => db.transaction(() async {
               before();
+              await _untrack(db);
               await db.customStatement('DELETE FROM delete_logs');
               await db.customStatement('DELETE FROM app_settings');
               for (final table in ledgerTables.keys.toList().reversed) {
@@ -102,7 +156,14 @@ class OnlineProjection extends QueryInterceptor {
                   item['time']
                 ]);
               }
-              await db.customStatement('DELETE FROM dirty');
+              await _track(db);
+              removedAttachments.clear();
+              for (final item in removed) {
+                removedAttachments[item['row']['transaction_pk']] = [
+                  for (final row in item['attachments'] as List? ?? const [])
+                    db.attachments.map(Map<String, Object?>.from(row))
+                ];
+              }
               applied();
               db.markTablesUpdated(db.allTables);
             }),
@@ -119,14 +180,22 @@ class OnlineProjection extends QueryInterceptor {
       final pk = key['pk'];
       final rows = await tx.runSelect(
           'SELECT * FROM $table WHERE ${ledgerTables[table]!}=?', [pk]);
+      final was = await tx.runSelect(
+          'SELECT * FROM was_$table WHERE ${ledgerTables[table]!}=?', [pk]);
+      // Added and removed again before anybody heard of it.
+      if (rows.isEmpty && was.isEmpty) continue;
       changes.add({
         'table': table,
         'id': pk,
-        if (rows.isEmpty) 'delete': true else 'row': rows.single
+        if (rows.isEmpty) 'delete': true else 'row': rows.single,
+        'was': was.firstOrNull
       });
     }
+    for (final table in ledgerTables.keys) {
+      await tx.runCustom('DELETE FROM was_$table');
+    }
     await tx.runCustom('DELETE FROM dirty');
-    await publish(changes);
+    if (changes.isNotEmpty) await publish(changes);
   }
 
   // Inner SAVEPOINTs must not publish before their enclosing transaction.

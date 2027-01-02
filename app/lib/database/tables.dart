@@ -30,12 +30,14 @@ part 'tables.g.dart';
 bool matchesStoredTransaction(Transaction? current, Transaction original) =>
     current != null && jsonEncode(current.toJson()) == jsonEncode(original.toJson());
 
-int schemaVersionGlobal = 48;
+int schemaVersionGlobal = 49;
 
 // To update and migrate the database, check the README
 
 // Character Limits
 const int NAME_LIMIT = 250;
+// A transaction's title is also its note, since v49.
+const int TITLE_LIMIT = 1000;
 const int NOTE_LIMIT = 500;
 const int COLOUR_LIMIT = 50;
 
@@ -404,7 +406,7 @@ class Transactions extends Table {
       .references(Transactions, #transactionPk)
       .withDefault(const Constant(null))
       .nullable()();
-  TextColumn get name => text().withLength(max: NAME_LIMIT)();
+  TextColumn get name => text().withLength(max: TITLE_LIMIT)();
   RealColumn get amount => real()();
   TextColumn get note => text().withLength(max: NOTE_LIMIT)();
   TextColumn get categoryFk => text().references(Categories, #categoryPk)();
@@ -578,6 +580,32 @@ class ArchivedCategories extends Table {
 
   @override
   Set<Column> get primaryKey => {categoryPk};
+}
+
+// FORK-OWNED TABLE. A file added to a transaction, by the name it is stored
+// under on the server. Before v49 it was a link inside the note.
+@DataClassName('Attachment')
+class Attachments extends Table {
+  // "<transactionPk>:<file>", so the same file is never listed twice.
+  TextColumn get attachmentPk => text()();
+  TextColumn get transactionFk =>
+      text().references(Transactions, #transactionPk)();
+  TextColumn get file => text()();
+  DateTimeColumn get dateCreated => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {attachmentPk};
+}
+
+// FORK-OWNED TABLE. One row = "this account is archived". It keeps its
+// transactions and balance and is only no longer offered anywhere.
+@DataClassName('ArchivedWallet')
+class ArchivedWallets extends Table {
+  TextColumn get walletPk => text().references(Wallets, #walletPk)();
+  DateTimeColumn get archivedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {walletPk};
 }
 
 //If a title is in a smart label, automatically choose this category
@@ -893,6 +921,8 @@ class CategoryWithTotal {
   Objectives,
   CategoryEnvelopes,
   ArchivedCategories,
+  Attachments,
+  ArchivedWallets,
 ])
 class FinanceDatabase extends _$FinanceDatabase {
   // FinanceDatabase() : super(_openConnection());
@@ -1403,6 +1433,10 @@ class FinanceDatabase extends _$FinanceDatabase {
               // Also see beforeOpen, which repairs a database that arrived
               // already stamped 48 by a newer upstream Cashew and therefore
               // never ran this step.
+            },
+            from48To49: (m, schema) async {
+              await m.createTable(schema.attachments);
+              await m.createTable(schema.archivedWallets);
             },
           ),
         );
@@ -6283,7 +6317,7 @@ class FinanceDatabase extends _$FinanceDatabase {
         ..where(
           (objectiveType == ObjectiveType.loan
                   ? transactions.objectiveLoanFk.equals(objectivePk)
-                  : transactions.objectiveLoanFk.equals(objectivePk)) &
+                  : transactions.objectiveFk.equals(objectivePk)) &
               transactions.walletFk.equals(wallet.walletPk),
         );
 

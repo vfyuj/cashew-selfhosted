@@ -41,7 +41,7 @@ Each screen is also checked at a width of 360, with a large system font, with lo
 ## Acceptance
 
 - [x] Theme and shared parts
-- [ ] Format v49, server schema 8 and conversion of existing households
+- [x] Format v49, server schema 8 and conversion of existing households
 - [ ] Shell and home
 - [ ] Recording a transaction
 - [ ] Transactions

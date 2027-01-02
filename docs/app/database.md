@@ -8,11 +8,11 @@ database is unrelated; see [../server/database.md](../server/database.md).
 
 ## Upstream's tables are identical to upstream's, on purpose
 
-`schemaVersionGlobal = 48`, 11 tables: upstream Cashew's 10, unchanged column for column, plus one
-the fork owns. An original-Cashew backup therefore imports as-is. Verify:
+`schemaVersionGlobal = 49`, 14 tables: upstream Cashew's 10, unchanged column for column except for a
+longer `Transactions.name`, plus four the fork owns. An original-Cashew backup therefore imports as-is. Verify:
 
 ```bash
-diff <(sed -E '/^@DataClassName..(CategoryEnvelope|ArchivedCategory)../,/^}/d' app/lib/database/tables.dart | grep -E "^class [A-Za-z]+ extends Table|^  [A-Za-z]+Column") <(grep -E "^class [A-Za-z]+ extends Table|^  [A-Za-z]+Column" upstream/budget/lib/database/tables.dart)
+diff <(sed -E '/^@DataClassName..(CategoryEnvelope|ArchivedCategory|Attachment|ArchivedWallet)../,/^}/d' app/lib/database/tables.dart | grep -E "^class [A-Za-z]+ extends Table|^  [A-Za-z]+Column") <(grep -E "^class [A-Za-z]+ extends Table|^  [A-Za-z]+Column" upstream/budget/lib/database/tables.dart)
 ```
 
 Empty output means the shared tables are still identical. (`upstream/` is a read-only reference clone
@@ -24,12 +24,14 @@ finding: **no upstream table or column may change**, which is the part that keep
 
 ## Fork-owned tables
 
-Two, so far:
+Four, so far:
 
 | Table | Holds | Owner |
 |---|---|---|
 | `CategoryEnvelopes` | one category's planned amount for one month, and the account whose currency it is in | `struct/categoryEnvelopes.dart` |
 | `ArchivedCategories` | that a category is archived, and the first month it has no envelope in | `database/tables.dart` |
+| `Attachments` | a file added to a transaction, by its name on the server | `struct/ledgerActions.dart` |
+| `ArchivedWallets` | that an account is archived | `struct/ledgerActions.dart` |
 
 Adding a table is the one shape of divergence that costs nothing in the direction we promised:
 restoring an original-Cashew backup just leaves it empty. Changing an existing table would break that
@@ -43,6 +45,12 @@ exists at all (see below).
 stayed and the table is **optional** when one is read: the app (`forkLedgerTables` in
 `onlineProjection.dart`) and the server (`optionalExportTables` in `schema.dart`) both take a file
 without it to mean that nothing is archived. `beforeOpen` creates it when it is missing.
+
+v49 also merged the note into the title, up to 1000 characters. `database/titles.dart` does it for an
+imported file and `server/lib/src/ledger/titles.dart` for a stored household; the two files are
+identical and `server/test/fixtures/titles.json` holds the examples both are checked against. The
+`note` column is still there and always empty. A file is converted when it has no `attachments` table,
+whatever its version number says.
 
 The pattern is narrowed to `extends Table` and column declarations deliberately. A looser `^class`
 also catches the type converters, which legitimately differ: the fork gave them

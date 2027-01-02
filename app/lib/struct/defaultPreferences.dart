@@ -32,6 +32,13 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     // between their devices when they share a household -- see
     // struct/perUserViewSettings.dart.
     "hiddenWalletPks": [],
+    "walletOrder": [],
+    // Where the main account stood before it became the main one.
+    "mainWalletPlace": null,
+    // Digits after the separator by currency. Missing = worked out by rate.
+    "currencyDecimals": {},
+    "homeBlocks": ["recent"],
+    "homeBlocksWide": ["recent"],
     "selectedSubscriptionType": 0,
     "accentColor": toHexString(Color(0xFF1B447A)),
     "accentSystemColor": await systemColorByDefault(),

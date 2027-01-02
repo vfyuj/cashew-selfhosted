@@ -63,7 +63,7 @@ dependency list. The server fetches exchange rates for the deployment. Administr
 
 ### Import compatibility
 
-The migration tool reads this fork’s v48 SQLite exports. Older or upstream files need conversion
+The migration tool reads this fork’s v48 and v49 SQLite exports. Older or upstream files need conversion
 and verification on a separate copy before the migration.
 
 ## Features

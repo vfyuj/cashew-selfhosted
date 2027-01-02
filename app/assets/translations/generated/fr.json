@@ -26,6 +26,7 @@
   "backup-links": "Les liens vers les entrées absentes seront retirés ({})",
   "backup-categories": "Les catégories absentes auront un nom provisoire ({})",
   "backup-limits": "Les limites sans budget seront ignorées ({})",
+  "backup-plans": "Les plans des catégories supprimées seront ignorés ({})",
   "backup-reassigned": "Entrées affectées au compte choisi ({})",
   "backup-manage": "Gérer les sauvegardes",
   "backup-download": "Télécharger",
