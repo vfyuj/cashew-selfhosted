@@ -1,3 +1,4 @@
+import 'package:cashew_selfhosted/struct/loans.dart';
 import 'liveSyncClient.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
@@ -410,6 +411,13 @@ Future openPayDebtCreditPopup(
         : transaction.type == TransactionSpecialType.debt
             ? "partially-settle".tr()
             : "",
+    onExtraLabel: "forgive-loan".tr(),
+    onExtra: () async {
+      if (runBefore != null) await runBefore();
+      popRoute(context, true);
+      // From the transaction form, runBefore has closed the page [context] was on.
+      await forgiveOneTimeLoanPopup(navigatorKey.currentContext!, transaction);
+    },
     onExtra2: () async {
       double selectedAmount = transaction.amount.abs();
       String selectedWalletFk = transaction.walletFk;

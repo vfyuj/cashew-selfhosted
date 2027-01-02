@@ -6,7 +6,7 @@ The unit of agreement is a **committed household revision**. A transaction can c
 
 `GET /ledger?since=N&rateVersion=V` resolves the authenticated actor and dataset. The response always includes the user, financial revision, personal profile with field versions, household automation switches and rate version.
 
-- Omit the query parameters for a complete snapshot. If the financial revision differs, return all nine tables, paid balances per wallet and up to 50 recently deleted transactions. A matching revision omits these sections on an initialized ledger. A new household with no previous feed always receives the empty snapshot at revision zero so the client can [create defaults](01-online-ledger.md#first-connection).
+- Omit the query parameters for a complete snapshot. If the financial revision differs, return all ten tables, paid balances per wallet and up to 50 recently deleted transactions. A matching revision omits these sections on an initialized ledger. A new household with no previous feed always receives the empty snapshot at revision zero so the client can [create defaults](01-online-ledger.md#first-connection).
 - If the rate version differs, include effective rates, overrides and fetch time. A new rate or [personal setting](06-shared-household-data.md) can arrive without a financial change.
 - Replacing a snapshot in Flutter must never send the rows back as edits. Reject obsolete responses. A server revision below the requested revision requires reconnection and a fresh snapshot.
 

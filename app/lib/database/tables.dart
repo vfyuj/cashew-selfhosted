@@ -3,7 +3,9 @@ import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/pages/homePage/homePageLineGraph.dart';
 import 'package:cashew_selfhosted/pages/objectivesListPage.dart';
 import 'package:cashew_selfhosted/pages/transactionFilters.dart';
+import 'package:cashew_selfhosted/struct/categoryEnvelopes.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
+import 'package:cashew_selfhosted/struct/loans.dart';
 import 'package:cashew_selfhosted/struct/perUserViewSettings.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/struct/syncLog.dart';
@@ -560,6 +562,24 @@ class CategoryEnvelopes extends Table {
   Set<Column> get primaryKey => {envelopePk};
 }
 
+// FORK-OWNED TABLE, for the same reason as CategoryEnvelopes above: upstream has
+// no archived categories, and a column on its Categories table would stop its
+// backups importing.
+//
+// One row = "this category is archived". No row is the normal case. An archived
+// category keeps every transaction and every past plan; it only stops being
+// offered for new ones. See docs/app/envelopes.md.
+@DataClassName('ArchivedCategory')
+class ArchivedCategories extends Table {
+  TextColumn get categoryPk => text().references(Categories, #categoryPk)();
+  // First day of the first month this category has no envelope in. Months before
+  // it keep the plan they had.
+  DateTimeColumn get archivedFrom => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {categoryPk};
+}
+
 //If a title is in a smart label, automatically choose this category
 // For e.g. for Food category
 // smartLabels = ["apple", "pear"]
@@ -872,6 +892,7 @@ class CategoryWithTotal {
   DeleteLogs,
   Objectives,
   CategoryEnvelopes,
+  ArchivedCategories,
 ])
 class FinanceDatabase extends _$FinanceDatabase {
   // FinanceDatabase() : super(_openConnection());
@@ -1372,6 +1393,13 @@ class FinanceDatabase extends _$FinanceDatabase {
                     "Migration Error: Error creating column categoryEnvelopes.walletFk " +
                         e.toString());
               }
+              try {
+                await m.createTable(schema.archivedCategories);
+              } catch (e) {
+                print(
+                    "Migration Error: Error creating table archivedCategories " +
+                        e.toString());
+              }
               // Also see beforeOpen, which repairs a database that arrived
               // already stamped 48 by a newer upstream Cashew and therefore
               // never ran this step.
@@ -1396,6 +1424,13 @@ class FinanceDatabase extends _$FinanceDatabase {
         try {
           await createMigrator().createTable(categoryEnvelopes);
           print("Created the categoryEnvelopes table outside a migration");
+        } catch (e) {
+          // Already there, which is the normal case.
+        }
+
+        try {
+          await createMigrator().createTable(archivedCategories);
+          print("Created the archivedCategories table outside a migration");
         } catch (e) {
           // Already there, which is the normal case.
         }
@@ -2298,7 +2333,8 @@ class FinanceDatabase extends _$FinanceDatabase {
                   ..where(associatedTitles.title
                           .collate(Collate.noCase)
                           .like("%" + title + "%") &
-                      associatedTitles.title.isNotIn(excludeTitles))
+                      associatedTitles.title.isNotIn(excludeTitles) &
+                      _canSuggest(categories))
                   // Group by happens before the orderby,
                   // so we get titles with the least order if they are grouped
                   // Therefore we cannot use group by
@@ -2329,7 +2365,8 @@ class FinanceDatabase extends _$FinanceDatabase {
       ])
                 ..where(associatedTitles.title
                     .collate(Collate.noCase)
-                    .isIn(title.split(" ")))
+                        .isIn(title.split(" ")) &
+                    _canSuggest(categories))
                 ..orderBy([OrderingTerm.desc(associatedTitles.order)])
                 ..limit(limit, offset: offset ?? DEFAULT_OFFSET))
               .get())
@@ -2388,7 +2425,8 @@ class FinanceDatabase extends _$FinanceDatabase {
     if (alsoSearchCategories)
       list.addAll((await (select(categories)
                 ..where((c) =>
-                    c.name.collate(Collate.noCase).like("%" + title + "%"))
+                    c.name.collate(Collate.noCase).like("%" + title + "%") &
+                    _canSuggest(c))
                 ..orderBy([
                   (c) => OrderingTerm.asc(c.mainCategoryPk),
                   (c) => OrderingTerm.asc(c.order),
@@ -3251,6 +3289,104 @@ class FinanceDatabase extends _$FinanceDatabase {
           ..where((e) => e.categoryFk.equals(categoryPk)))
         .go();
   }
+
+  Expression<bool> isNotArchived($CategoriesTable c) =>
+      c.categoryPk.isNotInQuery(selectOnly(archivedCategories)
+        ..addColumns([archivedCategories.categoryPk]));
+
+  /// A suggested title also picks its category, and a subcategory's main one.
+  Expression<bool> _canSuggest($CategoriesTable c) =>
+      isNotArchived(c) &
+      (c.mainCategoryPk.isNull() |
+          c.mainCategoryPk.isNotInQuery(selectOnly(archivedCategories)
+            ..addColumns([archivedCategories.categoryPk])));
+
+  /// Every archived category, with the first month it has no envelope in.
+  Stream<Map<String, DateTime>> watchArchivedCategories() =>
+      select(archivedCategories).watch().map(
+          (rows) => {for (final row in rows) row.categoryPk: row.archivedFrom});
+
+  Future<Map<String, DateTime>> getArchivedCategories() async => {
+        for (final row in await select(archivedCategories).get())
+          row.categoryPk: row.archivedFrom
+      };
+
+  /// Archives [category]. A month it was already used in keeps its envelope,
+  /// so the envelope disappears this month only if nothing was spent from it.
+  Future archiveCategory(TransactionCategory category, {DateTime? now}) =>
+      transaction(() async {
+        if (category.categoryPk == balanceCorrectionCategoryPk)
+          throw StateError("The balance correction category cannot be archived");
+        final DateTime month = envelopePeriodStart(now ?? DateTime.now());
+        final DateTime nextMonth = DateTime(month.year, month.month + 1, 1);
+        final usedThisMonth = await (select(transactions)
+              ..where((t) =>
+                  (t.categoryFk.equals(category.categoryPk) |
+                      t.subCategoryFk.equals(category.categoryPk)) &
+                  t.dateCreated.isBiggerOrEqualValue(month) &
+                  t.dateCreated.isSmallerThanValue(nextMonth))
+              ..limit(1))
+            .get();
+        await into(archivedCategories).insertOnConflictUpdate(ArchivedCategory(
+          categoryPk: category.categoryPk,
+          archivedFrom: usedThisMonth.isEmpty ? month : nextMonth,
+        ));
+      });
+
+  Future unarchiveCategory(String categoryPk) => (delete(archivedCategories)
+        ..where((a) => a.categoryPk.equals(categoryPk)))
+      .go();
+
+  Expression<bool> _isLoanTransaction($TransactionsTable t) =>
+      t.objectiveLoanFk.isNotNull() |
+      t.type.equals(TransactionSpecialType.credit.index) |
+      t.type.equals(TransactionSpecialType.debt.index);
+
+  /// Whether deleting this category would take loan transactions with it, and so
+  /// change what is still owed.
+  Future<bool> hasLoanTransactions(String categoryPk) async =>
+      (await (select(transactions)
+                ..where((t) =>
+                    t.categoryFk.equals(categoryPk) & _isLoanTransaction(t))
+                ..limit(1))
+              .get())
+          .isNotEmpty;
+
+  /// Moves [from]'s envelopes onto [to], when its transactions move there, so
+  /// past months still compare the same plan with the same spending.
+  Future _foldEnvelopes(TransactionCategory from, TransactionCategory to) async {
+    if (from.income != to.income ||
+        !isEnvelopeEligible(from) ||
+        !isEnvelopeEligible(to)) return;
+    final List<CategoryEnvelope> all = await getAllCategoryEnvelopes();
+    final Map<String, String?> currencies = {
+      for (final wallet in await getAllWallets())
+        wallet.walletPk: wallet.currency
+    };
+    final List<CategoryEnvelope> folded = foldEnvelopes(
+      from: all.where((e) => e.categoryFk == from.categoryPk).toList(),
+      to: all.where((e) => e.categoryFk == to.categoryPk).toList(),
+      toCategoryPk: to.categoryPk,
+      fromArchivedFrom: (await getArchivedCategories())[from.categoryPk],
+      ratio: (fromWalletPk, toWalletPk) {
+        final String? before = currencies[fromWalletPk];
+        final String? after = currencies[toWalletPk];
+        if (before == null || after == null || before == after) return 1;
+        return amountRatioFromToCurrency(before, after) ?? 1;
+      },
+    );
+    for (final CategoryEnvelope envelope in folded) {
+      await createOrUpdateCategoryEnvelope(envelope);
+    }
+    await deleteCategoryEnvelopesInCategory(from.categoryPk);
+  }
+
+  // An unnamed transaction is shown under its category's name, so moving it
+  // would rename it. Keep the name it was known by.
+  Transaction _keepingName(Transaction transaction, TransactionCategory from) =>
+      transaction.name.trim() == ""
+          ? transaction.copyWith(name: from.name)
+          : transaction;
 
   Stream<List<TransactionAssociatedTitleWithCategory>> watchAllAssociatedTitles(
       {String? searchFor, int? limit, int? offset}) {
@@ -4740,15 +4876,24 @@ class FinanceDatabase extends _$FinanceDatabase {
         .first;
   }
 
+  /// Main categories, or the subcategories of [mainCategoryPks].
+  ///
+  /// Archived ones are included unless [hideArchivedExcept] is given: a picker
+  /// for something new leaves them out, but keeps whichever it already has
+  /// selected.
   Stream<List<TransactionCategory>> watchAllCategories({
     String? searchFor,
     int? limit,
     int? offset,
     List<String>? mainCategoryPks,
     bool? selectedIncome,
+    List<String>? hideArchivedExcept,
   }) {
     return (select(categories)
-          ..where((c) => ((mainCategoryPks == null
+          ..where((c) => ((hideArchivedExcept == null
+                  ? Constant(true)
+                  : isNotArchived(c) | c.categoryPk.isIn(hideArchivedExcept)) &
+              (mainCategoryPks == null
                   ? onlyShowMainCategoryListing(c)
                   : c.mainCategoryPk.isIn(mainCategoryPks)) &
               (selectedIncome == true
@@ -4939,9 +5084,14 @@ class FinanceDatabase extends _$FinanceDatabase {
   // }
 
   Stream<List<TransactionCategory>> watchAllSubCategoriesOfMainCategory(
-      String mainCategoryPk) {
+      String mainCategoryPk,
+      {List<String>? hideArchivedExcept}) {
     return (select(categories)
-          ..where((c) => (c.mainCategoryPk.equals(mainCategoryPk)))
+          ..where((c) =>
+              c.mainCategoryPk.equals(mainCategoryPk) &
+              (hideArchivedExcept == null
+                  ? Constant(true)
+                  : isNotArchived(c) | c.categoryPk.isIn(hideArchivedExcept)))
           ..orderBy([(c) => OrderingTerm.asc(c.order)]))
         .watch();
   }
@@ -5348,6 +5498,9 @@ class FinanceDatabase extends _$FinanceDatabase {
 
   //delete category given key
   Future deleteCategory(String categoryPk, int order) => transaction(() async {
+    if (categoryPk == balanceCorrectionCategoryPk) {
+      throw StateError("This category cannot be deleted");
+    }
     final children = await (select(categories)
           ..where((c) => c.mainCategoryPk.equals(categoryPk)))
         .get();
@@ -5357,6 +5510,7 @@ class FinanceDatabase extends _$FinanceDatabase {
       await unAssignSubCategoryFromTransactions(key);
       await deleteCategoryBudgetLimitsInCategory(key);
       await deleteCategoryEnvelopesInCategory(key);
+      await unarchiveCategory(key);
     }
     TransactionCategory category = await getCategoryInstance(categoryPk);
     if (category.mainCategoryPk != null) {
@@ -5683,13 +5837,13 @@ class FinanceDatabase extends _$FinanceDatabase {
   }
 
   Future mergeAndDeleteSubCategory(TransactionCategory subCategoryFrom,
-      TransactionCategory subCategoryTo) async {
+      TransactionCategory subCategoryTo) => transaction(() async {
     List<Transaction> transactionsToUpdate =
         await getAllTransactionsFromSubCategory(subCategoryFrom.categoryPk);
 
     List<Transaction> transactionsEdited = [];
     for (Transaction transaction in transactionsToUpdate) {
-      transactionsEdited.add(transaction.copyWith(
+      transactionsEdited.add(_keepingName(transaction, subCategoryFrom).copyWith(
           subCategoryFk: Value(subCategoryTo.categoryPk),
           dateTimeModified: Value(DateTime.now())));
     }
@@ -5700,20 +5854,24 @@ class FinanceDatabase extends _$FinanceDatabase {
       subCategoryFrom.categoryPk,
       subCategoryFrom.order,
     );
-  }
+  });
 
   Future makeMainCategoryIntoSubcategory(
-      TransactionCategory categoryFrom, TransactionCategory categoryTo) async {
+      TransactionCategory categoryFrom, TransactionCategory categoryTo) => transaction(() async {
+    if (categoryFrom.categoryPk == balanceCorrectionCategoryPk)
+      throw StateError("The balance correction category cannot be moved");
     List<Transaction> transactionsToUpdate =
         await getAllTransactionsFromCategory(categoryFrom.categoryPk);
     List<Transaction> transactionsEdited = [];
     for (Transaction transaction in transactionsToUpdate) {
-      transactionsEdited.add(transaction.copyWith(
+      transactionsEdited.add(_keepingName(transaction, categoryFrom).copyWith(
           categoryFk: categoryTo.categoryPk,
           subCategoryFk: Value(categoryFrom.categoryPk),
           dateTimeModified: Value(DateTime.now())));
     }
     await updateBatchTransactionsOnly(transactionsEdited);
+
+    await _foldEnvelopes(categoryFrom, categoryTo);
 
     await shiftCategories(-1, categoryFrom.order);
 
@@ -5723,7 +5881,7 @@ class FinanceDatabase extends _$FinanceDatabase {
         order: await database.getAmountOfSubCategories(categoryTo.categoryPk),
       ),
     );
-  }
+  });
 
   Future makeSubcategoryIntoMainCategory(
       TransactionCategory categoryFrom) async {
@@ -5753,7 +5911,9 @@ class FinanceDatabase extends _$FinanceDatabase {
   }
 
   Future mergeAndDeleteCategory(
-      TransactionCategory categoryFrom, TransactionCategory categoryTo) async {
+      TransactionCategory categoryFrom, TransactionCategory categoryTo) => transaction(() async {
+    if (categoryFrom.categoryPk == balanceCorrectionCategoryPk)
+      throw StateError("The balance correction category cannot be moved");
     List<Transaction> transactionsToUpdate =
         await getAllTransactionsFromCategory(categoryFrom.categoryPk);
     // This is good for shared budgets, but shared is discontinued
@@ -5764,7 +5924,7 @@ class FinanceDatabase extends _$FinanceDatabase {
     // }
     List<Transaction> transactionsEdited = [];
     for (Transaction transaction in transactionsToUpdate) {
-      transactionsEdited.add(transaction.copyWith(
+      transactionsEdited.add(_keepingName(transaction, categoryFrom).copyWith(
           categoryFk: categoryTo.categoryPk,
           subCategoryFk: Value(transaction.subCategoryFk),
           dateTimeModified: Value(DateTime.now())));
@@ -5800,9 +5960,11 @@ class FinanceDatabase extends _$FinanceDatabase {
     }
     await updateBatchCategoriesOnly(categoriesEdited);
 
+    await _foldEnvelopes(categoryFrom, categoryTo);
+
     // Delete the old category
     await database.deleteCategory(categoryFrom.categoryPk, categoryFrom.order);
-  }
+  });
 
   Stream<double?> totalDoubleStream(List<Stream<double?>> mergedStreams) {
     return StreamZip(mergedStreams)
@@ -6032,6 +6194,57 @@ class FinanceDatabase extends _$FinanceDatabase {
     }
     return totalDoubleStream(mergedStreams);
   }
+
+  /// Every loan with a page of its own and what is left on it, by objective key.
+  Stream<Map<String, LoanBalance>> watchLoanBalances(AllWallets allWallets) {
+    final Expression<double> total = transactions.amount.sum();
+    final int decimals = allWallets
+            .indexedByPk[appStateSettings["selectedWalletPk"]]?.decimals ??
+        2;
+    final query = select(objectives).join([
+      leftOuterJoin(
+        transactions,
+        transactions.objectiveLoanFk.equalsExp(objectives.objectivePk) &
+            transactions.paid.equals(true),
+        useColumns: false,
+      )
+    ])
+      ..addColumns([total, transactions.walletFk])
+      ..where(objectives.type.equals(ObjectiveType.loan.index))
+      ..groupBy([objectives.objectivePk, transactions.walletFk]);
+    return query.watch().map((rows) {
+      final Map<String, Objective> loans = {};
+      final Map<String, double> nets = {};
+      for (final row in rows) {
+        final Objective loan = row.readTable(objectives);
+        loans[loan.objectivePk] = loan;
+        final String? walletPk = row.read(transactions.walletFk);
+        if (walletPk == null) continue;
+        nets[loan.objectivePk] = (nets[loan.objectivePk] ?? 0) +
+            (row.read(total) ?? 0) *
+                amountRatioToPrimaryCurrencyGivenPk(allWallets, walletPk);
+      }
+      return {
+        for (final Objective loan in loans.values)
+          loan.objectivePk: LoanBalance(
+            objective: loan,
+            net: nets[loan.objectivePk] ?? 0,
+            offset: getIsDifferenceOnlyLoan(loan)
+                ? 0
+                : objectiveAmountToPrimaryCurrency(allWallets, loan),
+            hasTransactions: nets.containsKey(loan.objectivePk),
+            decimals: decimals,
+          )
+      };
+    });
+  }
+
+  /// A loan's transactions, newest first.
+  Future<List<Transaction>> getLoanTransactions(String objectivePk) =>
+      (select(transactions)
+            ..where((t) => t.objectiveLoanFk.equals(objectivePk))
+            ..orderBy([(t) => OrderingTerm.desc(t.dateCreated)]))
+          .get();
 
   Stream<double?> watchTotalTowardsObjective(
       AllWallets allWallets, Objective objective) {
@@ -7252,7 +7465,7 @@ class FinanceDatabase extends _$FinanceDatabase {
             count: (acc?.count ?? 0) + (val?.count ?? 0))));
   }
 
-  // Related query: watchTotalWithCountOfCreditDebtLongTermLoansOffset
+  // Related query: watchTotalWithCountOfCreditDebtLoansOffset
   Stream<TotalWithCount?> watchTotalWithCountOfCreditDebt({
     required AllWallets allWallets,
     required bool? isCredit,
@@ -7261,10 +7474,6 @@ class FinanceDatabase extends _$FinanceDatabase {
     String? cycleSettingsExtension = "",
     SearchFilters? searchFilters,
     DateTimeRange? forcedDateTimeRange,
-    // selectedTab == 0 : one-time
-    // selectedTab == 1 : long-term
-    // Only apply selectedTab when searching
-    required int? selectedTab,
   }) {
     List<Stream<TotalWithCount?>> mergedStreams = [];
     for (TransactionWallet wallet in allWallets.list) {
@@ -7301,26 +7510,22 @@ class FinanceDatabase extends _$FinanceDatabase {
                     )) &
               (transactions.objectiveLoanFk.isNull() |
                   objectives.archived.equals(false)) &
-              (selectedTab == 0 && searchString != null
-                  ? transactions.objectiveLoanFk.isNull()
-                  : selectedTab == 1 && searchString != null
-                      ? transactions.objectiveLoanFk.isNotNull()
-                      : Constant(true)) &
-              (selectedTab == 0 ||
-                      selectedTab == null ||
-                      searchString == null ||
-                      searchString == ""
-                  ? (onlyShowTransactionBasedOnSearchQuery(
-                      transactions,
-                      searchString,
-                      withCategories: true,
-                      joinedWithSubcategoriesTable: subCategories,
-                      joinedWithObjectiveLoans: null,
-                    ))
-                  // Only apply this tab specific total when searching
-                  : ((objectives.name
-                      .collate(Collate.noCase)
-                      .like("%" + (searchString ?? "") + "%")))) &
+              // A loan with a page of its own is found by its name, like in the
+              // list; any other by its transaction.
+              (searchString == null || searchString == ""
+                  ? Constant(true)
+                  : (transactions.objectiveLoanFk.isNull() &
+                          onlyShowTransactionBasedOnSearchQuery(
+                            transactions,
+                            searchString,
+                            withCategories: true,
+                            joinedWithSubcategoriesTable: subCategories,
+                            joinedWithObjectiveLoans: null,
+                          )) |
+                      (transactions.objectiveLoanFk.isNotNull() &
+                          objectives.name
+                              .collate(Collate.noCase)
+                              .like("%" + searchString + "%"))) &
               transactions.paid.equals(true) &
               transactions.walletFk.equals(wallet.walletPk) &
               (isCredit == null
@@ -7351,7 +7556,7 @@ class FinanceDatabase extends _$FinanceDatabase {
   }
 
   // Related query: watchTotalWithCountOfCreditDebt
-  Stream<TotalWithCount?> watchTotalWithCountOfCreditDebtLongTermLoansOffset({
+  Stream<TotalWithCount?> watchTotalWithCountOfCreditDebtLoansOffset({
     required AllWallets allWallets,
     required bool? isCredit,
     String? searchString,
@@ -7359,10 +7564,6 @@ class FinanceDatabase extends _$FinanceDatabase {
     String? cycleSettingsExtension = "",
     SearchFilters? searchFilters,
     DateTimeRange? forcedDateTimeRange,
-    // selectedTab == 0 : one-time
-    // selectedTab == 1 : long-term
-    // Only apply selectedTab when searching
-    required int? selectedTab,
   }) {
     List<Stream<TotalWithCount?>> mergedStreams = [];
     for (TransactionWallet wallet in allWallets.list) {
@@ -7375,18 +7576,11 @@ class FinanceDatabase extends _$FinanceDatabase {
             objectives.type.equals(ObjectiveType.loan.index) &
             objectives.walletFk.equals(wallet.walletPk) &
             getIsDifferenceOnlyLoanFromTable(objectives).equals(false) &
-            (selectedTab == 0 && searchString != null
-                ? Constant(false)
-                : Constant(true)) &
-            (selectedTab == 0 ||
-                    selectedTab == null ||
-                    searchString == null ||
-                    searchString == ""
+            (searchString == null || searchString == ""
                 ? Constant(true)
-                // Only apply this tab specific total when searching
-                : (objectives.name
+                : objectives.name
                     .collate(Collate.noCase)
-                    .like("%" + (searchString ?? "") + "%"))) &
+                    .like("%" + searchString + "%")) &
             (isCredit == null
                 ? Constant(true)
                 : isCredit
@@ -7404,8 +7598,11 @@ class FinanceDatabase extends _$FinanceDatabase {
     return totalTotalWithCountStream(mergedStreams);
   }
 
+  /// Loans kept as a single transaction: the open ones, or the settled ones when
+  /// [closed].
   Stream<List<Transaction>> watchAllCreditDebtTransactions(
-      bool? isCredit, String? searchString) {
+      bool? isCredit, String? searchString,
+      {required bool closed}) {
     final $CategoriesTable subCategories = alias(categories, 'subCategories');
     final query = select(transactions).join([
       innerJoin(
@@ -7414,7 +7611,6 @@ class FinanceDatabase extends _$FinanceDatabase {
           subCategories.categoryPk.equalsExp(transactions.subCategoryFk)),
     ])
       ..orderBy([
-        OrderingTerm.desc(transactions.paid),
         OrderingTerm.desc(transactions.dateCreated),
       ])
       ..where(onlyShowTransactionBasedOnSearchQuery(
@@ -7424,6 +7620,7 @@ class FinanceDatabase extends _$FinanceDatabase {
             joinedWithSubcategoriesTable: subCategories,
             joinedWithObjectiveLoans: null,
           ) &
+          transactions.paid.equals(!closed) &
           (isCredit == null
               ? transactions.type.equals(TransactionSpecialType.credit.index) |
                   transactions.type.equals(TransactionSpecialType.debt.index)

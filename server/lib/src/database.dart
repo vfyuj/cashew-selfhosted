@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 /// Bump this whenever a migration is appended to [_migrations].
-const currentSchemaVersion = 6;
+const currentSchemaVersion = 7;
 
 /// Ordered schema migrations, indexed by the version they upgrade *to*.
 ///
@@ -17,6 +17,8 @@ const currentSchemaVersion = 6;
 ///
 /// Version 6 adds the authoritative household ledger. Flutter v48 is the
 /// import and in-memory projection format and has separate versioning.
+/// Version 7 adds finance_archived_categories; createLedger only creates what
+/// is missing, so it serves both.
 final Map<int, void Function(Database db)> _migrations = {
   1: _migrateToV1,
   2: _migrateToV2,
@@ -24,6 +26,7 @@ final Map<int, void Function(Database db)> _migrations = {
   4: _migrateToV4,
   5: _migrateToV5,
   6: createLedger,
+  7: createLedger,
 };
 
 /// Everything that existed before schema versioning was introduced, including

@@ -15,7 +15,7 @@ Cashew Selfhosted is a GPL-3.0 fork of Cashew for a family running its own serve
 
 | Component | Responsibility |
 |---|---|
-| Dart Shelf server and SQLite, schema 6 | Authenticate requests, validate and commit commands, calculate wallet balances, run schedules and store profiles |
+| Dart Shelf server and SQLite, schema 7 | Authenticate requests, validate and commit commands, calculate wallet balances, run schedules and store profiles |
 | Flutter Web / PWA and Android APK | Show a volatile Drift view, collect edits, filter rows and calculate reports |
 | Cashew SQLite format | Write schema 48 and read compatible device copies from schemas 46–48 in the app. The multi-source migration tool requires v48 |
 | Deployment | One Dart process per data directory. The container serves the Web build and API from one origin. Use HTTPS and WebSocket forwarding for remote access |
@@ -24,7 +24,7 @@ The two schema numbers have separate meanings. Upgrading server tables alone can
 
 ### On not treating `upstream/` as an authority
 
-This fork diverges permanently. Keep the upstream licence and attribution, distinct application identity and source availability. Use the read-only upstream checkout to check file compatibility or port a specific improvement. Reuse widgets and data helpers where they fit. The portable table layout, including the fork's additional `category_envelopes` table, is the compatibility boundary. Check server validation, projection, import and export together when changing it.
+This fork diverges permanently. Keep the upstream licence and attribution, distinct application identity and source availability. Use the read-only upstream checkout to check file compatibility or port a specific improvement. Reuse widgets and data helpers where they fit. The portable table layout, including the fork's additional `category_envelopes` and `archived_categories` tables, is the compatibility boundary. Check server validation, projection, import and export together when changing it.
 
 ## Scope
 

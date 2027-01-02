@@ -151,7 +151,9 @@ class _EnvelopeDetailsPageState extends State<EnvelopeDetailsPage> {
                   showButtons: enableDoubleColumn(context),
                   keepOutFirst: true,
                   items: [
-                    DropdownItemMenu(
+                    if (!plan.isArchivedIn(
+                        widget.category.categoryPk, widget.month))
+                      DropdownItemMenu(
                       id: "set-amount",
                       label: "set-amount".tr(),
                       icon: appStateSettings["outlinedIcons"]

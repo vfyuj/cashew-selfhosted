@@ -47,6 +47,7 @@ class SelectCategory extends StatefulWidget {
     this.forceSelectAllToFalse = false,
     this.listPadding = const EdgeInsetsDirectional.symmetric(horizontal: 20),
     this.selectedIncome,
+    this.showArchived = false,
   }) : super(key: key);
   final Function(TransactionCategory)? setSelectedCategory;
   final Function(List<String>?)? setSelectedCategories;
@@ -72,6 +73,10 @@ class SelectCategory extends StatefulWidget {
   final bool forceSelectAllToFalse;
   final EdgeInsetsDirectional listPadding;
   final bool? selectedIncome;
+
+  /// For a picker that looks back over what was recorded, such as a filter.
+  /// Otherwise an archived category shows only if it is already selected.
+  final bool showArchived;
 
   @override
   _SelectCategoryState createState() => _SelectCategoryState();
@@ -143,6 +148,13 @@ class _SelectCategoryState extends State<SelectCategory> {
       stream: database.watchAllCategories(
         mainCategoryPks: widget.mainCategoryPks,
         selectedIncome: widget.selectedIncome,
+        hideArchivedExcept: widget.showArchived
+            ? null
+            : [
+                if (widget.selectedCategory != null)
+                  widget.selectedCategory!.categoryPk,
+                ...?widget.selectedCategories,
+              ],
       ),
       builder: (context, snapshot) {
         if (snapshot.hasData) {
@@ -423,13 +435,9 @@ class _SelectCategoryState extends State<SelectCategory> {
                       TransactionCategory oldCategory =
                           snapshot.data![_intPrevious];
 
-                      if (_intNew > _intPrevious) {
-                        await database.moveCategory(
-                            oldCategory.categoryPk, _intNew, oldCategory.order);
-                      } else {
-                        await database.moveCategory(
-                            oldCategory.categoryPk, _intNew, oldCategory.order);
-                      }
+                      // Positions count hidden archived categories too.
+                      await database.moveCategory(oldCategory.categoryPk,
+                          snapshot.data![_intNew].order, oldCategory.order);
                       return true;
                     },
                     onDragStart: (_) {

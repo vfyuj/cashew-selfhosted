@@ -779,17 +779,15 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                             cycleSettingsExtension: "",
                             searchFilters: searchFilters ?? SearchFilters(),
                             forcedDateTimeRange: selectedDateTimeRange,
-                            selectedTab: null,
                           ),
                           totalWithCountStream2: database
-                              .watchTotalWithCountOfCreditDebtLongTermLoansOffset(
+                              .watchTotalWithCountOfCreditDebtLoansOffset(
                             isCredit: true,
                             allWallets: Provider.of<AllWallets>(context),
                             followCustomPeriodCycle: true,
                             cycleSettingsExtension: "",
                             searchFilters: searchFilters ?? SearchFilters(),
                             forcedDateTimeRange: selectedDateTimeRange,
-                            selectedTab: null,
                           ),
                         ),
                         AmountSpentEntryRow(
@@ -823,17 +821,15 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                             cycleSettingsExtension: "",
                             searchFilters: searchFilters ?? SearchFilters(),
                             forcedDateTimeRange: selectedDateTimeRange,
-                            selectedTab: null,
                           ),
                           totalWithCountStream2: database
-                              .watchTotalWithCountOfCreditDebtLongTermLoansOffset(
+                              .watchTotalWithCountOfCreditDebtLoansOffset(
                             isCredit: false,
                             allWallets: Provider.of<AllWallets>(context),
                             followCustomPeriodCycle: true,
                             cycleSettingsExtension: "",
                             searchFilters: searchFilters ?? SearchFilters(),
                             forcedDateTimeRange: selectedDateTimeRange,
-                            selectedTab: null,
                           ),
                         ),
                         AmountSpentEntryRow(

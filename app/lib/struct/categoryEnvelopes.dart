@@ -119,6 +119,53 @@ double? envelopeAmountForPeriodStart(
         List<CategoryEnvelope> envelopesOfCategory, DateTime periodStart) =>
     envelopeForPeriodStart(envelopesOfCategory, periodStart)?.amount;
 
+/// [to]'s envelopes once [from]'s are added to them: the rows to write so that
+/// every month's total plan is what the two categories had between them.
+///
+/// [fromArchivedFrom] is where [from] stopped having envelopes, if it was
+/// archived. [ratio] converts between two accounts' currencies; a month that
+/// has a plan on both sides stays in [to]'s.
+List<CategoryEnvelope> foldEnvelopes({
+  required List<CategoryEnvelope> from,
+  required List<CategoryEnvelope> to,
+  required String toCategoryPk,
+  required double Function(String fromWalletPk, String toWalletPk) ratio,
+  DateTime? fromArchivedFrom,
+}) {
+  bool counts(DateTime month) =>
+      fromArchivedFrom == null || month.isBefore(fromArchivedFrom);
+  final Set<DateTime> added = {
+    for (final envelope in from) envelopePeriodStart(envelope.periodStart)
+  }.where(counts).toSet();
+  if (added.isEmpty) return [];
+  final DateTime first = added.reduce((a, b) => a.isBefore(b) ? a : b);
+  // Every month where either plan changes. In between, the row written for the
+  // month before carries forward.
+  final List<DateTime> months = {
+    ...added,
+    for (final envelope in to) envelopePeriodStart(envelope.periodStart),
+    if (fromArchivedFrom != null) envelopePeriodStart(fromArchivedFrom),
+  }.where((month) => !month.isBefore(first)).toList()
+    ..sort();
+  return [
+    for (final DateTime month in months)
+      () {
+        final CategoryEnvelope fromRow = envelopeForPeriodStart(from, month)!;
+        final CategoryEnvelope? toRow = envelopeForPeriodStart(to, month);
+        final String walletPk = toRow?.walletFk ?? fromRow.walletFk;
+        return newCategoryEnvelope(
+          categoryPk: toCategoryPk,
+          periodStart: month,
+          amount: (toRow?.amount ?? 0) +
+              (counts(month)
+                  ? fromRow.amount * ratio(fromRow.walletFk, walletPk)
+                  : 0),
+          walletPk: walletPk,
+        );
+      }()
+  ];
+}
+
 /// Every envelope, indexed by category, plus the categories they belong to.
 ///
 /// One snapshot shared by every widget that needs a planned figure, so a screen
@@ -135,6 +182,7 @@ class EnvelopePlan {
   const EnvelopePlan({
     required this.categories,
     required this.envelopesByCategoryPk,
+    this.archivedFromByCategoryPk = const <String, DateTime>{},
     this.allWallets,
   });
 
@@ -142,6 +190,9 @@ class EnvelopePlan {
   /// `Categories.order`, which the household shares and the categories screen writes.
   final List<TransactionCategory> categories;
   final Map<String, List<CategoryEnvelope>> envelopesByCategoryPk;
+
+  /// Archived categories, and the first month each has no envelope in.
+  final Map<String, DateTime> archivedFromByCategoryPk;
 
   /// The accounts, for converting each row into the primary currency. Null only
   /// where there is no such thing - the pure tests in
@@ -167,13 +218,23 @@ class EnvelopePlan {
   /// account's currency. The month it came from may be an earlier one.
   CategoryEnvelope? resolvedEnvelopeFor(
           String categoryPk, DateTime periodStart) =>
-      envelopeForPeriodStart(
-          envelopesByCategoryPk[categoryPk] ?? const <CategoryEnvelope>[],
-          periodStart);
+      isArchivedIn(categoryPk, periodStart)
+          ? null
+          : envelopeForPeriodStart(
+              envelopesByCategoryPk[categoryPk] ?? const <CategoryEnvelope>[],
+              periodStart);
+
+  /// Whether [categoryPk] is archived as far as that month is concerned. An
+  /// archived category keeps the envelopes of the months before.
+  bool isArchivedIn(String categoryPk, DateTime periodStart) {
+    final DateTime? from = archivedFromByCategoryPk[categoryPk];
+    return from != null && !envelopePeriodStart(periodStart).isBefore(from);
+  }
 
   /// The row actually stored for that month, if any. Null means the amount on
   /// screen was carried forward from an earlier month.
   CategoryEnvelope? storedEnvelopeFor(String categoryPk, DateTime periodStart) {
+    if (isArchivedIn(categoryPk, periodStart)) return null;
     final String pk = envelopePkFor(categoryPk, periodStart);
     for (CategoryEnvelope envelope
         in envelopesByCategoryPk[categoryPk] ?? const <CategoryEnvelope>[]) {
@@ -185,6 +246,19 @@ class EnvelopePlan {
   List<TransactionCategory> categoriesOfType({required bool income}) =>
       categories
           .where((TransactionCategory category) => category.income == income)
+          .toList();
+
+  /// The envelopes to show for one month. An archived category appears only
+  /// when money still moved in it ([usedCategoryPks]), so none goes unseen.
+  List<TransactionCategory> categoriesFor({
+    required bool income,
+    required DateTime periodStart,
+    Set<String> usedCategoryPks = const <String>{},
+  }) =>
+      categoriesOfType(income: income)
+          .where((category) =>
+              !isArchivedIn(category.categoryPk, periodStart) ||
+              usedCategoryPks.contains(category.categoryPk))
           .toList();
 
   /// Everything planned for one month on one side of the ledger, in the primary
@@ -206,7 +280,8 @@ class EnvelopePlan {
 /// feed it lists.
 EnvelopePlan buildEnvelopePlan(
     List<TransactionCategory> categories, List<CategoryEnvelope> envelopes,
-    {AllWallets? allWallets}) {
+    {AllWallets? allWallets,
+    Map<String, DateTime> archivedFrom = const <String, DateTime>{}}) {
   final List<TransactionCategory> eligible =
       categories.where(isEnvelopeEligible).toList();
   final Set<String> eligiblePks = {
@@ -223,5 +298,6 @@ EnvelopePlan buildEnvelopePlan(
   return EnvelopePlan(
       categories: eligible,
       envelopesByCategoryPk: byCategory,
+      archivedFromByCategoryPk: archivedFrom,
       allWallets: allWallets);
 }

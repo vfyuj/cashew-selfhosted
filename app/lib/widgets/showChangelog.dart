@@ -68,6 +68,14 @@ const String upstreamBaseVersion = "5.4.3";
 /// the read-only clone at `upstream/budget/lib/widgets/showChangelog.dart`.
 String getChangelogString() {
   return """
+    < 2.4.0
+    ## changelog-2-4-0-archive-title
+    changelog-2-4-0-archive-body
+    ## changelog-2-4-0-merge-title
+    changelog-2-4-0-merge-body
+    ## changelog-2-4-0-loans-title
+    changelog-2-4-0-loans-body
+
     < 2.3.0
     ## changelog-2-3-0-cards-title
     changelog-2-3-0-cards-body

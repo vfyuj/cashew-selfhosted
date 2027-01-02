@@ -13,7 +13,12 @@ const ledgerTables = {
   'associated_titles': 'associated_title_pk',
   'scanner_templates': 'scanner_template_pk',
   'category_envelopes': 'envelope_pk',
+  'archived_categories': 'category_pk',
 };
+
+/// The fork's own tables. Upstream backups, and servers or files written before
+/// a table was added, do not have them; that means no rows, not a damaged file.
+const forkLedgerTables = {'category_envelopes', 'archived_categories'};
 
 typedef Changes = List<Map<String, dynamic>>;
 
@@ -27,7 +32,7 @@ Future<void> insertLedgerRows(
       final names = definition.$columns.map((c) => c.$name).toList();
       final sql =
           'INSERT INTO $table (${names.map((n) => '"$n"').join(',')}) VALUES (${List.filled(names.length, '?').join(',')})';
-      for (final row in tables[table] as List) {
+      for (final row in tables[table] as List? ?? const []) {
         batch.customStatement(sql, [for (final name in names) row[name]]);
       }
     }

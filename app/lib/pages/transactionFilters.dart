@@ -609,6 +609,7 @@ class _TransactionFiltersSelectionState
     return Column(
       children: [
         SelectCategory(
+          showArchived: true,
           horizontalList: true,
           showSelectedAllCategoriesIfNoneSelected: true,
           addButton: false,
@@ -635,6 +636,7 @@ class _TransactionFiltersSelectionState
           },
         ),
         SelectCategory(
+          showArchived: true,
           horizontalList: true,
           showSelectedAllCategoriesIfNoneSelected: true,
           addButton: false,

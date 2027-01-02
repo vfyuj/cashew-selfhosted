@@ -13,7 +13,7 @@ A single release name can cover several local builds. Web and API ship together,
 | Sidebar | `v2.0.0` | Release name only |
 | About | `v2.0.0+76, db-v48` | App release, build and Drift file format |
 | `GET /health` | `{"status":"ok","version":"2.0.0"}` | Web release read from the served build at startup. Omitted for API-only operation. |
-| SQLite `PRAGMA user_version` on the server | `6` | Server schema migration level, independent of the Cashew file format |
+| SQLite `PRAGMA user_version` on the server | `7` | Server schema migration level, independent of the Cashew file format |
 
 The sidebar and health endpoint cannot distinguish two builds of the same release. Check the full build number in About or compare served assets when verifying an unpublished Web update.
 

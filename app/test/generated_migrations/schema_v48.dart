@@ -1004,6 +1004,40 @@ class CategoryEnvelopes extends Table with TableInfo {
   }
 }
 
+class ArchivedCategories extends Table with TableInfo {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  ArchivedCategories(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<String> categoryPk = GeneratedColumn<String>(
+      'category_pk', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES categories (category_pk)'));
+  late final GeneratedColumn<DateTime> archivedFrom = GeneratedColumn<DateTime>(
+      'archived_from', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [categoryPk, archivedFrom];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'archived_categories';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {categoryPk};
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError('TableInfo.map in schema verification code');
+  }
+
+  @override
+  ArchivedCategories createAlias(String alias) {
+    return ArchivedCategories(attachedDatabase, alias);
+  }
+}
+
 class DatabaseAtV48 extends GeneratedDatabase {
   DatabaseAtV48(QueryExecutor e) : super(e);
   late final Wallets wallets = Wallets(this);
@@ -1018,6 +1052,7 @@ class DatabaseAtV48 extends GeneratedDatabase {
   late final ScannerTemplates scannerTemplates = ScannerTemplates(this);
   late final DeleteLogs deleteLogs = DeleteLogs(this);
   late final CategoryEnvelopes categoryEnvelopes = CategoryEnvelopes(this);
+  late final ArchivedCategories archivedCategories = ArchivedCategories(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1033,7 +1068,8 @@ class DatabaseAtV48 extends GeneratedDatabase {
         appSettings,
         scannerTemplates,
         deleteLogs,
-        categoryEnvelopes
+        categoryEnvelopes,
+        archivedCategories
       ];
   @override
   int get schemaVersion => 48;

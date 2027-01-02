@@ -5,6 +5,7 @@ import 'package:cashew_selfhosted/colors.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/pages/addCategoryPage.dart';
+import 'package:cashew_selfhosted/struct/categoryEnvelopes.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/widgets/categoryIcon.dart';
@@ -17,6 +18,7 @@ import 'package:cashew_selfhosted/widgets/noResults.dart';
 import 'package:cashew_selfhosted/widgets/openBottomSheet.dart';
 import 'package:cashew_selfhosted/widgets/openPopup.dart';
 import 'package:cashew_selfhosted/widgets/openSnackbar.dart';
+import 'package:cashew_selfhosted/widgets/tappable.dart';
 import 'package:cashew_selfhosted/widgets/framework/pageFramework.dart';
 import 'package:cashew_selfhosted/widgets/selectCategory.dart';
 import 'package:cashew_selfhosted/widgets/selectChips.dart';
@@ -41,6 +43,25 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
   bool dragDownToDismissEnabled = true;
   int currentReorder = -1;
   String searchValue = "";
+  bool showArchived = false;
+  Map<String, DateTime> archived = {};
+  late final List<StreamSubscription> _subscriptions = [
+    database.watchArchivedCategories().listen((value) {
+      if (mounted) setState(() => archived = value);
+    }),
+  ];
+
+  @override
+  void dispose() {
+    for (final subscription in _subscriptions) subscription.cancel();
+    super.dispose();
+  }
+
+  // Searching looks through the archived ones as well.
+  bool isShown(TransactionCategory category) =>
+      showArchived ||
+      searchValue != "" ||
+      !archived.containsKey(category.categoryPk);
 
   @override
   void initState() {
@@ -48,6 +69,7 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
       database.fixOrderCategories();
     });
     super.initState();
+    _subscriptions;
   }
 
   @override
@@ -82,6 +104,20 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
             showButtons: true,
             keepOutFirst: true,
             items: [
+              DropdownItemMenu(
+                id: "archived-categories",
+                label: showArchived
+                    ? "hide-archived-categories".tr()
+                    : "show-archived-categories".tr(),
+                icon: showArchived
+                    ? appStateSettings["outlinedIcons"]
+                        ? Icons.inventory_2_outlined
+                        : Icons.inventory_2_rounded
+                    : appStateSettings["outlinedIcons"]
+                        ? Icons.archive_outlined
+                        : Icons.archive_rounded,
+                action: () => setState(() => showArchived = !showArchived),
+              ),
               DropdownItemMenu(
                 id: "add-category",
                 label: "add-category".tr(),
@@ -149,6 +185,9 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
                     // Search through categories that have a subcategory name
                     categoriesToShow = categoriesToShow
                         .where(
+                          (CategoryWithDetails c) => isShown(c.category),
+                        )
+                        .where(
                           (CategoryWithDetails c) =>
                               c.category.name
                                   .toLowerCase()
@@ -197,10 +236,52 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
                           TransactionCategory category =
                               categoryDetails.category;
                           List<TransactionCategory> subCategories =
-                              subCategoriesIndexedByMainPk[
-                                      category.categoryPk] ??
-                                  [];
+                              (subCategoriesIndexedByMainPk[
+                                          category.categoryPk] ??
+                                      [])
+                                  .where(isShown)
+                                  .toList();
+                          final bool isArchived =
+                              archived.containsKey(category.categoryPk);
                           return EditRowEntry(
+                            opacity: isArchived ? 0.5 : 1,
+                            canDelete: category.categoryPk !=
+                                balanceCorrectionCategoryPk,
+                            extraIcon: category.categoryPk == "0"
+                                ? null
+                                : isArchived
+                                    ? appStateSettings["outlinedIcons"]
+                                        ? Icons.unarchive_outlined
+                                        : Icons.unarchive_rounded
+                                    : appStateSettings["outlinedIcons"]
+                                        ? Icons.archive_outlined
+                                        : Icons.archive_rounded,
+                            onExtra: () =>
+                                toggleCategoryArchived(category, isArchived),
+                            extraWidget: category.categoryPk ==
+                                    balanceCorrectionCategoryPk
+                                ? null
+                                : Tooltip(
+                                    message: "merge-category".tr(),
+                                    child: Tappable(
+                                      color: Colors.transparent,
+                                      borderRadius: 18,
+                                      onTap: () => mergeCategoryPopup(
+                                        context,
+                                        categoryOriginal: category,
+                                        routesToPopAfterDelete:
+                                            RoutesToPopAfterDelete.None,
+                                      ),
+                                      child: Container(
+                                        height: double.infinity,
+                                        width: 40,
+                                        child: Icon(
+                                            appStateSettings["outlinedIcons"]
+                                                ? Icons.merge_outlined
+                                                : Icons.merge_rounded),
+                                      ),
+                                    ),
+                                  ),
                             canReorder: searchValue == "" &&
                                 categoriesToShow.length != 1,
                             currentReorder:
@@ -257,7 +338,13 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
                                       );
                                     },
                                     getLabel: (TransactionCategory category) {
-                                      return category.name;
+                                      return archived
+                                              .containsKey(category.categoryPk)
+                                          ? category.name +
+                                              " (" +
+                                              "archived".tr().toLowerCase() +
+                                              ")"
+                                          : category.name;
                                     },
                                     extraWidgetAfter:
                                         SelectChipsAddButtonExtraWidget(
@@ -311,15 +398,26 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
                                             MainAxisAlignment.start,
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          TextFont(
-                                            text: category.name
-                                            // +
-                                            //     " - " +
-                                            //     category.order.toString()
-                                            ,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 19,
-                                          ),
+                                          // The buttons leave little room on a
+                                          // phone: shrink a long word rather
+                                          // than break it.
+                                          if (category.name
+                                              .trim()
+                                              .contains(" "))
+                                            TextFont(
+                                              text: category.name,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 19,
+                                            )
+                                          else
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: TextFont(
+                                                text: category.name,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 19,
+                                              ),
+                                            ),
                                           TextFont(
                                             textAlign: TextAlign.start,
                                             text: category.categoryPk == "0"
@@ -383,13 +481,14 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
                           TransactionCategory oldCategory =
                               oldCategoryDetails.category;
 
-                          if (_intNew > _intPrevious) {
-                            await database.moveCategory(oldCategory.categoryPk,
-                                _intNew - 1, oldCategory.order);
-                          } else {
-                            await database.moveCategory(oldCategory.categoryPk,
-                                _intNew, oldCategory.order);
-                          }
+                          // The position among every category, including the
+                          // archived ones not on screen.
+                          final int target =
+                              _intNew > _intPrevious ? _intNew - 1 : _intNew;
+                          await database.moveCategory(
+                              oldCategory.categoryPk,
+                              categoriesToShow[target].category.order,
+                              oldCategory.order);
                           return true;
                         },
                       );
@@ -522,6 +621,30 @@ class RefreshButtonState extends State<RefreshButton>
   }
 }
 
+Future<void> toggleCategoryArchived(
+    TransactionCategory category, bool isArchived) async {
+  await openLoadingPopupTryCatch(() async {
+    if (isArchived)
+      await database.unarchiveCategory(category.categoryPk);
+    else
+      await database.archiveCategory(category);
+    openSnackbar(
+      SnackbarMessage(
+        title:
+            isArchived ? "unarchived-category".tr() : "archived-category".tr(),
+        icon: isArchived
+            ? appStateSettings["outlinedIcons"]
+                ? Icons.unarchive_outlined
+                : Icons.unarchive_rounded
+            : appStateSettings["outlinedIcons"]
+                ? Icons.archive_outlined
+                : Icons.archive_rounded,
+        description: category.name,
+      ),
+    );
+  });
+}
+
 Future<DeletePopupAction?> deleteCategoryPopup(
   BuildContext context, {
   required TransactionCategory category,
@@ -531,6 +654,8 @@ Future<DeletePopupAction?> deleteCategoryPopup(
   if (category.mainCategoryPk != null) {
     isSubCategory = true;
   }
+  final bool isArchived =
+      (await database.getArchivedCategories()).containsKey(category.categoryPk);
   DeletePopupAction? action = await openDeletePopup(
     context,
     title: isSubCategory
@@ -540,7 +665,11 @@ Future<DeletePopupAction?> deleteCategoryPopup(
     description: isSubCategory
         ? "delete-subcategory-question-description".tr()
         : "delete-category-question-description".tr(),
+    extraLabel: isArchived ? null : "archive-instead".tr(),
   );
+  if (action == DeletePopupAction.Extra) {
+    await toggleCategoryArchived(category, false);
+  }
   if (action == DeletePopupAction.Delete) {
     int transactionsFromCategoryLength = isSubCategory
         ? (await database
@@ -548,6 +677,8 @@ Future<DeletePopupAction?> deleteCategoryPopup(
             .length
         : (await database.getAllTransactionsFromCategory(category.categoryPk))
             .length;
+    final bool hasLoans = !isSubCategory &&
+        await database.hasLoanTransactions(category.categoryPk);
     dynamic result = true;
     if (transactionsFromCategoryLength > 0) {
       result = await openPopup(
@@ -557,7 +688,8 @@ Future<DeletePopupAction?> deleteCategoryPopup(
             : "delete-all-transactions-question".tr(),
         description: isSubCategory
             ? "delete-subcategory-merge-warning".tr()
-            : "delete-category-merge-warning".tr(),
+            : "delete-category-merge-warning".tr() +
+                (hasLoans ? " " + "delete-category-loans-warning".tr() : ""),
         icon: appStateSettings["outlinedIcons"]
             ? Icons.warning_outlined
             : Icons.warning_rounded,

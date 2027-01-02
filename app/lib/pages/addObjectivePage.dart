@@ -1070,7 +1070,9 @@ class _InstallmentObjectivePopupState extends State<InstallmentObjectivePopup> {
   void initState() {
     super.initState();
     Future.delayed(Duration.zero, () async {
-      selectedCategory = (await database.getAllCategories()).firstOrNull;
+      selectedCategory = (await database
+              .watchAllCategories(hideArchivedExcept: const []).first)
+          .firstOrNull;
       setState(() {});
     });
   }

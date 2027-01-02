@@ -37,8 +37,8 @@ cd server && dart analyze && dart test
 
 ```bash
 # Upstream's tables still identical? Empty output = yes. (The sed drops the
-# fork's own CategoryEnvelopes table; every other difference is a finding.)
-diff <(sed '/^@DataClassName..CategoryEnvelope../,/^}/d' app/lib/database/tables.dart | grep -E "^class [A-Za-z]+ extends Table|^  [A-Za-z]+Column") <(grep -E "^class [A-Za-z]+ extends Table|^  [A-Za-z]+Column" upstream/budget/lib/database/tables.dart)
+# fork's own CategoryEnvelopes and ArchivedCategories tables; every other difference is a finding.)
+diff <(sed -E '/^@DataClassName..(CategoryEnvelope|ArchivedCategory)../,/^}/d' app/lib/database/tables.dart | grep -E "^class [A-Za-z]+ extends Table|^  [A-Za-z]+Column") <(grep -E "^class [A-Za-z]+ extends Table|^  [A-Za-z]+Column" upstream/budget/lib/database/tables.dart)
 
 # Still de-Googled? The only expected hit is `flutter_displaymode` -- "dis-play-mode"
 # matches `play`. Any other match, and especially a `google*`/`firebase*` package
@@ -95,7 +95,7 @@ The owner has time to test and wants to do it themselves — **do not spend agen
 
 ## Upstream database compatibility
 
-An original-Cashew backup should stay importable for as long as reasonably possible. Upstream's tables are unchanged, column for column, and must stay that way; the fork owns exactly one table of its own (`CategoryEnvelopes`), which an upstream backup simply doesn't have. Adding a table is the cheap kind of divergence, changing an existing one is not. *Incidental* drift is what to avoid.
+An original-Cashew backup should stay importable for as long as reasonably possible. Upstream's tables are unchanged, column for column, and must stay that way; the fork owns two tables of its own (`CategoryEnvelopes` and `ArchivedCategories`), which an upstream backup simply doesn't have. Adding a table is the cheap kind of divergence, changing an existing one is not. *Incidental* drift is what to avoid.
 
 Mechanics, the dead-column convention, and why the diff pattern is narrowed: `docs/app/database.md`.
 

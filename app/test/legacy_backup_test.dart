@@ -30,6 +30,13 @@ void main() {
       }
     });
   }
+  test('a v48 backup from before archiving still restores', () async {
+    final bytes = await legacyBackup(48,
+        customize: (db) => db.customStatement('DROP TABLE archived_categories'));
+    final rows = await readBackup(bytes);
+    expect(rows['archived_categories'] ?? const [], isEmpty);
+    expect(rows['transactions'], hasLength(1));
+  });
   test('Ambiguous v47 wallet requires a choice and cancellation is safe',
       () async {
     final bytes = await legacyBackup(47,

@@ -7287,6 +7287,213 @@ class CategoryEnvelopesCompanion extends UpdateCompanion<CategoryEnvelope> {
   }
 }
 
+class $ArchivedCategoriesTable extends ArchivedCategories
+    with TableInfo<$ArchivedCategoriesTable, ArchivedCategory> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ArchivedCategoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _categoryPkMeta =
+      const VerificationMeta('categoryPk');
+  @override
+  late final GeneratedColumn<String> categoryPk = GeneratedColumn<String>(
+      'category_pk', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES categories (category_pk)'));
+  static const VerificationMeta _archivedFromMeta =
+      const VerificationMeta('archivedFrom');
+  @override
+  late final GeneratedColumn<DateTime> archivedFrom = GeneratedColumn<DateTime>(
+      'archived_from', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [categoryPk, archivedFrom];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'archived_categories';
+  @override
+  VerificationContext validateIntegrity(Insertable<ArchivedCategory> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('category_pk')) {
+      context.handle(
+          _categoryPkMeta,
+          categoryPk.isAcceptableOrUnknown(
+              data['category_pk']!, _categoryPkMeta));
+    } else if (isInserting) {
+      context.missing(_categoryPkMeta);
+    }
+    if (data.containsKey('archived_from')) {
+      context.handle(
+          _archivedFromMeta,
+          archivedFrom.isAcceptableOrUnknown(
+              data['archived_from']!, _archivedFromMeta));
+    } else if (isInserting) {
+      context.missing(_archivedFromMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {categoryPk};
+  @override
+  ArchivedCategory map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ArchivedCategory(
+      categoryPk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category_pk'])!,
+      archivedFrom: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}archived_from'])!,
+    );
+  }
+
+  @override
+  $ArchivedCategoriesTable createAlias(String alias) {
+    return $ArchivedCategoriesTable(attachedDatabase, alias);
+  }
+}
+
+class ArchivedCategory extends DataClass
+    implements Insertable<ArchivedCategory> {
+  final String categoryPk;
+  final DateTime archivedFrom;
+  const ArchivedCategory(
+      {required this.categoryPk, required this.archivedFrom});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['category_pk'] = Variable<String>(categoryPk);
+    map['archived_from'] = Variable<DateTime>(archivedFrom);
+    return map;
+  }
+
+  ArchivedCategoriesCompanion toCompanion(bool nullToAbsent) {
+    return ArchivedCategoriesCompanion(
+      categoryPk: Value(categoryPk),
+      archivedFrom: Value(archivedFrom),
+    );
+  }
+
+  factory ArchivedCategory.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ArchivedCategory(
+      categoryPk: serializer.fromJson<String>(json['categoryPk']),
+      archivedFrom: serializer.fromJson<DateTime>(json['archivedFrom']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'categoryPk': serializer.toJson<String>(categoryPk),
+      'archivedFrom': serializer.toJson<DateTime>(archivedFrom),
+    };
+  }
+
+  ArchivedCategory copyWith({String? categoryPk, DateTime? archivedFrom}) =>
+      ArchivedCategory(
+        categoryPk: categoryPk ?? this.categoryPk,
+        archivedFrom: archivedFrom ?? this.archivedFrom,
+      );
+  ArchivedCategory copyWithCompanion(ArchivedCategoriesCompanion data) {
+    return ArchivedCategory(
+      categoryPk:
+          data.categoryPk.present ? data.categoryPk.value : this.categoryPk,
+      archivedFrom: data.archivedFrom.present
+          ? data.archivedFrom.value
+          : this.archivedFrom,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArchivedCategory(')
+          ..write('categoryPk: $categoryPk, ')
+          ..write('archivedFrom: $archivedFrom')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(categoryPk, archivedFrom);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ArchivedCategory &&
+          other.categoryPk == this.categoryPk &&
+          other.archivedFrom == this.archivedFrom);
+}
+
+class ArchivedCategoriesCompanion extends UpdateCompanion<ArchivedCategory> {
+  final Value<String> categoryPk;
+  final Value<DateTime> archivedFrom;
+  final Value<int> rowid;
+  const ArchivedCategoriesCompanion({
+    this.categoryPk = const Value.absent(),
+    this.archivedFrom = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ArchivedCategoriesCompanion.insert({
+    required String categoryPk,
+    required DateTime archivedFrom,
+    this.rowid = const Value.absent(),
+  })  : categoryPk = Value(categoryPk),
+        archivedFrom = Value(archivedFrom);
+  static Insertable<ArchivedCategory> custom({
+    Expression<String>? categoryPk,
+    Expression<DateTime>? archivedFrom,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (categoryPk != null) 'category_pk': categoryPk,
+      if (archivedFrom != null) 'archived_from': archivedFrom,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ArchivedCategoriesCompanion copyWith(
+      {Value<String>? categoryPk,
+      Value<DateTime>? archivedFrom,
+      Value<int>? rowid}) {
+    return ArchivedCategoriesCompanion(
+      categoryPk: categoryPk ?? this.categoryPk,
+      archivedFrom: archivedFrom ?? this.archivedFrom,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (categoryPk.present) {
+      map['category_pk'] = Variable<String>(categoryPk.value);
+    }
+    if (archivedFrom.present) {
+      map['archived_from'] = Variable<DateTime>(archivedFrom.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArchivedCategoriesCompanion(')
+          ..write('categoryPk: $categoryPk, ')
+          ..write('archivedFrom: $archivedFrom, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$FinanceDatabase extends GeneratedDatabase {
   _$FinanceDatabase(QueryExecutor e) : super(e);
   late final $WalletsTable wallets = $WalletsTable(this);
@@ -7304,6 +7511,8 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
   late final $DeleteLogsTable deleteLogs = $DeleteLogsTable(this);
   late final $CategoryEnvelopesTable categoryEnvelopes =
       $CategoryEnvelopesTable(this);
+  late final $ArchivedCategoriesTable archivedCategories =
+      $ArchivedCategoriesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7319,6 +7528,7 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
         appSettings,
         scannerTemplates,
         deleteLogs,
-        categoryEnvelopes
+        categoryEnvelopes,
+        archivedCategories
       ];
 }

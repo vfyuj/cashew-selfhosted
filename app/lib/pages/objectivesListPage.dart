@@ -7,6 +7,7 @@ import 'package:cashew_selfhosted/pages/objectivePage.dart';
 import 'package:cashew_selfhosted/struct/currencyFunctions.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/randomConstants.dart';
+import 'package:cashew_selfhosted/struct/loans.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/widgets/budgetContainer.dart';
 import 'package:cashew_selfhosted/widgets/categoryIcon.dart';
@@ -111,6 +112,26 @@ class ObjectivesListPageState extends State<ObjectivesListPage> {
   }
 }
 
+/// Tells an open loan from a closed one. Until the balances have loaded nothing
+/// is shown, rather than every closed loan flashing up first.
+class LoanFilter extends StatelessWidget {
+  const LoanFilter({required this.builder, this.closed = false, super.key});
+  final bool closed;
+  final Widget Function(
+      BuildContext context, bool Function(Objective loan) shown) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<Map<String, LoanBalance>>(
+      stream: database.watchLoanBalances(Provider.of<AllWallets>(context)),
+      builder: (context, snapshot) => builder(
+        context,
+        (loan) => snapshot.data?[loan.objectivePk]?.isClosed == closed,
+      ),
+    );
+  }
+}
+
 class ObjectiveList extends StatelessWidget {
   const ObjectiveList({
     required this.showExamplesIfEmpty,
@@ -118,8 +139,12 @@ class ObjectiveList extends StatelessWidget {
     this.showAddButton = true,
     this.searchFor,
     this.isIncome,
+    this.closedLoans = false,
     super.key,
   });
+
+  /// Loans only: list the closed ones instead of the open ones.
+  final bool closedLoans;
   final bool showExamplesIfEmpty;
   final ObjectiveType objectiveType;
   final bool showAddButton;
@@ -127,196 +152,218 @@ class ObjectiveList extends StatelessWidget {
   final bool? isIncome;
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<Objective>>(
-      stream: database.watchAllObjectives(
-        objectiveType: objectiveType,
-        searchFor: searchFor,
-        isIncome: isIncome,
-        hideArchived: true,
-        showDifferenceLoans: false,
-      ),
-      builder: (context, snapshot) {
-        bool showDemoObjectives = false;
-        // Need to use spread operator or else demo objectives glitches in and out when first loaded
-        List<Objective> objectivesList = [...(snapshot.data ?? [])];
-        if (showExamplesIfEmpty &&
-            (snapshot.hasData == false ||
-                (objectivesList.length <= 0 && snapshot.hasData))) {
-          showDemoObjectives = true;
-          objectivesList.add(
-            Objective(
-                objectivePk: "-3",
-                name: "example-goals-1".tr(),
-                amount: 1500,
-                order: 0,
-                dateCreated: DateTime.now().subtract(Duration(days: 40)),
-                income: false,
-                pinned: false,
-                iconName: "coconut-tree.png",
-                colour: toHexString(Colors.greenAccent),
-                walletFk: "0",
-                archived: false,
-                type: ObjectiveType.goal),
-          );
-          objectivesList.add(
-            Objective(
-                objectivePk: "-2",
-                name: "example-goals-2".tr(),
-                amount: 2000,
-                order: 0,
-                dateCreated: DateTime.now().subtract(Duration(days: 10)),
-                income: false,
-                pinned: false,
-                iconName: "car(1).png",
-                colour: toHexString(Colors.orangeAccent),
-                walletFk: "0",
-                archived: false,
-                type: ObjectiveType.goal),
-          );
-        }
-        Widget addButton = showAddButton == false
-            ? SizedBox.shrink()
-            : Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Padding(
-                          padding: EdgeInsetsDirectional.only(
-                            top: getPlatform() == PlatformOS.isIOS ? 10 : 0,
-                            bottom: 20,
-                          ),
-                          child: Padding(
-                            padding: EdgeInsetsDirectional.symmetric(
-                              horizontal:
-                                  getPlatform() == PlatformOS.isIOS ? 13 : 0,
-                            ),
-                            child: AddButton(
-                              onTap: () {},
-                              openPage: AddObjectivePage(
-                                routesToPopAfterDelete:
-                                    RoutesToPopAfterDelete.PreventDelete,
-                                objectiveType: objectiveType,
-                                selectedIncome: isIncome,
+    return LoanFilter(
+        closed: closedLoans,
+        builder: (context, shown) => StreamBuilder<List<Objective>>(
+              stream: database.watchAllObjectives(
+                objectiveType: objectiveType,
+                searchFor: searchFor,
+                isIncome: isIncome,
+                hideArchived: objectiveType == ObjectiveType.goal,
+                showDifferenceLoans: false,
+              ),
+              builder: (context, snapshot) {
+                bool showDemoObjectives = false;
+                // Need to use spread operator or else demo objectives glitches in and out when first loaded
+                List<Objective> objectivesList = [
+                  ...(snapshot.data ?? []).where(
+                      (o) => objectiveType == ObjectiveType.goal || shown(o))
+                ];
+                if (showExamplesIfEmpty &&
+                    (snapshot.hasData == false ||
+                        (objectivesList.length <= 0 && snapshot.hasData))) {
+                  showDemoObjectives = true;
+                  objectivesList.add(
+                    Objective(
+                        objectivePk: "-3",
+                        name: "example-goals-1".tr(),
+                        amount: 1500,
+                        order: 0,
+                        dateCreated:
+                            DateTime.now().subtract(Duration(days: 40)),
+                        income: false,
+                        pinned: false,
+                        iconName: "coconut-tree.png",
+                        colour: toHexString(Colors.greenAccent),
+                        walletFk: "0",
+                        archived: false,
+                        type: ObjectiveType.goal),
+                  );
+                  objectivesList.add(
+                    Objective(
+                        objectivePk: "-2",
+                        name: "example-goals-2".tr(),
+                        amount: 2000,
+                        order: 0,
+                        dateCreated:
+                            DateTime.now().subtract(Duration(days: 10)),
+                        income: false,
+                        pinned: false,
+                        iconName: "car(1).png",
+                        colour: toHexString(Colors.orangeAccent),
+                        walletFk: "0",
+                        archived: false,
+                        type: ObjectiveType.goal),
+                  );
+                }
+                Widget addButton = showAddButton == false
+                    ? SizedBox.shrink()
+                    : Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Padding(
+                                  padding: EdgeInsetsDirectional.only(
+                                    top: getPlatform() == PlatformOS.isIOS
+                                        ? 10
+                                        : 0,
+                                    bottom: 20,
+                                  ),
+                                  child: Padding(
+                                    padding: EdgeInsetsDirectional.symmetric(
+                                      horizontal:
+                                          getPlatform() == PlatformOS.isIOS
+                                              ? 13
+                                              : 0,
+                                    ),
+                                    child: AddButton(
+                                      onTap: () {},
+                                      openPage: AddObjectivePage(
+                                        routesToPopAfterDelete:
+                                            RoutesToPopAfterDelete
+                                                .PreventDelete,
+                                        objectiveType: objectiveType,
+                                        selectedIncome: isIncome,
+                                      ),
+                                      height: 150,
+                                    ),
+                                  ),
+                                ),
                               ),
-                              height: 150,
-                            ),
+                            ],
+                          ),
+                          if (showDemoObjectives)
+                            Padding(
+                              padding:
+                                  const EdgeInsetsDirectional.only(bottom: 8.0),
+                              child: TextFont(
+                                text: "example-goals".tr(),
+                                textColor: getColor(context, "black")
+                                    .withOpacity(0.25),
+                                fontSize: 16,
+                                textAlign: TextAlign.center,
+                              ),
+                            )
+                        ],
+                      );
+                return SliverPadding(
+                  padding: EdgeInsetsDirectional.symmetric(
+                    vertical: getPlatform() == PlatformOS.isIOS ? 3 : 7,
+                    horizontal: getPlatform() == PlatformOS.isIOS ? 0 : 13,
+                  ),
+                  sliver: enableDoubleColumn(context)
+                      ? SliverGrid(
+                          gridDelegate:
+                              SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 500.0,
+                            mainAxisExtent: 160,
+                            mainAxisSpacing:
+                                getPlatform() == PlatformOS.isIOS ? 0 : 15.0,
+                            crossAxisSpacing:
+                                getPlatform() == PlatformOS.isIOS ? 0 : 15.0,
+                            childAspectRatio: 5,
+                          ),
+                          delegate: SliverChildBuilderDelegate(
+                            (BuildContext context, int index) {
+                              if ((showDemoObjectives && index == 0) ||
+                                  (showDemoObjectives == false &&
+                                      index == objectivesList.length)) {
+                                return showAddButton == false
+                                    ? SizedBox.shrink()
+                                    : AddButton(
+                                        onTap: () {},
+                                        openPage: AddObjectivePage(
+                                          routesToPopAfterDelete:
+                                              RoutesToPopAfterDelete
+                                                  .PreventDelete,
+                                          objectiveType: objectiveType,
+                                          selectedIncome: isIncome,
+                                        ),
+                                      );
+                              } else {
+                                Objective objective = objectivesList[
+                                    index - (showDemoObjectives ? 1 : 0)];
+                                return ObjectiveContainer(
+                                  index: index,
+                                  objective: objective,
+                                  demoObjective: showDemoObjectives,
+                                  isGridView: true,
+                                  forcedTotalAmount: showDemoObjectives
+                                      ? (objective.income
+                                              ? randomInt[index].toDouble() * -1
+                                              : randomInt[index].toDouble()) *
+                                          15
+                                      : null,
+                                  forcedNumberTransactions: showDemoObjectives
+                                      ? randomInt[index]
+                                      : null,
+                                );
+                              }
+                            },
+                            childCount: (objectivesList.length) + 1,
+                          ),
+                        )
+                      : SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (BuildContext context, int index) {
+                              if ((showDemoObjectives && index == 0) ||
+                                  (showDemoObjectives == false &&
+                                      index == objectivesList.length)) {
+                                return addButton;
+                              } else {
+                                Objective objective = objectivesList[
+                                    index - (showDemoObjectives ? 1 : 0)];
+                                return Padding(
+                                  padding: EdgeInsetsDirectional.only(
+                                    bottom: getPlatform() == PlatformOS.isIOS
+                                        ? 0
+                                        : 16.0,
+                                  ),
+                                  child: ObjectiveContainer(
+                                    index: index,
+                                    objective: objective,
+                                    demoObjective: showDemoObjectives,
+                                    forcedTotalAmount: showDemoObjectives
+                                        ? (objective.income
+                                                ? randomInt[index].toDouble() *
+                                                    -1
+                                                : randomInt[index].toDouble()) *
+                                            15
+                                        : null,
+                                    forcedNumberTransactions: showDemoObjectives
+                                        ? randomInt[index]
+                                        : null,
+                                  ),
+                                );
+                              }
+                            },
+                            childCount: (objectivesList.length) + 1,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  if (showDemoObjectives)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(bottom: 8.0),
-                      child: TextFont(
-                        text: "example-goals".tr(),
-                        textColor: getColor(context, "black").withOpacity(0.25),
-                        fontSize: 16,
-                        textAlign: TextAlign.center,
-                      ),
-                    )
-                ],
-              );
-        return SliverPadding(
-          padding: EdgeInsetsDirectional.symmetric(
-            vertical: getPlatform() == PlatformOS.isIOS ? 3 : 7,
-            horizontal: getPlatform() == PlatformOS.isIOS ? 0 : 13,
-          ),
-          sliver: enableDoubleColumn(context)
-              ? SliverGrid(
-                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 500.0,
-                    mainAxisExtent: 160,
-                    mainAxisSpacing:
-                        getPlatform() == PlatformOS.isIOS ? 0 : 15.0,
-                    crossAxisSpacing:
-                        getPlatform() == PlatformOS.isIOS ? 0 : 15.0,
-                    childAspectRatio: 5,
-                  ),
-                  delegate: SliverChildBuilderDelegate(
-                    (BuildContext context, int index) {
-                      if ((showDemoObjectives && index == 0) ||
-                          (showDemoObjectives == false &&
-                              index == objectivesList.length)) {
-                        return showAddButton == false
-                            ? SizedBox.shrink()
-                            : AddButton(
-                                onTap: () {},
-                                openPage: AddObjectivePage(
-                                  routesToPopAfterDelete:
-                                      RoutesToPopAfterDelete.PreventDelete,
-                                  objectiveType: objectiveType,
-                                  selectedIncome: isIncome,
-                                ),
-                              );
-                      } else {
-                        Objective objective = objectivesList[
-                            index - (showDemoObjectives ? 1 : 0)];
-                        return ObjectiveContainer(
-                          index: index,
-                          objective: objective,
-                          demoObjective: showDemoObjectives,
-                          isGridView: true,
-                          forcedTotalAmount: showDemoObjectives
-                              ? (objective.income
-                                      ? randomInt[index].toDouble() * -1
-                                      : randomInt[index].toDouble()) *
-                                  15
-                              : null,
-                          forcedNumberTransactions:
-                              showDemoObjectives ? randomInt[index] : null,
-                        );
-                      }
-                    },
-                    childCount: (objectivesList.length) + 1,
-                  ),
-                )
-              : SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (BuildContext context, int index) {
-                      if ((showDemoObjectives && index == 0) ||
-                          (showDemoObjectives == false &&
-                              index == objectivesList.length)) {
-                        return addButton;
-                      } else {
-                        Objective objective = objectivesList[
-                            index - (showDemoObjectives ? 1 : 0)];
-                        return Padding(
-                          padding: EdgeInsetsDirectional.only(
-                            bottom:
-                                getPlatform() == PlatformOS.isIOS ? 0 : 16.0,
-                          ),
-                          child: ObjectiveContainer(
-                            index: index,
-                            objective: objective,
-                            demoObjective: showDemoObjectives,
-                            forcedTotalAmount: showDemoObjectives
-                                ? (objective.income
-                                        ? randomInt[index].toDouble() * -1
-                                        : randomInt[index].toDouble()) *
-                                    15
-                                : null,
-                            forcedNumberTransactions:
-                                showDemoObjectives ? randomInt[index] : null,
-                          ),
-                        );
-                      }
-                    },
-                    childCount: (objectivesList.length) + 1,
-                  ),
-                ),
-        );
-      },
-    );
+                );
+              },
+            ));
   }
 }
 
 class ObjectiveListDifferenceLoan extends StatelessWidget {
   const ObjectiveListDifferenceLoan({
     this.searchFor,
+    this.closedLoans = false,
     super.key,
   });
+  final bool closedLoans;
   final String? searchFor;
   @override
   Widget build(BuildContext context) {
@@ -324,49 +371,52 @@ class ObjectiveListDifferenceLoan extends StatelessWidget {
       return SliverToBoxAdapter(
         child: SizedBox.shrink(),
       );
-    return StreamBuilder<List<Objective>>(
-      stream: database.watchAllObjectives(
-        objectiveType: ObjectiveType.loan,
-        searchFor: searchFor,
-        isIncome: null,
-        hideArchived: true,
-        showDifferenceLoans: true,
-      ),
-      builder: (context, snapshot) {
-        List<Objective> objectivesList = snapshot.data ?? [];
-        if (objectivesList.length <= 0)
-          return SliverToBoxAdapter(
-            child: SizedBox.shrink(),
-          );
-        return SliverPadding(
-          padding: EdgeInsetsDirectional.symmetric(
-            vertical: getPlatform() == PlatformOS.isIOS ? 3 : 7,
-            horizontal: getPlatform() == PlatformOS.isIOS ? 0 : 13,
-          ),
-          sliver: SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (BuildContext context, int index) {
-                Objective objective = objectivesList[index];
-                return Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    bottom: getPlatform() == PlatformOS.isIOS
-                        ? 0
-                        : index == objectivesList.length - 1
-                            ? 0
-                            : 10,
+    return LoanFilter(
+        closed: closedLoans,
+        builder: (context, shown) => StreamBuilder<List<Objective>>(
+              stream: database.watchAllObjectives(
+                objectiveType: ObjectiveType.loan,
+                searchFor: searchFor,
+                isIncome: null,
+                hideArchived: false,
+                showDifferenceLoans: true,
+              ),
+              builder: (context, snapshot) {
+                List<Objective> objectivesList =
+                    (snapshot.data ?? []).where(shown).toList();
+                if (objectivesList.length <= 0)
+                  return SliverToBoxAdapter(
+                    child: SizedBox.shrink(),
+                  );
+                return SliverPadding(
+                  padding: EdgeInsetsDirectional.symmetric(
+                    vertical: getPlatform() == PlatformOS.isIOS ? 3 : 7,
+                    horizontal: getPlatform() == PlatformOS.isIOS ? 0 : 13,
                   ),
-                  child: ObjectiveContainerDifferenceLoan(
-                    index: index,
-                    objective: objective,
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (BuildContext context, int index) {
+                        Objective objective = objectivesList[index];
+                        return Padding(
+                          padding: EdgeInsetsDirectional.only(
+                            bottom: getPlatform() == PlatformOS.isIOS
+                                ? 0
+                                : index == objectivesList.length - 1
+                                    ? 0
+                                    : 10,
+                          ),
+                          child: ObjectiveContainerDifferenceLoan(
+                            index: index,
+                            objective: objective,
+                          ),
+                        );
+                      },
+                      childCount: objectivesList.length,
+                    ),
                   ),
                 );
               },
-              childCount: objectivesList.length,
-            ),
-          ),
-        );
-      },
-    );
+            ));
   }
 }
 

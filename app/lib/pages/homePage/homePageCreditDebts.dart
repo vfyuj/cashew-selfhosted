@@ -35,15 +35,13 @@ class HomePageCreditDebts extends StatelessWidget {
                   isCredit: true,
                   followCustomPeriodCycle: true,
                   cycleSettingsExtension: "CreditDebts",
-                  selectedTab: null,
                 ),
                 totalWithCountStream2:
-                    database.watchTotalWithCountOfCreditDebtLongTermLoansOffset(
+                    database.watchTotalWithCountOfCreditDebtLoansOffset(
                   allWallets: Provider.of<AllWallets>(context),
                   isCredit: true,
                   followCustomPeriodCycle: true,
                   cycleSettingsExtension: "CreditDebts",
-                  selectedTab: null,
                 ),
                 textColor: getColor(context, "unPaidUpcoming"),
                 openPage: CreditDebtTransactions(isCredit: true),
@@ -63,15 +61,13 @@ class HomePageCreditDebts extends StatelessWidget {
                   isCredit: false,
                   cycleSettingsExtension: "CreditDebts",
                   followCustomPeriodCycle: true,
-                  selectedTab: null,
                 ),
                 totalWithCountStream2:
-                    database.watchTotalWithCountOfCreditDebtLongTermLoansOffset(
+                    database.watchTotalWithCountOfCreditDebtLoansOffset(
                   allWallets: Provider.of<AllWallets>(context),
                   isCredit: false,
                   cycleSettingsExtension: "CreditDebts",
                   followCustomPeriodCycle: true,
-                  selectedTab: null,
                 ),
                 textColor: getColor(context, "unPaidOverdue"),
                 openPage: CreditDebtTransactions(isCredit: false),

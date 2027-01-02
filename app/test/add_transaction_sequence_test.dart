@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cashew_selfhosted/widgets/incomeExpenseTabSelector.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/pages/addTransactionPage.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart' as globals;
@@ -39,6 +40,7 @@ class _MemoryFinanceDatabase extends FinanceDatabase {
   @override
   Stream<List<TransactionCategory>> watchAllCategories({
     String? searchFor,
+    List<String>? hideArchivedExcept,
     int? limit,
     int? offset,
     List<String>? mainCategoryPks,
@@ -99,13 +101,14 @@ void main() {
     translations = json.decode(
       File('assets/translations/generated/en.json').readAsStringSync(),
     ) as Map<String, dynamic>;
-    TransactionCategory category(String pk, {String? mainPk}) =>
+    TransactionCategory category(String pk,
+            {String? mainPk, bool income = false}) =>
         TransactionCategory(
           categoryPk: pk,
           name: pk,
           dateCreated: DateTime(2026, 1, 1),
           order: 0,
-          income: false,
+          income: income,
           methodAdded: MethodAdded.csv,
           mainCategoryPk: mainPk,
         );
@@ -113,6 +116,7 @@ void main() {
       category('groceries'),
       category('transport'),
       category('taxi', mainPk: 'transport'),
+      category('repayment', income: true),
     ]);
     globals.database = database;
     wallet = TransactionWallet(
@@ -154,6 +158,7 @@ void main() {
   Future<void> pumpAddTransactionPage(
     WidgetTester tester, {
     bool startInitialAddTransactionSequence = true,
+    bool? selectedIncome,
   }) async {
     await tester.pumpWidget(
       Provider<AllWallets>.value(
@@ -171,6 +176,7 @@ void main() {
               supportedLocales: context.supportedLocales,
               locale: context.locale,
               home: AddTransactionPage(
+                selectedIncome: selectedIncome,
                 startInitialAddTransactionSequence:
                     startInitialAddTransactionSequence,
                 routesToPopAfterDelete: RoutesToPopAfterDelete.None,
@@ -243,8 +249,8 @@ void main() {
     try {
       await pumpAddTransactionPage(tester);
 
-      Navigator.of(tester.element(
-              find.byType(SelectCategoryWithIncomeExpenseSelector)))
+      Navigator.of(tester
+              .element(find.byType(SelectCategoryWithIncomeExpenseSelector)))
           .pop();
       await settle(tester);
 
@@ -270,6 +276,38 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(SelectAmount), findsNothing);
+    } finally {
+      await cleanUpWidgetTest(tester);
+    }
+  });
+
+  bool isIncome(WidgetTester tester) => tester
+      .widget<IncomeExpenseTabSelector>(
+          find.byType(IncomeExpenseTabSelector).first)
+      .initialTabIsIncome;
+
+  testWidgets('a category sets the type while none was chosen', (tester) async {
+    try {
+      await pumpAddTransactionPage(tester);
+      await tapCategory(tester, 'repayment');
+      Navigator.of(tester.element(find.byType(SelectAmount))).pop();
+      await settle(tester);
+      expect(isIncome(tester), isTrue);
+    } finally {
+      await cleanUpWidgetTest(tester);
+    }
+  });
+
+  testWidgets('a category never changes an expense that was chosen',
+      (tester) async {
+    // A repayment category marked as income used to save a payment as money
+    // received.
+    try {
+      await pumpAddTransactionPage(tester, selectedIncome: false);
+      await tapCategory(tester, 'repayment');
+      Navigator.of(tester.element(find.byType(SelectAmount))).pop();
+      await settle(tester);
+      expect(isIncome(tester), isFalse);
     } finally {
       await cleanUpWidgetTest(tester);
     }

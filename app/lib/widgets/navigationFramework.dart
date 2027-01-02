@@ -747,59 +747,6 @@ class AddMoreThingsPopup extends StatelessWidget {
             routesToPopAfterDelete: RoutesToPopAfterDelete.None,
             objectiveType: ObjectiveType.loan,
           ),
-          widgetAfter: SelectChips(
-            padding: EdgeInsetsDirectional.symmetric(horizontal: 13),
-            items: ["long-term", "one-time"],
-            getSelected: (_) {
-              return false;
-            },
-            // extraWidget: SelectChipsAddButtonExtraWidget(
-            //   openPage: AddObjectivePage(
-            //     routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-            //   ),
-            //   shouldPushRoute: true,
-            //   popCurrentRoute: true,
-            // ),
-            // extraWidgetAtBeginning: true,
-            onSelected: (String selection) async {
-              popRoute(context);
-              if (selection == "long-term") {
-                pushRoute(
-                  context,
-                  AddObjectivePage(
-                    routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-                    objectiveType: ObjectiveType.loan,
-                  ),
-                );
-              } else {
-                pushRoute(
-                  context,
-                  AddTransactionPage(
-                    routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-                    selectedType: TransactionSpecialType.credit,
-                  ),
-                );
-              }
-            },
-            getLabel: (String selection) {
-              return selection.tr();
-            },
-            getAvatar: (String selection) {
-              return LayoutBuilder(builder: (context2, constraints) {
-                return Icon(
-                  selection == "long-term"
-                      ? appStateSettings["outlinedIcons"]
-                          ? Icons.av_timer_outlined
-                          : Icons.av_timer_rounded
-                      : appStateSettings["outlinedIcons"]
-                          ? Icons.event_available_outlined
-                          : Icons.event_available_rounded,
-                  color: Theme.of(context).colorScheme.primary,
-                  size: constraints.maxWidth,
-                );
-              });
-            },
-          ),
         ),
         AddThing(
           iconData: navBarIconsData["goals"]!.iconData,

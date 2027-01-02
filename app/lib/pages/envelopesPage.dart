@@ -345,10 +345,6 @@ class _EnvelopeSectionState extends State<EnvelopeSection> {
   Widget build(BuildContext context) {
     final AllWallets allWallets = Provider.of<AllWallets>(context);
     final EnvelopePlan plan = widget.plan;
-    final List<TransactionCategory> categories =
-        plan.categoriesOfType(income: widget.income);
-    if (categories.isEmpty) return SliverToBoxAdapter();
-
     return StreamBuilder<List<CategoryWithTotal>>(
       stream: _spent,
       builder: (context, spentSnapshot) {
@@ -360,6 +356,15 @@ class _EnvelopeSectionState extends State<EnvelopeSection> {
             entry.category.categoryPk:
                 widget.income ? entry.total : -entry.total,
         };
+        final List<TransactionCategory> categories = plan.categoriesFor(
+          income: widget.income,
+          periodStart: widget.month,
+          usedCategoryPks: {
+            for (final entry in spentByCategoryPk.entries)
+              if (entry.value != 0) entry.key
+          },
+        );
+        if (categories.isEmpty) return SliverToBoxAdapter();
         double planned = 0;
         for (TransactionCategory category in categories) {
           planned += plan.amountFor(category.categoryPk, widget.month) ?? 0;
@@ -439,8 +444,21 @@ class EnvelopeEntry extends StatelessWidget {
     final Color categoryColor = HexColor(category.colour,
         defaultColor: Theme.of(context).colorScheme.primary);
     final bool beyondPlan = amount != null && spent > amount;
+    final bool archived = plan.isArchivedIn(category.categoryPk, month);
     final Color black = getColor(context, "black");
     const double borderRadius = 20;
+    // Nothing planned and nothing moved: there is nothing to look at, so the
+    // card gives up its colour and steps back behind the ones in use.
+    final bool empty = amountOrZero == 0 && spent == 0;
+    Widget fadeIfEmpty(Widget content) => empty
+        ? Opacity(
+            opacity: 0.5,
+            child: ColorFiltered(
+              colorFilter: ColorFilter.saturation(0),
+              child: content,
+            ),
+          )
+        : content;
 
     // Laid out like ObjectiveContainer (the goal and loan card) -- same type
     // sizes, spacing, icon and surface -- so the home page reads as one set.
@@ -472,7 +490,7 @@ class EnvelopeEntry extends StatelessWidget {
               ),
             );
           },
-          child: Padding(
+          child: fadeIfEmpty(Padding(
             padding: const EdgeInsetsDirectional.only(
                 start: 30, end: 20, top: 18, bottom: 23),
             child: Column(
@@ -536,11 +554,15 @@ class EnvelopeEntry extends StatelessWidget {
                   // An amount carried forward from an earlier month is still the
                   // plan for this one. Only a category with no plan at all
                   // invites setting one.
-                  target: amount == null
-                      ? "set-amount".tr()
-                      : convertToMoney(allWallets, amount),
-                  onTap: () =>
-                      enterEnvelopeAmountPopup(context, category, month, plan),
+                  target: archived
+                      ? null
+                      : amount == null
+                          ? "set-amount".tr()
+                          : convertToMoney(allWallets, amount),
+                  onTap: archived
+                      ? null
+                      : () => enterEnvelopeAmountPopup(
+                          context, category, month, plan),
                 ),
                 SizedBox(height: 8),
                 // No "today" marker here: its label needs 20px of empty space
@@ -559,7 +581,7 @@ class EnvelopeEntry extends StatelessWidget {
                 ),
               ],
             ),
-          ),
+          )),
         ),
       ),
     );

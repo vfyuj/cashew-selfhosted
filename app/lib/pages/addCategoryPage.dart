@@ -5,6 +5,7 @@ import 'package:cashew_selfhosted/pages/addTransactionPage.dart';
 import 'package:cashew_selfhosted/pages/editAssociatedTitlesPage.dart';
 import 'package:cashew_selfhosted/pages/editCategoriesPage.dart';
 import 'package:cashew_selfhosted/pages/settingsPage.dart';
+import 'package:cashew_selfhosted/struct/categoryEnvelopes.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/widgets/categoryIcon.dart';
@@ -69,6 +70,8 @@ class _AddCategoryPageState extends State<AddCategoryPage>
   late bool selectedIncome = widget.initiallyIsExpense == false;
   bool? canAddCategory;
   TransactionCategory? widgetCategory;
+  late final Stream<Map<String, DateTime>> _archivedCategories =
+      database.watchArchivedCategories();
   List<String>? selectedMembers;
   TextEditingController _titleController = TextEditingController();
   bool userAttemptedToChangeTitle = false;
@@ -445,6 +448,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
         },
         actions: [
           widget.category != null &&
+                  widget.category!.categoryPk != balanceCorrectionCategoryPk &&
                   widget.routesToPopAfterDelete !=
                       RoutesToPopAfterDelete.PreventDelete
               ? IconButton(
@@ -679,6 +683,39 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                           isWideOutlined: true,
                         ),
                       ),
+                if (widgetCategory != null && widgetCategory!.categoryPk != "0")
+                  Padding(
+                    padding: EdgeInsetsDirectional.only(
+                      start: 20,
+                      end: 20,
+                      top: 10,
+                    ),
+                    child: StreamBuilder<Map<String, DateTime>>(
+                      stream: _archivedCategories,
+                      builder: (context, snapshot) {
+                        final bool isArchived = snapshot.data
+                                ?.containsKey(widgetCategory!.categoryPk) ??
+                            false;
+                        return SettingsContainer(
+                          isOutlined: true,
+                          onTap: () => toggleCategoryArchived(
+                              widgetCategory!, isArchived),
+                          title: isArchived
+                              ? "unarchive-category".tr()
+                              : "archive-category".tr(),
+                          icon: isArchived
+                              ? appStateSettings["outlinedIcons"]
+                                  ? Icons.unarchive_outlined
+                                  : Icons.unarchive_rounded
+                              : appStateSettings["outlinedIcons"]
+                                  ? Icons.archive_outlined
+                                  : Icons.archive_rounded,
+                          iconScale: 1,
+                          isWideOutlined: true,
+                        );
+                      },
+                    ),
+                  ),
                 widgetCategory == null ||
                         widget.routesToPopAfterDelete ==
                             RoutesToPopAfterDelete.PreventDelete ||
@@ -817,6 +854,17 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                         ),
                         canDelete: widget.routesToPopAfterDelete !=
                             RoutesToPopAfterDelete.PreventDelete,
+                        // There has to be another subcategory to merge into.
+                        extraIcon: subCategories.length < 2
+                            ? null
+                            : appStateSettings["outlinedIcons"]
+                                ? Icons.merge_outlined
+                                : Icons.merge_rounded,
+                        onExtra: () => mergeSubcategoryPopup(
+                          context,
+                          subcategoryOriginal: category,
+                          routesToPopAfterDelete: RoutesToPopAfterDelete.None,
+                        ),
                         content: Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [

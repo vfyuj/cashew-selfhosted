@@ -463,7 +463,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
     return EnvelopePlanBuilder(
       builder: (context, plan) {
         final List<TransactionCategory> categories =
-            plan.categoriesOfType(income: income);
+            plan.categoriesFor(income: income, periodStart: thisMonth);
 
         double listedTotal = 0;
         final List<Widget> rows = [];
@@ -593,7 +593,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
           onBoardingBody("onboarding-info-categories".tr()),
           SizedBox(height: 15),
           StreamBuilder<List<TransactionCategory>>(
-            stream: database.watchAllCategories(),
+            stream: database.watchAllCategories(hideArchivedExcept: const []),
             builder: (context, snapshot) {
               List<TransactionCategory> categories = (snapshot.data ?? [])
                   .where((category) =>

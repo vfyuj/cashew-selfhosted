@@ -49,6 +49,7 @@ void main() {
     // envelopes screen needs on the very first launch after an upgrade or a
     // restored backup.
     expect(await db.getAllCategoryEnvelopes(), isEmpty);
+    expect(await db.getArchivedCategories(), isEmpty);
   });
 
   test('a run that straddles a second boundary still validates', () async {

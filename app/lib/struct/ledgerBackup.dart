@@ -102,8 +102,7 @@ Future<Json> readBackup(Uint8List bytes) async {
       for (final entry in ledgerTables.entries) {
         final name = entry.key;
         if (!tables.contains(name)) {
-          // Original Cashew has no fork-specific envelope table.
-          if (name == 'category_envelopes') {
+          if (forkLedgerTables.contains(name)) {
             result[name] = <Json>[];
             continue;
           }
@@ -236,6 +235,9 @@ class BackupRepairs {
         rows('categories').add(placeholder);
       }
     }
+    // Only a flag on a category, so without that category it says nothing.
+    rows('archived_categories')
+        .removeWhere((row) => !categories.contains(row['category_pk']));
     final missing = <String, List<Json>>{};
     for (final name in [
       'transactions',
@@ -364,7 +366,7 @@ class LedgerBackups {
     for (final entry in ledgerTables.entries) {
       final table = entry.key;
       final before = {
-        for (final row in current['tables'][table] as List)
+        for (final row in current['tables'][table] as List? ?? const [])
           row[entry.value]: row
       };
       for (final row in replacement[table] as List) {

@@ -31,6 +31,12 @@ class _HomePageObjectivesState extends State<HomePageObjectives> {
   double height = 0;
   @override
   Widget build(BuildContext context) {
+    if (widget.objectiveType == ObjectiveType.goal)
+      return _build(context, (_) => true);
+    return LoanFilter(builder: _build);
+  }
+
+  Widget _build(BuildContext context, bool Function(Objective) shown) {
     const double borderRadius = 15;
     Widget child = KeepAliveClientMixin(
       child: Column(
@@ -40,7 +46,8 @@ class _HomePageObjectivesState extends State<HomePageObjectives> {
                 .getAllPinnedObjectives(
                   objectiveType: widget.objectiveType,
                 )
-                .$1,
+                .$1
+                .map((loans) => loans.where(shown).toList()),
             builder: (context, snapshot) {
               if (snapshot.hasData && snapshot.data != null) {
                 if (snapshot.data?.length == 0) {
@@ -59,7 +66,7 @@ class _HomePageObjectivesState extends State<HomePageObjectives> {
                     width: null,
                     labelUnder: widget.objectiveType == ObjectiveType.goal
                         ? "goal".tr()
-                        : "long-term-loan".tr(),
+                        : "loan".tr(),
                     margin: const EdgeInsetsDirectional.only(
                         start: 13, end: 13, bottom: 13),
                     icon: Icons.format_list_bulleted_add,
@@ -192,7 +199,8 @@ class _HomePageObjectivesState extends State<HomePageObjectives> {
                     objectiveType: widget.objectiveType,
                     showDifferenceLoans: true,
                   )
-                  .$1,
+                  .$1
+                  .map((loans) => loans.where(shown).toList()),
               builder: (context, snapshot) {
                 if (snapshot.hasData &&
                     snapshot.data != null &&
@@ -303,7 +311,7 @@ class EditHomePagePinnedGoalsPopup extends StatelessWidget {
                 NoResultsCreate(
                   message: objectiveType == ObjectiveType.goal
                       ? "no-goals-found".tr()
-                      : "no-long-term-loans-found".tr(),
+                      : "no-loans-found".tr(),
                   buttonLabel: objectiveType == ObjectiveType.goal
                       ? "create-goal".tr()
                       : "create-loan".tr(),

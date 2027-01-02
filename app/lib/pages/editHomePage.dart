@@ -189,8 +189,7 @@ class _EditHomePageState extends State<EditHomePage> {
           ),
           "creditDebts": EditHomePageItem(
             icon: getTransactionTypeIcon(TransactionSpecialType.credit),
-            // name: "lent-and-borrowed".tr(),
-            name: "loans".tr(),
+            name: "lent-and-borrowed".tr(),
             isEnabled: isHomeScreenSectionEnabled(context, "showCreditDebt"),
             onSwitched: (value) {
               switchHomeScreenSection(context, "showCreditDebt", value);
@@ -203,7 +202,7 @@ class _EditHomePageState extends State<EditHomePage> {
             icon: appStateSettings["outlinedIcons"]
                 ? Icons.av_timer_outlined
                 : Icons.av_timer_rounded,
-            name: "long-term-loans".tr(),
+            name: "loans".tr(),
             isEnabled:
                 isHomeScreenSectionEnabled(context, "showObjectiveLoans"),
             onSwitched: (value) {

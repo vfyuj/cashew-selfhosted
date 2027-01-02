@@ -18,7 +18,7 @@ Choose the recovery path by what needs to survive. A household file can restore 
 
 ## Contents and storage
 
-Every app export and stored copy starts with a fresh authenticated server snapshot. The [portable writer](../app/lib/struct/ledgerBackup.dart) creates a separate v48 database with the nine household tables and the caller's allowlisted display preferences in settings row zero. It excludes other profiles, login credentials, the command journal, exchange rates and attachment bytes. Links to receipts remain in transaction notes. Treat the file as sensitive.
+Every app export and stored copy starts with a fresh authenticated server snapshot. The [portable writer](../app/lib/struct/ledgerBackup.dart) creates a separate v48 database with the ten household tables and the caller's allowlisted display preferences in settings row zero. It excludes other profiles, login credentials, the command journal, exchange rates and attachment bytes. Links to receipts remain in transaction notes. Treat the file as sensitive.
 
 The app stores dated `.sqlite` copies under the caller's `backup/<userId>/` folder via `/backup`. Two members share the transactions but manage their own files; there is no alternate backup destination.
 
@@ -27,7 +27,7 @@ App backups are enabled by default. On startup, the app checks whether 1, 3, 7, 
 ## Restoring a household
 
 1. Read the chosen image in isolation. Check the SQLite header, supported schema, integrity, required tables and columns, unique nonempty keys, readable rows and at least one wallet. The selected file stays unchanged.
-2. Prepare compatible rows and show the effect before any replacement. A file without the fork's envelope table supplies an empty plan. Older envelopes with no wallet use the saved primary account or the only available account. A missing transaction budget-exclusion column is treated as null.
+2. Prepare compatible rows and show the effect before any replacement. A file without the fork's envelope table supplies an empty plan, and one without the archive table means nothing is archived. Older envelopes with no wallet use the saved primary account or the only available account. A missing transaction budget-exclusion column is treated as null.
 3. Compare the proposed rows with a fresh server snapshot. Show the filename and before/after counts for accounts, transactions, categories and envelopes. Report the repairs below. A matching file requires no command, safety copy or automation change.
 4. Ask for confirmation that this changes the finances of **every household member**. Rows absent from the chosen file will be deleted. The current personal profiles stay in place. Cancellation leaves the ledger untouched.
 5. Recheck membership and revision. Save a safety copy of the current snapshot on the user's own server. Download it and compare the bytes. If this fails, stop before replacing any rows.

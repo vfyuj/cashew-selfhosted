@@ -5283,6 +5283,7 @@ final class Schema48 extends i0.VersionedSchema {
     scannerTemplates,
     deleteLogs,
     categoryEnvelopes,
+    archivedCategories,
   ];
   late final Shape33 wallets = Shape33(
       source: i0.VersionedTable(
@@ -5558,6 +5559,21 @@ final class Schema48 extends i0.VersionedSchema {
         attachedDatabase: database,
       ),
       alias: null);
+  late final Shape39 archivedCategories = Shape39(
+      source: i0.VersionedTable(
+        entityName: 'archived_categories',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(category_pk)',
+        ],
+        columns: [
+          _column_101,
+          _column_102,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
 }
 
 class Shape38 extends i0.VersionedTable {
@@ -5576,6 +5592,22 @@ class Shape38 extends i0.VersionedTable {
       columnsByName['wallet_fk']! as i1.GeneratedColumn<String>;
 }
 
+class Shape39 extends i0.VersionedTable {
+  Shape39({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get categoryPk =>
+      columnsByName['category_pk']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<DateTime> get archivedFrom =>
+      columnsByName['archived_from']! as i1.GeneratedColumn<DateTime>;
+}
+
+i1.GeneratedColumn<String> _column_101(String aliasedName) =>
+    i1.GeneratedColumn<String>('category_pk', aliasedName, false,
+        type: i1.DriftSqlType.string,
+        defaultConstraints: i1.GeneratedColumn.constraintIsAlways(
+            'REFERENCES categories (category_pk)'));
+i1.GeneratedColumn<DateTime> _column_102(String aliasedName) =>
+    i1.GeneratedColumn<DateTime>('archived_from', aliasedName, false,
+        type: i1.DriftSqlType.dateTime);
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema34 schema) from33To34,
   required Future<void> Function(i1.Migrator m, Schema35 schema) from34To35,

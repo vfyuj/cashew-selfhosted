@@ -35,6 +35,8 @@ class _EnvelopePlanBuilderState extends State<EnvelopePlanBuilder> {
       database.watchAllCategories();
   late final Stream<List<CategoryEnvelope>> _envelopes =
       database.watchAllCategoryEnvelopes();
+  late final Stream<Map<String, DateTime>> _archived =
+      database.watchArchivedCategories();
 
   @override
   Widget build(BuildContext context) {
@@ -44,16 +46,21 @@ class _EnvelopePlanBuilderState extends State<EnvelopePlanBuilder> {
         return StreamBuilder<List<CategoryEnvelope>>(
           stream: _envelopes,
           builder: (context, envelopesSnapshot) {
-            return widget.builder(
-              context,
-              buildEnvelopePlan(
-                categoriesSnapshot.data ?? const <TransactionCategory>[],
-                envelopesSnapshot.data ?? const <CategoryEnvelope>[],
-                // Every amount the plan hands out comes back in the primary
-                // account's currency. Watched rather than read once: changing
-                // the primary account has to move the plan on screen the same
-                // way it moves everything else.
-                allWallets: Provider.of<AllWallets>(context),
+            return StreamBuilder<Map<String, DateTime>>(
+              stream: _archived,
+              builder: (context, archivedSnapshot) => widget.builder(
+                context,
+                buildEnvelopePlan(
+                  categoriesSnapshot.data ?? const <TransactionCategory>[],
+                  envelopesSnapshot.data ?? const <CategoryEnvelope>[],
+                  archivedFrom:
+                      archivedSnapshot.data ?? const <String, DateTime>{},
+                  // Every amount the plan hands out comes back in the primary
+                  // account's currency. Watched rather than read once: changing
+                  // the primary account has to move the plan on screen the same
+                  // way it moves everything else.
+                  allWallets: Provider.of<AllWallets>(context),
+                ),
               ),
             );
           },

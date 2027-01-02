@@ -12,7 +12,7 @@ One row per category per month, in the fork-owned `CategoryEnvelopes` table
 | | |
 |---|---|
 | Period | One calendar month. There is no other option, so there is no cycle to configure. |
-| Which categories | Main categories, minus the balance-correction category `"0"` (corrections and transfers are not planned spending). Subcategories roll up into their parent. |
+| Which categories | Main categories, minus the balance-correction category `"0"` (corrections and transfers are not planned spending), and minus archived ones from the month they were archived. Subcategories roll up into their parent. |
 | Income or expense | Read from `Categories.income`. **Never stored on the envelope.** |
 | Order | `Categories.order`, the household's own column — the same order the categories screen has, which is where it is changed. Shared, not personal: everyone with the same data sees the same order. |
 | Visibility | The category list's. Envelopes have no list of their own to hide from. |
@@ -32,10 +32,10 @@ the outer stream for exactly this reason; amounts and spending totals are inner 
 in either shows as a missing number rather than a missing row.
 
 **It follows the category list through every change.** Create a category and its envelope is there on
-the next stream emit; delete it and its rows go too, with tombstones. Demote a main category to a
-subcategory and it drops off the plan while its rows stay in the table — promote it back and the
-amounts it had come back with it. All of this falls out of deriving the list rather than storing it;
-`test/schema_migration_test.dart` pins the whole sequence.
+the next stream emit; delete it and its rows go too. Merge it, or turn it into a subcategory, and its
+plan is added to the category its transactions moved to, month by month (`foldEnvelopes`), so a past
+month still compares the same plan with the same spending. That happens only between two categories
+of the same type; otherwise the plan is left alone. `test/archive_and_loans_test.dart` pins it.
 
 **The primary key is derived, not generated:** `"<categoryPk>:<yyyy-MM>"`. Two devices that set the
 same category's amount for the same month write the same row, so the merge is a normal
@@ -63,6 +63,30 @@ duplicate envelopes, envelopes whose income flag drifted away from the category'
 reappearing after being deleted, and zero-amount rows racing real ones through sync at first launch.
 There is no reconciler here, because there is nothing to reconcile.
 
+## Archived categories
+
+A category the household has stopped using is archived rather than merged or deleted, which would
+rewrite past months. One row in `ArchivedCategories` says so, with the first month it has no envelope
+in: the current month, or the next one if the current month already has transactions.
+
+- Months before that keep their envelopes and amounts. Later ones have neither, and the category shows
+  up there only if money moved in it anyway.
+- Pickers for something new leave it out, unless it is what the row being edited already has. Filters
+  still list it, and so does Edit Categories behind the archive icon or a search.
+- Its transactions, titles and loans are untouched. Restoring it deletes the row, and the plan carries
+  forward again from its last amount.
+
+**Moving a category's transactions gives the unnamed ones its name.** An unnamed transaction is shown
+under its category's name, so merging or demoting the category would otherwise rename it.
+
+**Only the balance-correction category cannot be deleted.** Deleting any other deletes its
+transactions. When some of them belong to loans, the confirmation says that what is owed will change
+(`hasLoanTransactions`).
+
+**Merging is the alternative to deleting**, so its button sits next to the delete button on each row, in
+Edit Categories and in a category's list of subcategories. A subcategory merges into another one of the
+same category, so one with no sibling has no button.
+
 ## The screen
 
 A card per category, laid out like the goal and loan card (`ObjectiveContainer`) so the home page
@@ -80,6 +104,8 @@ what is left and leading with what has moved. Both figures are always shown, so 
 the emphasis and never hides a number. One helper decides it for every screen —
 `envelopeHeadline` in `pages/envelopesPage.dart` — so the card and the detail page cannot disagree.
 A category with no plan at all always leads with what moved: there is no "remaining" to lead with.
+
+A card with no plan and nothing moved is drawn in grey and dimmed, so the ones in use stand out.
 
 Cards are arranged as on the goals and loans pages: a grid on wide screens, one column on a phone.
 Spending and income stay two labelled sections.

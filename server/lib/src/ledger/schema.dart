@@ -147,7 +147,15 @@ const columns = <String, Map<String, String>>{
     'date_time_modified': 'INTEGER?',
     'wallet_fk': 'TEXT',
   },
+  'archived_categories': {
+    'category_pk': 'TEXT',
+    'archived_from': 'INTEGER',
+  },
 };
+
+/// Tables added to the v48 format after the first v48 exports were written.
+/// An export without one has no rows for it.
+const optionalExportTables = {'archived_categories'};
 
 void createLedger(Database db) {
   db.execute('''CREATE TABLE IF NOT EXISTS ledger (

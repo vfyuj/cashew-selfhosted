@@ -6,9 +6,11 @@ import 'package:cashew_selfhosted/pages/objectivesListPage.dart';
 import 'package:cashew_selfhosted/pages/transactionFilters.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/defaultPreferences.dart';
+import 'package:cashew_selfhosted/struct/loans.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/widgets/animatedCircularProgress.dart';
 import 'package:cashew_selfhosted/widgets/animatedExpanded.dart';
+import 'package:cashew_selfhosted/widgets/button.dart';
 import 'package:cashew_selfhosted/widgets/categoryIcon.dart';
 import 'package:cashew_selfhosted/widgets/dropdownSelect.dart';
 import 'package:cashew_selfhosted/widgets/extraInfoBoxes.dart';
@@ -561,6 +563,10 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                   },
                 ),
               ),
+              if (widget.objective.type == ObjectiveType.loan)
+                SliverToBoxAdapter(
+                  child: LoanActions(objective: widget.objective),
+                ),
               if (getIsDifferenceOnlyLoan(widget.objective) == true)
                 SliverToBoxAdapter(child: SizedBox(height: 20)),
               if (getIsDifferenceOnlyLoan(widget.objective) == false)
@@ -686,4 +692,61 @@ String objectiveRemainingAmountText({
   result += convertToMoney(Provider.of<AllWallets>(context), objectiveAmount);
 
   return result;
+}
+
+/// Ways to finish a loan: record everything that is left, let it go, or bring a
+/// closed one back.
+class LoanActions extends StatelessWidget {
+  const LoanActions({required this.objective, super.key});
+  final Objective objective;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<Map<String, LoanBalance>>(
+      stream: database.watchLoanBalances(Provider.of<AllWallets>(context)),
+      builder: (context, snapshot) {
+        final LoanBalance? balance = snapshot.data?[objective.objectivePk];
+        final ColorScheme colors = Theme.of(context).colorScheme;
+        if (balance == null) return SizedBox.shrink();
+        final List<Widget> buttons = [
+          if (objective.archived)
+            Button(
+              label: "reopen-loan".tr(),
+              onTap: () => reopenLoan(objective),
+              color: colors.secondaryContainer,
+              textColor: colors.onSecondaryContainer,
+            )
+          else if (balance.hasTransactions || balance.remaining > 0) ...[
+            if (balance.isSettled == false)
+              Button(
+                label: balance.settlesAsIncome
+                    ? "collect-in-full".tr()
+                    : "pay-in-full".tr(),
+                onTap: () => payOffLoan(context, balance),
+              ),
+            if (balance.isSettled == false)
+              Button(
+                label: "forgive-loan".tr(),
+                onTap: () => forgiveLoanPopup(context, balance),
+                color: colors.secondaryContainer,
+                textColor: colors.onSecondaryContainer,
+              ),
+          ],
+        ];
+        if (buttons.isEmpty) return SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsetsDirectional.only(
+              top: 20, start: 20, end: 20, bottom: 5),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final Widget button in buttons) IntrinsicWidth(child: button)
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

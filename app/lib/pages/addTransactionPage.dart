@@ -141,7 +141,10 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   String selectedRecurrenceDisplay = "month";
   BudgetReoccurence selectedRecurrenceEnum = BudgetReoccurence.monthly;
   bool selectedIncome = false;
-  bool initiallySettingSelectedIncome = false;
+  // Picking a category also sets income or expense to match it, until either was
+  // chosen directly. A "debt repayment" category marked as income would
+  // otherwise quietly turn a payment into money received.
+  late bool incomeChosen = widget.selectedIncome != null;
   String? selectedPayer;
   String? selectedObjectivePk;
   String? selectedObjectiveLoanPk;
@@ -185,10 +188,11 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       {bool setIncome = true}) {
     if (isAddedToLoanObjective == false &&
         setIncome &&
+        incomeChosen == false &&
         category.categoryPk != "0" &&
         selectedType != TransactionSpecialType.credit &&
         selectedType != TransactionSpecialType.debt) {
-      setSelectedIncome(category.income);
+      setSelectedIncome(category.income, chosen: false);
     }
     setState(() {
       if (selectedCategory != category) selectedSubCategory = null;
@@ -338,10 +342,10 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         .indexedByPk[selectedWalletPk];
   }
 
-  void setSelectedIncome(bool value, {bool initiallySetting = false}) {
+  void setSelectedIncome(bool value, {bool chosen = true}) {
     setState(() {
       selectedIncome = value;
-      initiallySettingSelectedIncome = initiallySetting;
+      incomeChosen = chosen;
 
       // Flip credit/debt selection if income/expense changed
       if (selectedType == TransactionSpecialType.credit &&
@@ -853,6 +857,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       setState(() {
         selectedPaid = getSelectedPaid;
         selectedCategory = getSelectedCategory;
+        // Saved against its category's type, so that was on purpose.
+        if (selectedIncome != getSelectedCategory.income) incomeChosen = true;
         selectedSubCategory = getSelectedSubCategory;
         selectedBudget = getBudget;
         selectedBudgetIsShared =
@@ -865,14 +871,14 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     MainAndSubcategory mainAndSubcategory = await selectCategorySequence(
       context,
       selectedCategory: selectedCategory,
-      setSelectedCategory: (TransactionCategory category) {
-        setSelectedCategory(category,
-            setIncome: initiallySettingSelectedIncome == false);
-      },
+      setSelectedCategory: setSelectedCategory,
       selectedSubCategory: selectedSubCategory,
       setSelectedSubCategory: setSelectedSubCategory,
       setSelectedIncome: (value) {
-        setSelectedIncome(value == true, initiallySetting: value != null);
+        // In a loan this only filters the categories: the loan already decides
+        // which way the money goes.
+        if (isAddedToLoanObjective) return;
+        setSelectedIncome(value == true, chosen: value != null);
       },
       skipIfSet: true,
       selectedIncomeInitial: null,
@@ -2937,7 +2943,13 @@ class _SelectObjectiveState extends State<SelectObjective> {
           objectiveType: widget.objectiveType, archivedLast: true),
       builder: (context, snapshot) {
         if (snapshot.hasData) {
-          if (snapshot.data!.length <= 0) return Container();
+          final List<Objective> objectives = snapshot.data!
+              .where((Objective item) =>
+                  widget.objectiveType != ObjectiveType.loan ||
+                  item.archived == false ||
+                  item.objectivePk == selectedObjectivePk)
+              .toList();
+          if (objectives.length <= 0) return Container();
           return HorizontalBreakAbove(
             enabled:
                 enableDoubleColumn(context) && widget.horizontalBreak == true,
@@ -2964,7 +2976,7 @@ class _SelectObjectiveState extends State<SelectObjective> {
                       routesToPopAfterDelete: RoutesToPopAfterDelete.One,
                     ),
                   ),
-                  items: [null, ...snapshot.data!],
+                  items: [null, ...objectives],
                   getLabel: (Objective? item) {
                     return item?.name ??
                         (widget.objectiveType == ObjectiveType.loan
@@ -4430,7 +4442,10 @@ class SelectSubcategoryChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<TransactionCategory>>(
-      stream: database.watchAllSubCategoriesOfMainCategory(selectedCategoryPk),
+      stream: database.watchAllSubCategoriesOfMainCategory(selectedCategoryPk,
+          hideArchivedExcept: [
+            if (selectedSubCategoryPk != null) selectedSubCategoryPk!
+          ]),
       builder: (context, snapshot) {
         List<TransactionCategory> subCategories = snapshot.data ?? [];
         return AnimatedSizeSwitcher(

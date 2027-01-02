@@ -201,6 +201,7 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
         child: Column(
           children: [
             SelectCategory(
+          showArchived: true,
               labelIcon: true,
               addButton: false,
               selectedCategories: selectedCategoryFks,

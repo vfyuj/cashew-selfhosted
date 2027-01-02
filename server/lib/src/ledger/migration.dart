@@ -92,12 +92,15 @@ class ImportReview {
           .select('PRAGMA table_info("${t.key}")')
           .map((r) => r['name'])
           .toSet();
+      if (names.isEmpty && optionalExportTables.contains(t.key)) continue;
       if (!names.containsAll(t.value.keys))
         throw LedgerError('missing_export_columns_${t.key}');
     }
     final label = 'device${sources.length + 1}';
     sources.add(label);
     for (final table in columns.keys) {
+      if (optionalExportTables.contains(table) &&
+          source.select('PRAGMA table_info("$table")').isEmpty) continue;
       final fields = columns[table]!;
       final names = fields.keys.map((n) => '"$n"').join(',');
       for (final row in source.select(

@@ -128,6 +128,13 @@ class Ledger {
       if (change is! Json) throw LedgerError('invalid_row');
       _apply(change);
     }
+    // An app from before category archiving deletes a category without knowing
+    // about this flag. Drop the flag with it instead of refusing the command.
+    db.execute(
+        '''DELETE FROM finance_archived_categories WHERE dataset_id=?
+        AND category_pk NOT IN
+          (SELECT category_pk FROM finance_categories WHERE dataset_id=?)''',
+        [id, id]);
     _checkRelationships();
     db.execute(
         'UPDATE ledger SET revision=revision+1 WHERE dataset_id=?', [id]);
