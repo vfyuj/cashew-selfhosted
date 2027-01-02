@@ -52,6 +52,7 @@ import 'package:cashew_selfhosted/widgets/selectedTransactionsAppBar.dart';
 import 'package:cashew_selfhosted/widgets/showChangelog.dart';
 import 'package:cashew_selfhosted/struct/initializeNotifications.dart';
 import 'package:cashew_selfhosted/widgets/globalLoadingProgress.dart';
+import 'package:cashew_selfhosted/ui/shell.dart';
 import 'package:cashew_selfhosted/widgets/globalSnackbar.dart';
 import 'package:cashew_selfhosted/pages/editCategoriesPage.dart';
 import 'package:cashew_selfhosted/widgets/transactionEntry/transactionEntry.dart';
@@ -111,12 +112,7 @@ class InitialPageRouteNavigator extends StatelessWidget {
                   key: ValueKey("ServerSetupWizardPlaceholder"))
               : appStateSettings["hasOnboarded"] != true
                   ? OnBoardingPage(key: ValueKey("Onboarding"))
-                  : PageNavigationFrameworkSafeArea(
-                  child: PageNavigationFramework(
-                    key: pageNavigationFrameworkKey,
-                    widthSideNavigationBar: getWidthNavigationSidebar(context),
-                  ),
-                ),
+                  : UiShell(),
         ),
       ),
     );
@@ -235,16 +231,9 @@ class HandleWillPopScope extends StatelessWidget {
 
         // Allow the back button to exit the app when on home
         if (notEmpty <= 0) {
-          if (pageNavigationFrameworkKey.currentState?.currentPage == 0) {
-            return true;
-          } else {
-            // Allow back button deselect a selected category first on All Spending page
-            if (pageNavigationFrameworkKey.currentState?.currentPage == 7 &&
-                categoryIsSelectedOnAllSpending) {
-              return true;
-            }
-            pageNavigationFrameworkKey.currentState?.changePage(0);
-          }
+          final shell = uiShellKey.currentState;
+          if (shell == null || shell.tab == 0) return true;
+          shell.open(0);
         }
         return false;
       },
@@ -329,6 +318,44 @@ Future<bool> runAllCloudFunctions(BuildContext context,
   return true;
 }
 
+/// What the app does once its first screen is up.
+void runAppStartup(BuildContext context) {
+  Future.delayed(Duration.zero, () async {
+    if (!context.mounted) return;
+    if (ledgerState.value == ConnectionStateLedger.ready) {
+      LedgerBackups().autoBackupIfDue().catchError((Object error) {
+        if (context.mounted) {
+          openSnackbar(SnackbarMessage(title: 'backup-operation-failed'.tr()));
+        }
+      });
+    }
+    await initializeNotificationsPlatform();
+
+    showChangelog(context);
+
+    await setDailyNotifications(context);
+
+    runNotificationPayLoads(context);
+    runQuickActionsPayLoads(context);
+    initializeLocalizedMonthNames();
+
+    if (entireAppLoaded == false) {
+      await runAllCloudFunctions(context);
+    }
+
+    await setUpcomingNotifications(context);
+    entireAppLoaded = true;
+    startLiveSync();
+
+    if (kIsWeb) {
+      // On web, disable the browser's context menu since this example uses a custom
+      // Flutter-rendered context menu.
+      // Refer here: https://api.flutter.dev/flutter/material/TextField/contextMenuBuilder.html
+      BrowserContextMenu.disableContextMenu();
+    }
+  });
+}
+
 class PageNavigationFrameworkState extends State<PageNavigationFramework> {
   final List<Widget> pages = [
     HomePage(key: homePageStateKey), // 0
@@ -377,61 +404,6 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
     if (appStateSettings["tabNavigationHapticFeedback"] == true) {
       HapticFeedback.mediumImpact();
     }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-
-    // Functions to run after entire UI loaded
-    Future.delayed(Duration.zero, () async {
-      sidebarStateKey.currentState?.setSelectedIndex(currentPage);
-
-      SystemChrome.setSystemUIOverlayStyle(getSystemUiOverlayStyle(
-          Theme.of(context).extension<AppColors>(),
-          Theme.of(context).brightness));
-
-      if (mounted && ledgerState.value == ConnectionStateLedger.ready) {
-        LedgerBackups().autoBackupIfDue().catchError((Object error) {
-          if (mounted) {
-            openSnackbar(SnackbarMessage(title: 'backup-operation-failed'.tr()));
-          }
-        });
-      }
-      await initializeNotificationsPlatform();
-
-      showChangelog(context);
-
-      await setDailyNotifications(context);
-
-      runNotificationPayLoads(context);
-      runQuickActionsPayLoads(context);
-      initializeLocalizedMonthNames();
-
-      if (entireAppLoaded == false) {
-        await runAllCloudFunctions(context);
-      }
-
-      await setUpcomingNotifications(context);
-      entireAppLoaded = true;
-      startLiveSync();
-
-      if (kIsWeb) {
-        // On web, disable the browser's context menu since this example uses a custom
-        // Flutter-rendered context menu.
-        // Refer here: https://api.flutter.dev/flutter/material/TextField/contextMenuBuilder.html
-        BrowserContextMenu.disableContextMenu();
-      }
-    });
-
-    // SchedulerBinding.instance.addPostFrameCallback((Duration duration) {
-    //   FeatureDiscovery.discoverFeatures(
-    //     context,
-    //     const <String>{
-    //       'add_transaction_button',
-    //     },
-    //   );
-    // });
   }
 
   @override

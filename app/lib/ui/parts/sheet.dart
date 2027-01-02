@@ -2,6 +2,7 @@ import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// The space above the first element: the status bar plus the prototype's gap.
 double uiTopInset(BuildContext context) {
@@ -11,24 +12,63 @@ double uiTopInset(BuildContext context) {
 
 /// The black base with the light page on it and [bottom] under the page.
 class UiBase extends StatelessWidget {
-  const UiBase({super.key, required this.page, required this.bottom});
+  const UiBase({
+    super.key,
+    required this.page,
+    required this.bottom,
+    this.leaving = kAlwaysDismissedAnimation,
+  });
 
   final Widget page, bottom;
+
+  /// Runs while a nested screen comes over: the page goes up, the bar fades.
+  final Animation<double> leaving;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
         color: UiColors.base,
         child: Column(children: [
           Expanded(
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(UiShape.pageRadius)),
-              child: ColoredBox(color: UiColors.page, child: page),
+            child: UiLeaving(
+              leaving,
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(UiShape.pageRadius)),
+                child: ColoredBox(color: UiColors.page, child: page),
+              ),
             ),
           ),
-          bottom,
+          FadeTransition(opacity: ReverseAnimation(leaving), child: bottom),
         ]),
       );
+}
+
+/// Moves what it holds up and away while [animation] runs.
+class UiLeaving extends StatelessWidget {
+  const UiLeaving(this.animation, {super.key, required this.child});
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final eased = CurvedAnimation(
+        parent: animation,
+        curve: UiMotion.curve,
+        reverseCurve: UiMotion.curve.flipped);
+    return FadeTransition(
+      opacity: Tween(begin: 1.0, end: 0.0).animate(eased),
+      child: SlideTransition(
+        position:
+            Tween(begin: Offset.zero, end: const Offset(0, -.7)).animate(eased),
+        child: ScaleTransition(
+          scale: Tween(begin: 1.0, end: .94).animate(eased),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 /// Opens a nested screen over the black base: the page below leaves upwards
@@ -37,25 +77,18 @@ Route<T> uiLayerRoute<T>(WidgetBuilder builder) => PageRouteBuilder<T>(
       opaque: false,
       transitionDuration: UiMotion.layer,
       reverseTransitionDuration: UiMotion.layer,
-      pageBuilder: (context, _, __) => builder(context),
-      transitionsBuilder: (context, animation, _, child) {
-        if (MediaQuery.disableAnimationsOf(context)) return child;
-        final eased =
-            CurvedAnimation(parent: animation, curve: UiMotion.curve);
-        return Stack(children: [
-          Positioned.fill(
-            child: FadeTransition(
-              opacity: eased,
-              child: const ColoredBox(color: UiColors.base),
-            ),
-          ),
-          SlideTransition(
-            position: Tween(begin: const Offset(0, 1), end: Offset.zero)
-                .animate(eased),
-            child: child,
-          ),
-        ]);
-      },
+      pageBuilder: (context, _, __) => Theme(
+        data: uiTheme(),
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light.copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: Colors.black),
+          child: builder(context),
+        ),
+      ),
+      // The black base does not move: the page below leaves it (UiLeaving) and
+      // the new screen brings its own sheet up (UiLayer).
+      transitionsBuilder: (context, animation, _, child) => child,
     );
 
 /// A nested screen: back and rare actions above, a light sheet, and one main
@@ -87,23 +120,37 @@ class UiLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final back = onBack ?? () => Navigator.maybePop(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return Material(
-      color: UiColors.base,
-      child: Padding(
+    final route = ModalRoute.of(context);
+    final still = MediaQuery.disableAnimationsOf(context);
+    final coming = CurvedAnimation(
+        parent: still
+            ? kAlwaysCompleteAnimation
+            : route?.animation ?? kAlwaysCompleteAnimation,
+        curve: UiMotion.curve,
+        reverseCurve: UiMotion.curve.flipped);
+    final leaving = ReverseAnimation(still
+        ? kAlwaysDismissedAnimation
+        : route?.secondaryAnimation ?? kAlwaysDismissedAnimation);
+    Widget shown(Widget child) => FadeTransition(
+        opacity: coming, child: FadeTransition(opacity: leaving, child: child));
+    final body = Scaffold(
+      backgroundColor: Colors.transparent,
+      resizeToAvoidBottomInset: false,
+      body: Padding(
         padding: EdgeInsets.only(
             top: uiTopInset(context),
             bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(children: [
+            child: shown(Row(children: [
               UiRound(Icons.arrow_back_rounded,
                   label: "back".tr(), onTap: back),
               const Spacer(),
               for (final action in rare)
-                Padding(
-                    padding: const EdgeInsets.only(left: 6), child: action),
-            ]),
+                Padding(padding: const EdgeInsets.only(left: 6), child: action),
+            ])),
           ),
           Expanded(
             child: Stack(children: [
@@ -118,37 +165,41 @@ class UiLayer extends StatelessWidget {
                 alignment: Alignment.bottomCenter,
                 child: Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.vertical(
-                      top: const Radius.circular(UiShape.sheetRadius),
-                      bottom: Radius.circular(
-                          dock == null ? 0 : UiShape.sheetRadius),
-                    ),
-                    child: ColoredBox(
-                      color: white ? UiColors.sheet : UiColors.page,
-                      child: SingleChildScrollView(
-                        controller: controller,
-                        padding: white
-                            ? const EdgeInsets.fromLTRB(16, 26, 16, 20)
-                            : const EdgeInsets.fromLTRB(0, 8, 0, 6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (title != null)
-                              Padding(
-                                padding: EdgeInsets.only(
-                                    top: white ? 4 : 16,
-                                    bottom: white ? 16 : 14),
-                                child: Semantics(
-                                  header: true,
-                                  child: Text(title!,
-                                      textAlign: TextAlign.center,
-                                      style: UiText.sheetTitle),
+                  child: _Rising(
+                    coming: coming,
+                    leaving: leaving,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.vertical(
+                        top: const Radius.circular(UiShape.sheetRadius),
+                        bottom: Radius.circular(
+                            dock == null ? 0 : UiShape.sheetRadius),
+                      ),
+                      child: ColoredBox(
+                        color: white ? UiColors.sheet : UiColors.page,
+                        child: SingleChildScrollView(
+                          controller: controller,
+                          padding: white
+                              ? const EdgeInsets.fromLTRB(16, 26, 16, 20)
+                              : const EdgeInsets.fromLTRB(0, 8, 0, 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (title != null)
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                      top: white ? 4 : 16,
+                                      bottom: white ? 16 : 14),
+                                  child: Semantics(
+                                    header: true,
+                                    child: Text(title!,
+                                        textAlign: TextAlign.center,
+                                        style: UiText.sheetTitle),
+                                  ),
                                 ),
-                              ),
-                            child,
-                            if (dock == null) SizedBox(height: bottom),
-                          ],
+                              child,
+                              if (dock == null) SizedBox(height: bottom),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -161,12 +212,39 @@ class UiLayer extends StatelessWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(
                   16, 14, 16, bottom > 20 ? bottom + 8 : 32),
-              child: dock,
+              child: shown(dock!),
             ),
         ]),
       ),
     );
+    final arriving = route?.animation ?? kAlwaysCompleteAnimation;
+    // Once it has arrived the layer stands on its own black base.
+    return AnimatedBuilder(
+      animation: arriving,
+      child: body,
+      builder: (context, body) => ColoredBox(
+        color: arriving.isCompleted
+            ? UiColors.base
+            : UiColors.base.withValues(alpha: 0),
+        child: body,
+      ),
+    );
   }
+}
+
+class _Rising extends StatelessWidget {
+  const _Rising(
+      {required this.coming, required this.leaving, required this.child});
+
+  final Animation<double> coming, leaving;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SlideTransition(
+        position: Tween(begin: const Offset(0, 1.25), end: Offset.zero)
+            .animate(coming),
+        child: FadeTransition(opacity: leaving, child: child),
+      );
 }
 
 /// The second sheet: a short question or a picker over the current screen,
@@ -190,12 +268,12 @@ Future<T?> showUiSheet<T>(
         curve: UiMotion.curve,
       ),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-            top: Radius.circular(UiShape.sheetRadius)),
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(UiShape.sheetRadius)),
       ),
       builder: (context) => ConstrainedBox(
-        constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * .86),
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .86),
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
               16,

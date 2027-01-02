@@ -134,7 +134,8 @@ bool validPreference(String name, dynamic value) {
         'pieChartAllWallets',
         'netWorthAllWallets',
         'allSpendingSummaryAllWallets',
-        'enableGreetingMessage'
+        'enableGreetingMessage',
+        'alwaysShowDecimals'
       }.contains(name) ||
       sections.any((s) => name == 'show$s' || name == 'show${s}FullScreen');
 }

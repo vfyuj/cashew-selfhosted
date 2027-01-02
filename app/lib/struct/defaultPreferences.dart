@@ -37,8 +37,15 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "mainWalletPlace": null,
     // Digits after the separator by currency. Missing = worked out by rate.
     "currencyDecimals": {},
+    "alwaysShowDecimals": false,
     "homeBlocks": ["recent"],
-    "homeBlocksWide": ["recent"],
+    "homeBlocksWide": [
+      "recent",
+      "envelopes",
+      "upcoming",
+      "cashFlow",
+      "netWorth"
+    ],
     "selectedSubscriptionType": 0,
     "accentColor": toHexString(Color(0xFF1B447A)),
     "accentSystemColor": await systemColorByDefault(),

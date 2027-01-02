@@ -5,6 +5,7 @@ import 'package:cashew_selfhosted/main.dart';
 import 'package:cashew_selfhosted/pages/subscriptionsPage.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/widgets/globalSnackbar.dart';
+import 'package:cashew_selfhosted/ui/shell.dart';
 import 'package:cashew_selfhosted/widgets/navigationFramework.dart';
 import 'package:cashew_selfhosted/widgets/openPopup.dart';
 import 'package:cashew_selfhosted/widgets/openSnackbar.dart';
@@ -955,7 +956,7 @@ void restartAppPopup(context,
     RestartApp.restartApp(context);
     popAllRoutes(context);
     Future.delayed(Duration(milliseconds: 100), () {
-      PageNavigationFramework.changePage(context, 0, switchNavbar: true);
+      uiShellKey.currentState?.open(0);
     });
   }
 }

@@ -1,0 +1,460 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:cashew_selfhosted/database/tables.dart';
+import 'package:cashew_selfhosted/struct/categoryEnvelopes.dart';
+import 'package:cashew_selfhosted/struct/currencyFunctions.dart';
+import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
+import 'package:cashew_selfhosted/struct/ledgerActions.dart';
+import 'package:cashew_selfhosted/struct/perUserViewSettings.dart';
+import 'package:cashew_selfhosted/struct/settings.dart';
+import 'package:cashew_selfhosted/ui/theme.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
+import 'package:flutter/material.dart';
+
+const nbsp = '\u00a0';
+
+/// Everything the household has confirmed, as one value. Screens read it with
+/// `Ledger.of(context)` and compute what they show; nothing here writes.
+///
+/// The whole ledger is already in memory (see docs/server/ledger.md), so one
+/// snapshot is cheaper and simpler than a live query per figure, and two
+/// figures on one screen can never come from different moments.
+class Ledger {
+  Ledger({
+    required this.now,
+    required this.locale,
+    required List<TransactionWallet> wallets,
+    required List<TransactionCategory> categories,
+    required List<Transaction> transactions,
+    this.archivedWallets = const {},
+    this.archivedCategories = const {},
+    this.envelopes = const [],
+    this.objectives = const [],
+    this.attachments = const {},
+  })  : walletsByPk = {for (final w in wallets) w.walletPk: w},
+        categoriesByPk = {for (final c in categories) c.categoryPk: c},
+        // Newest first. The key settles ties, so equal dates never swap.
+        transactions = [...transactions]..sort((a, b) {
+            final byDate = b.dateCreated.compareTo(a.dateCreated);
+            return byDate != 0
+                ? byDate
+                : b.transactionPk.compareTo(a.transactionPk);
+          }) {
+    final order = (appStateSettings['walletOrder'] as List? ?? []).cast<String>();
+    int place(TransactionWallet w) {
+      if (w.walletPk == mainWalletPk) return -1;
+      final at = order.indexOf(w.walletPk);
+      return at < 0 ? order.length + w.order : at;
+    }
+
+    final sorted = [...wallets]..sort((a, b) => place(a).compareTo(place(b)));
+    allAccounts = sorted;
+    accounts = [
+      for (final w in sorted)
+        if (!archivedWallets.contains(w.walletPk)) w
+    ];
+    this.categories = [...categories]
+      ..sort((a, b) => a.order.compareTo(b.order));
+  }
+
+  final DateTime now;
+  final String locale;
+  final Map<String, TransactionWallet> walletsByPk;
+  final Map<String, TransactionCategory> categoriesByPk;
+  final List<Transaction> transactions;
+  final Set<String> archivedWallets;
+
+  /// The first month without an envelope, for each archived category.
+  final Map<String, DateTime> archivedCategories;
+  final List<CategoryEnvelope> envelopes;
+  final List<Objective> objectives;
+  final Map<String, List<Attachment>> attachments;
+
+  /// Every account with the primary one first, and the same without the archive.
+  late final List<TransactionWallet> allAccounts, accounts;
+  late final List<TransactionCategory> categories;
+
+  static Ledger of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<UiLedger>()!.ledger;
+
+  /// For a tap handler: the current ledger without listening to it.
+  static Ledger read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<UiLedger>()!.ledger;
+
+  // --- Accounts and money ------------------------------------------------
+
+  String get mainWalletPk => appStateSettings['selectedWalletPk'] as String? ?? '0';
+  String get mainCurrency => currencyOf(mainWalletPk);
+  String currencyOf(String walletPk) => walletsByPk[walletPk]?.currency ?? 'usd';
+
+  /// The cards on the home page of this person.
+  List<TransactionWallet> get homeAccounts => [
+        for (final w in accounts)
+          if (!isWalletHiddenForCurrentUser(w.walletPk)) w
+      ];
+
+  late final Map<String, double> _balances = () {
+    final sums = <String, double>{};
+    for (final t in transactions) {
+      if (t.paid) sums[t.walletFk] = (sums[t.walletFk] ?? 0) + t.amount;
+    }
+    return sums;
+  }();
+
+  double balanceOf(String walletPk) => _tidy(_balances[walletPk] ?? 0);
+
+  double convert(double amount, String from, String to) =>
+      from == to ? amount : amount * (amountRatioFromToCurrency(from, to) ?? 1);
+
+  /// A transaction's amount in the primary currency.
+  double inMain(Transaction t) =>
+      convert(t.amount, currencyOf(t.walletFk), mainCurrency);
+
+  late final double netWorth = _tidy(walletsByPk.values.fold(
+      0.0,
+      (sum, w) =>
+          sum +
+          convert(balanceOf(w.walletPk), currencyOf(w.walletPk), mainCurrency)));
+
+  /// Net worth at the end of each of the last [months] months; the last value
+  /// is now. Earlier ones use today's rates: old rates are not stored.
+  List<(DateTime, double)> netWorthHistory(int months) {
+    final result = <(DateTime, double)>[(now, netWorth)];
+    var total = netWorth, i = 0;
+    final paid = transactions.where((t) => t.paid).toList();
+    for (var back = 0; back < months - 1; back++) {
+      final start = DateTime(now.year, now.month - back);
+      while (i < paid.length && !paid[i].dateCreated.isBefore(start)) {
+        total -= inMain(paid[i++]);
+      }
+      result.add((DateTime(start.year, start.month - 1), _tidy(total)));
+    }
+    return result.reversed.toList();
+  }
+
+  /// Sums of doubles end in noise such as 1e-13. Nobody keeps money that fine.
+  static double _tidy(double x) => double.parse(x.toStringAsFixed(10));
+
+  /// How many digits a currency shows: the person's choice, or by its rate.
+  int digitsOf(String currency) {
+    final own = (appStateSettings['currencyDecimals'] as Map?)?[currency];
+    if (own is int) return own;
+    final perEuro = amountRatioFromToCurrency('eur', currency) ?? 1;
+    if (perEuro >= 20) return 0;
+    if (perEuro >= .01) return 2;
+    return min(8, 2 - (log(perEuro) / ln10).floor());
+  }
+
+  static String symbolOf(String currency) =>
+      (currenciesJSON[currency]?['Symbol'] as String?) ?? currency.toUpperCase();
+
+  /// `1 863 €`, `−36,40 €`. Digits after the point appear only when needed,
+  /// unless the person asked for them always.
+  String money(double amount, {String? currency, bool plus = false}) {
+    final code = currency ?? mainCurrency, digits = digitsOf(code);
+    final value = double.parse(amount.toStringAsFixed(digits));
+    final shown =
+        value % 1 != 0 || appStateSettings['alwaysShowDecimals'] == true
+            ? digits
+            : 0;
+    var symbol = symbolOf(code);
+    final pattern = NumberFormat.currency(
+        locale: locale, symbol: symbol, decimalDigits: shown);
+    var text = pattern.format(value.abs());
+    // "zł5" and "CHF5" need the space that "€5" does not.
+    if (text.startsWith(symbol) &&
+        RegExp(r'[\p{L}.]$', unicode: true).hasMatch(symbol)) {
+      text = '$symbol$nbsp${text.substring(symbol.length).trimLeft()}';
+    }
+    return '${value < 0 ? '−' : plus && value > 0 ? '+' : ''}'
+        '${text.replaceAll(RegExp('[ \u202f]'), nbsp)}';
+  }
+
+  String moneyOf(Transaction t, {bool plus = true}) =>
+      money(t.amount, currency: currencyOf(t.walletFk), plus: plus);
+
+  // --- Names, pictures, dates ---------------------------------------------
+
+  TransactionCategory? categoryOf(Transaction t) => categoriesByPk[t.categoryFk];
+  TransactionCategory? subcategoryOf(Transaction t) =>
+      categoriesByPk[t.subCategoryFk];
+
+  bool isCorrection(Transaction t) =>
+      t.categoryFk == balanceCorrectionCategoryPk;
+
+  late final Map<String, Transaction> _byPk = {
+    for (final t in transactions) t.transactionPk: t
+  };
+  late final Map<String, Transaction> _pairs = {
+    for (final t in transactions)
+      if (t.pairedTransactionFk != null &&
+          _byPk[t.pairedTransactionFk] != null) ...{
+        t.transactionPk: _byPk[t.pairedTransactionFk]!,
+        t.pairedTransactionFk!: t,
+      }
+  };
+
+  Transaction? transaction(String? pk) => _byPk[pk];
+
+  /// The other half of a transfer, by the stored link only.
+  Transaction? pairOf(Transaction t) => _pairs[t.transactionPk];
+
+  String titleOf(Transaction t) {
+    if (t.name.trim().isNotEmpty) return t.name.trim();
+    if (isCorrection(t)) {
+      return pairOf(t) != null ? 'transfer'.tr() : 'balance-correction'.tr();
+    }
+    return (subcategoryOf(t) ?? categoryOf(t))?.name ?? '';
+  }
+
+  UiTone toneOf(TransactionCategory? category) {
+    final main = categoriesByPk[category?.mainCategoryPk] ?? category;
+    return UiTone.parse(main?.colour);
+  }
+
+  String dayOf(DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    final days = DateTime.utc(now.year, now.month, now.day)
+        .difference(DateTime.utc(day.year, day.month, day.day))
+        .inDays;
+    if (days == 0) return 'today'.tr();
+    if (days == 1) return 'yesterday'.tr();
+    return date.year == now.year
+        ? DateFormat.MMMMd(locale).format(date)
+        : DateFormat.yMMMMd(locale).format(date);
+  }
+
+  String monthName(DateTime month) {
+    final name = DateFormat.LLLL(locale).format(month);
+    return name.characters.first.toUpperCase() +
+        name.characters.skip(1).string;
+  }
+
+  // --- Plans and spending ------------------------------------------------
+
+  late final EnvelopePlan plan = buildEnvelopePlan(
+    categories,
+    envelopes,
+    allWallets: AllWallets(list: allAccounts, indexedByPk: walletsByPk),
+    archivedFrom: archivedCategories,
+  );
+
+  final Map<DateTime, Map<(String, bool), double>> _months = {};
+
+  /// Paid money per main category and direction within one month, in the
+  /// primary currency. Transfers and corrections are neither.
+  Map<(String, bool), double> _month(DateTime month) =>
+      _months[envelopePeriodStart(month)] ??= () {
+        final result = <(String, bool), double>{};
+        for (final t in within(envelopePeriodStart(month),
+            DateTime(month.year, month.month + 1))) {
+          if (!t.paid || isCorrection(t)) continue;
+          final key = (t.categoryFk, t.income);
+          result[key] = (result[key] ?? 0) + inMain(t);
+        }
+        return result;
+      }();
+
+  /// Spent, or received when the category is income.
+  double usedIn(TransactionCategory category, DateTime month) => _tidy(
+      (_month(month)[(category.categoryPk, category.income)] ?? 0).abs());
+
+  double totalIn(DateTime month, {required bool income}) =>
+      _tidy(_month(month)
+          .entries
+          .where((e) => e.key.$2 == income)
+          .fold(0.0, (sum, e) => sum + e.value)
+          .abs());
+
+  /// Transactions from [from] up to, not including, [to]; newest first.
+  Iterable<Transaction> within(DateTime from, DateTime to) => transactions
+      .skipWhile((t) => !t.dateCreated.isBefore(to))
+      .takeWhile((t) => !t.dateCreated.isBefore(from));
+
+  /// What happened: everything except payments still to come, and skipped ones.
+  late final List<Transaction> recorded = [
+    for (final t in transactions)
+      if (!isDue(t) && !t.skipPaid) t
+  ];
+
+  /// Scheduled payments, the nearest first.
+  late final List<Transaction> due = [
+    for (final t in transactions.reversed)
+      // One row for a transfer: the side the money leaves.
+      if (isDue(t) && !(pairOf(t) != null && t.amount > 0)) t
+  ];
+
+  bool isOverdue(Transaction t) =>
+      t.dateCreated.isBefore(DateTime(now.year, now.month, now.day));
+
+  // --- Loans ---------------------------------------------------------------
+
+  /// What is still owed on each open loan, in the primary currency. Money lent
+  /// by this household has [LoanLine.lent].
+  late final List<LoanLine> loans = () {
+    final nets = <String, double>{};
+    for (final t in transactions) {
+      if (t.paid && t.objectiveLoanFk != null) {
+        nets[t.objectiveLoanFk!] =
+            (nets[t.objectiveLoanFk!] ?? 0) + inMain(t);
+      }
+    }
+    return [
+      for (final o in objectives)
+        if (o.type == ObjectiveType.loan)
+          () {
+            final net = nets[o.objectivePk] ?? 0;
+            final total = convert(o.amount, currencyOf(o.walletFk), mainCurrency);
+            final left = _tidy(total + (o.income ? -net : net));
+            return LoanLine(
+              loan: o,
+              lent: left >= 0 ? o.income : !o.income,
+              left: left.abs(),
+              total: total,
+              closed: o.archived ||
+                  nets.containsKey(o.objectivePk) &&
+                      double.parse(left.toStringAsFixed(digitsOf(mainCurrency))) <= 0 &&
+                      (o.amount != 0 || left == 0),
+            );
+          }(),
+      for (final t in transactions)
+        if (t.type == TransactionSpecialType.credit ||
+            t.type == TransactionSpecialType.debt)
+          LoanLine(
+            single: t,
+            lent: t.type == TransactionSpecialType.credit,
+            left: inMain(t).abs(),
+            total: inMain(t).abs(),
+            closed: !t.paid,
+          ),
+    ];
+  }();
+}
+
+/// One loan: an objective with its own payments, or a single transaction.
+class LoanLine {
+  const LoanLine({
+    this.loan,
+    this.single,
+    required this.lent,
+    required this.left,
+    required this.total,
+    required this.closed,
+  });
+
+  final Objective? loan;
+  final Transaction? single;
+  final bool lent, closed;
+  final double left, total;
+}
+
+class UiLedger extends InheritedWidget {
+  const UiLedger({super.key, required this.ledger, required super.child});
+
+  final Ledger ledger;
+
+  @override
+  bool updateShouldNotify(UiLedger old) => old.ledger != ledger;
+}
+
+/// Keeps [UiLedger] equal to the database, the settings and today's date. It
+/// sits above the navigator, so every route sees the same snapshot.
+class WatchLedger extends StatefulWidget {
+  const WatchLedger({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<WatchLedger> createState() => _WatchLedgerState();
+}
+
+class _WatchLedgerState extends State<WatchLedger> {
+  final _sources = <StreamSubscription>[];
+  List<TransactionWallet>? _wallets;
+  List<TransactionCategory>? _categories;
+  List<Transaction>? _transactions;
+  List<CategoryEnvelope>? _envelopes;
+  List<Objective>? _objectives;
+  List<ArchivedCategory>? _archivedCategories;
+  List<ArchivedWallet>? _archivedWallets;
+  List<Attachment>? _attachments;
+  Ledger? _ledger;
+  Timer? _batch;
+
+  @override
+  void initState() {
+    super.initState();
+    void watch<T>(Stream<T> stream, void Function(T) keep) =>
+        _sources.add(stream.listen((value) {
+          keep(value);
+          // One command can touch several tables. Draw it once.
+          _batch ??= Timer(Duration.zero, () {
+            _batch = null;
+            setState(() => _ledger = null);
+          });
+        }));
+    final db = database;
+    watch(db.select(db.wallets).watch(), (x) => _wallets = x);
+    watch(db.select(db.categories).watch(), (x) => _categories = x);
+    watch(db.select(db.transactions).watch(), (x) => _transactions = x);
+    watch(db.select(db.categoryEnvelopes).watch(), (x) => _envelopes = x);
+    watch(db.select(db.objectives).watch(), (x) => _objectives = x);
+    watch(db.select(db.archivedCategories).watch(),
+        (x) => _archivedCategories = x);
+    watch(db.select(db.archivedWallets).watch(), (x) => _archivedWallets = x);
+    watch(db.select(db.attachments).watch(), (x) => _attachments = x);
+  }
+
+  @override
+  void didUpdateWidget(WatchLedger old) {
+    super.didUpdateWidget(old);
+    // The app was rebuilt: a setting, a rate or the day has changed.
+    _ledger = null;
+  }
+
+  @override
+  void dispose() {
+    _batch?.cancel();
+    for (final source in _sources) {
+      source.cancel();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = context.locale.toString();
+    if (_ledger == null || _ledger!.locale != locale) {
+      if (_wallets == null ||
+          _categories == null ||
+          _transactions == null ||
+          _envelopes == null ||
+          _objectives == null ||
+          _archivedCategories == null ||
+          _archivedWallets == null ||
+          _attachments == null) {
+        return const ColoredBox(color: UiColors.base);
+      }
+      final files = <String, List<Attachment>>{};
+      for (final a in _attachments!) {
+        (files[a.transactionFk] ??= []).add(a);
+      }
+      _ledger = Ledger(
+        now: DateTime.now(),
+        locale: locale,
+        wallets: _wallets!,
+        categories: _categories!,
+        transactions: _transactions!,
+        envelopes: _envelopes!,
+        objectives: _objectives!,
+        archivedCategories: {
+          for (final c in _archivedCategories!) c.categoryPk: c.archivedFrom
+        },
+        archivedWallets: {for (final w in _archivedWallets!) w.walletPk},
+        attachments: files,
+      );
+    }
+    return UiLedger(ledger: _ledger!, child: widget.child);
+  }
+}

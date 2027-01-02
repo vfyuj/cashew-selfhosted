@@ -81,6 +81,7 @@ final syncedViewSettingKeys = <String>{
   'walletOrder',
   'mainWalletPlace',
   'currencyDecimals',
+  'alwaysShowDecimals',
   'homeBlocks',
   'homeBlocksWide',
   for (final section in profileSections) ...[

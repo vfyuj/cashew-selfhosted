@@ -42,7 +42,7 @@ Each screen is also checked at a width of 360, with a large system font, with lo
 
 - [x] Theme and shared parts
 - [x] Format v49, server schema 8 and conversion of existing households
-- [ ] Shell and home
+- [x] Shell and home
 - [ ] Recording a transaction
 - [ ] Transactions
 - [ ] Accounts and categories

@@ -497,7 +497,7 @@ class NavigationSidebarButtonWithNavBarIconData extends StatelessWidget {
           navBarIconsData[navBarIconDataKey]!.navigationIndexedStackIndex ==
               currentPageIndex,
       onTap: () {
-        pageNavigationFrameworkKey.currentState!.changePage(
+        pageNavigationFrameworkKey.currentState?.changePage(
             navBarIconsData[navBarIconDataKey]!.navigationIndexedStackIndex,
             switchNavbar: true);
       },

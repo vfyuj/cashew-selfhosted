@@ -1,4 +1,4 @@
-import 'package:cashew_selfhosted/main.dart';
+import 'package:cashew_selfhosted/ui/shell.dart';
 import 'package:cashew_selfhosted/widgets/navigationFramework.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,40 +9,35 @@ Map<Type, Action<Intent>> keyboardIntents = {
       if (navigatorKey.currentState!.canPop())
         navigatorKey.currentState!.pop()
       else
-        pageNavigationFrameworkKey.currentState!
-            .changePage(0, switchNavbar: true)
+        uiShellKey.currentState?.open(0)
     },
   ),
   Digit1Intent: CallbackAction<Digit1Intent>(
     onInvoke: (Digit1Intent intent) => {
       // we are on the root of navigation pages
       if (!navigatorKey.currentState!.canPop())
-        pageNavigationFrameworkKey.currentState!
-            .changePage(0, switchNavbar: true)
+        uiShellKey.currentState?.open(0)
     },
   ),
   Digit2Intent: CallbackAction<Digit2Intent>(
     onInvoke: (Digit2Intent intent) => {
       // we are on the root of navigation pages
       if (!navigatorKey.currentState!.canPop())
-        pageNavigationFrameworkKey.currentState!
-            .changePage(1, switchNavbar: true)
+        uiShellKey.currentState?.open(1)
     },
   ),
   Digit3Intent: CallbackAction<Digit3Intent>(
     onInvoke: (Digit3Intent intent) => {
       // we are on the root of navigation pages
       if (!navigatorKey.currentState!.canPop())
-        pageNavigationFrameworkKey.currentState!
-            .changePage(2, switchNavbar: true)
+        uiShellKey.currentState?.open(2)
     },
   ),
   Digit4Intent: CallbackAction<Digit4Intent>(
     onInvoke: (Digit4Intent intent) => {
       // we are on the root of navigation pages
       if (!navigatorKey.currentState!.canPop())
-        pageNavigationFrameworkKey.currentState!
-            .changePage(3, switchNavbar: true)
+        uiShellKey.currentState?.open(3)
     },
   ),
 };

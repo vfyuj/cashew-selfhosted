@@ -1,6 +1,6 @@
 import 'package:cashew_selfhosted/functions.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
-import 'package:cashew_selfhosted/widgets/navigationFramework.dart';
+import 'package:cashew_selfhosted/ui/shell.dart';
 import 'package:cashew_selfhosted/widgets/tappable.dart';
 import 'package:cashew_selfhosted/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -18,12 +18,7 @@ class ViewAllTransactionsButton extends StatelessWidget {
         if (onPress != null)
           onPress!();
         else
-          PageNavigationFramework.changePage(
-            context,
-            1,
-            switchNavbar:
-                appStateSettings["customNavBarShortcut1"] == "transactions",
-          );
+          uiShellKey.currentState?.open(1);
       },
       text: "view-all-transactions".tr(),
     );

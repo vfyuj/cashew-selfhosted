@@ -403,3 +403,24 @@ class UiPlus extends StatelessWidget {
         ),
       );
 }
+
+/// The handle a row is dragged by in a reorderable list.
+class UiGrip extends StatelessWidget {
+  const UiGrip(this.index, {super.key});
+
+  final int index;
+
+  @override
+  Widget build(BuildContext context) => ReorderableDragStartListener(
+        index: index,
+        child: const MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: SizedBox(
+            width: 48,
+            height: 62,
+            child: Icon(Icons.drag_handle_rounded,
+                size: 24, color: UiColors.faint),
+          ),
+        ),
+      );
+}

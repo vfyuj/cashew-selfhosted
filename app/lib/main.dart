@@ -18,7 +18,8 @@ import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/struct/notificationsGlobal.dart';
 import 'package:cashew_selfhosted/struct/liveSyncClient.dart';
 import 'package:cashew_selfhosted/struct/selfHostedClient.dart';
-import 'package:cashew_selfhosted/widgets/navigationSidebar.dart';
+import 'package:cashew_selfhosted/ui/ledger.dart';
+import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/widgets/globalLoadingProgress.dart';
 import 'package:cashew_selfhosted/struct/scrollBehaviorOverride.dart';
 import 'package:cashew_selfhosted/widgets/globalSnackbar.dart';
@@ -186,55 +187,11 @@ class App extends StatelessWidget {
       home: HandleWillPopScope(
         child: Stack(
           children: [
-            Row(
-              children: [
-                NavigationSidebar(key: sidebarStateKey),
-                Expanded(
-                    child: Stack(
-                  children: [
-                    InitialPageRouteNavigator(),
-                    GlobalSnackbar(key: snackbarKey),
-                  ],
-                )),
-              ],
-            ),
+            InitialPageRouteNavigator(),
+            GlobalSnackbar(key: snackbarKey),
             GlobalLoadingIndeterminate(key: loadingIndeterminateKey),
             GlobalLoadingProgress(key: loadingProgressKey),
-            ValueListenableBuilder(
-              valueListenable: ledgerState,
-              builder: (context, _, __) => !ledgerKeepsScreen
-                  ? const SizedBox.shrink()
-                  : SafeArea(
-                      child: MaterialBanner(
-                        content: Text("server-unreachable-description".tr()),
-                        actions: [
-                          TextButton(
-                            onPressed: runLiveSyncCycle,
-                            child: Text("try-again".tr()),
-                          )
-                        ],
-                      ),
-                    ),
-            ),
-            ValueListenableBuilder<bool?>(
-              valueListenable: recoveredCommand,
-              builder: (context, saved, _) => saved == null
-                  ? const SizedBox.shrink()
-                  : SafeArea(
-                      child: MaterialBanner(
-                        content: Text(
-                            (saved ? 'ledger-confirmed' : 'ledger-unconfirmed')
-                                .tr()),
-                        actions: [
-                          TextButton(
-                            onPressed: () => recoveredCommand.value = null,
-                            child: Text(MaterialLocalizations.of(context)
-                                .okButtonLabel),
-                          ),
-                        ],
-                      ),
-                    ),
-            ),
+            const ConnectionNotice(),
           ],
         ),
       ),
@@ -264,7 +221,7 @@ class App extends StatelessWidget {
                 child: WatchForDayChange(
                   child: WatchSelectedWalletPk(
                     child: WatchAllWallets(
-                      child: child ?? SizedBox.shrink(),
+                      child: WatchLedger(child: child ?? SizedBox.shrink()),
                     ),
                   ),
                 ),
