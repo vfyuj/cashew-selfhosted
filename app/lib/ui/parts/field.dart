@@ -9,6 +9,7 @@ class UiField extends StatelessWidget {
     required this.hint,
     this.maxLength,
     this.color = Colors.white,
+    this.ink = Colors.black,
     this.autofocus = false,
     this.maxLines = 4,
     this.keyboard,
@@ -22,7 +23,7 @@ class UiField extends StatelessWidget {
   final String hint;
   final int? maxLength;
   final int maxLines;
-  final Color color;
+  final Color color, ink;
   final bool autofocus;
   final TextInputType? keyboard;
   final ValueChanged<String>? onSubmitted, onChanged;
@@ -41,11 +42,14 @@ class UiField extends StatelessWidget {
         onChanged: onChanged,
         textCapitalization: TextCapitalization.sentences,
         onSubmitted: onSubmitted,
-        cursorColor: Colors.black,
-        style: UiText.style(17, height: 1.3, color: Colors.black),
+        cursorColor: ink,
+        style: UiText.style(17, height: 1.3, color: ink),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: UiText.style(17, height: 1.3, color: UiColors.muted),
+          hintStyle: UiText.style(17, height: 1.3, 
+              color: ink == Colors.black
+                  ? UiColors.muted
+                  : ink.withValues(alpha: .7)),
           counterText: '',
           filled: true,
           fillColor: color,
@@ -56,7 +60,7 @@ class UiField extends StatelessWidget {
               borderSide: BorderSide.none),
           focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(radius),
-              borderSide: const BorderSide(width: 2)),
+              borderSide: BorderSide(width: 2, color: ink)),
         ),
       );
 }

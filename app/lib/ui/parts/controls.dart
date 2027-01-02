@@ -478,3 +478,28 @@ class UiRare extends StatelessWidget {
     );
   }
 }
+
+/// Rows that change places by their [UiGrip]. Every child needs a key.
+class UiReorder extends StatelessWidget {
+  const UiReorder({super.key, required this.children, required this.onMove});
+
+  final List<Widget> children;
+  final void Function(int from, int to) onMove;
+
+  @override
+  Widget build(BuildContext context) => ReorderableListView(
+        shrinkWrap: true,
+        primary: false,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        proxyDecorator: (child, _, __) => Material(
+          elevation: 8,
+          shadowColor: const Color(0x33000000),
+          borderRadius: BorderRadius.circular(20),
+          color: Colors.white,
+          child: child,
+        ),
+        onReorderItem: onMove,
+        children: children,
+      );
+}

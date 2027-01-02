@@ -15,21 +15,23 @@ class ColorDots extends StatelessWidget {
       {super.key,
       required this.value,
       required this.onChanged,
-      required this.onCustom});
+      required this.onCustom,
+      this.colors = UiColors.swatches});
 
   final Color value;
+  final List<Color> colors;
   final ValueChanged<Color> onChanged;
   final VoidCallback onCustom;
 
   @override
   Widget build(BuildContext context) {
-    final custom = !UiColors.swatches.contains(value);
+    final custom = !colors.contains(value);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          for (final (i, color) in UiColors.swatches.indexed)
+          for (final (i, color) in colors.indexed)
             _dot('${"color".tr()} ${i + 1}', color == value,
                 () => onChanged(color),
                 BoxDecoration(color: color, shape: BoxShape.circle)),
@@ -296,7 +298,11 @@ class IconGrid extends StatefulWidget {
       required this.value,
       required this.onChanged,
       required this.color,
-      this.height = 330});
+      this.height = 330,
+      this.emoji = true});
+
+  /// Accounts have no place to keep an emoji.
+  final bool emoji;
 
   final UiIconChoice value;
   final ValueChanged<UiIconChoice> onChanged;
@@ -334,6 +340,7 @@ class _IconGridState extends State<IconGrid> {
 
   @override
   Widget build(BuildContext context) => Column(children: [
+        if (widget.emoji) ...[
         TextField(
           controller: _emoji,
           onChanged: _typed,
@@ -345,6 +352,7 @@ class _IconGridState extends State<IconGrid> {
           ),
         ),
         const SizedBox(height: 10),
+        ],
         SizedBox(
           height: widget.height,
           child: GridView.builder(

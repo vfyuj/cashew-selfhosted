@@ -57,19 +57,8 @@ class _HomeSettingsState extends State<HomeSettings> {
                 size: 48),
             onTap: () => UiGo.accounts(context),
           ),
-          ReorderableListView(
-            shrinkWrap: true,
-            primary: false,
-            physics: const NeverScrollableScrollPhysics(),
-            buildDefaultDragHandles: false,
-            proxyDecorator: (child, _, __) => Material(
-              elevation: 8,
-              shadowColor: const Color(0x33000000),
-              borderRadius: BorderRadius.circular(20),
-              color: Colors.white,
-              child: child,
-            ),
-            onReorderItem: (from, to) {
+          UiReorder(
+            onMove: (from, to) {
               setState(() => _all.insert(to, _all.removeAt(from)));
               _save();
             },

@@ -45,7 +45,7 @@ Each screen is also checked at a width of 360, with a large system font, with lo
 - [x] Shell and home
 - [x] Recording a transaction
 - [x] Transactions
-- [ ] Accounts and categories
+- [x] Accounts and categories
 - [ ] Envelopes
 - [ ] Loans, scheduled payments, reports, goals, splitting a bill
 - [ ] Management and sign-in

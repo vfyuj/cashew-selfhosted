@@ -259,3 +259,168 @@ Future<void> unarchiveWallet(String walletPk) => database.transaction(() =>
     (database.delete(database.archivedWallets)
           ..where((w) => w.walletPk.equals(walletPk)))
         .go());
+
+/// The hidden category of transfers and corrections.
+Future<void> ensureCorrectionCategory(String name) async {
+  if (await database.getCategoryInstanceOrNull('0') != null) return;
+  await database.createOrUpdateCategory(TransactionCategory(
+    categoryPk: '0',
+    name: name,
+    dateCreated: DateTime.now(),
+    order: 0,
+    income: false,
+    iconName: 'charts.png',
+  ));
+}
+
+/// Changes a balance by [difference] with a record of its own. The same
+/// [key] never adds a second one.
+Future<void> correctBalance(String walletPk, double difference,
+        {required String categoryName, required String key}) =>
+    database.transaction(() async {
+      await ensureCorrectionCategory(categoryName);
+      await database.createOrUpdateTransaction(Transaction(
+        transactionPk: key,
+        name: '',
+        note: '',
+        amount: difference,
+        categoryFk: '0',
+        walletFk: walletPk,
+        dateCreated: DateTime.now(),
+        income: difference > 0,
+        paid: true,
+        skipPaid: false,
+      ));
+    });
+
+/// Points plans, goals and loans kept in [from]'s currency at [to].
+Future<void> _moveSums(String from, String to) async {
+  Future<double> sum(double amount) => _convert(amount, from, to);
+  final now = Value(DateTime.now());
+  final db = database;
+  for (final e in await (db.select(db.categoryEnvelopes)
+        ..where((t) => t.walletFk.equals(from)))
+      .get()) {
+    await db.createOrUpdateCategoryEnvelope(
+        e.copyWith(walletFk: to, amount: await sum(e.amount)));
+  }
+  for (final o in await (db.select(db.objectives)
+        ..where((t) => t.walletFk.equals(from)))
+      .get()) {
+    await db.createOrUpdateObjective(
+        o.copyWith(walletFk: to, amount: await sum(o.amount)));
+  }
+  for (final l in await (db.select(db.categoryBudgetLimits)
+        ..where((t) => t.walletFk.equals(from)))
+      .get()) {
+    await db.createOrUpdateCategoryLimit(
+        l.copyWith(walletFk: to, amount: await sum(l.amount)));
+  }
+  for (final b in await (db.select(db.budgets)
+        ..where((t) => t.walletFk.equals(from)))
+      .get()) {
+    await db.update(db.budgets).replace(b.copyWith(
+        walletFk: to, amount: await sum(b.amount), dateTimeModified: now));
+  }
+  await (db.update(db.scannerTemplates)..where((t) => t.walletFk.equals(from)))
+      .write(ScannerTemplatesCompanion(
+          walletFk: Value(to), dateTimeModified: now));
+}
+
+Future<void> _dropWallet(String walletPk) async {
+  await unarchiveWallet(walletPk);
+  await database.createDeleteLog(DeleteLogType.TransactionWallet, walletPk);
+  await (database.delete(database.wallets)
+        ..where((w) => w.walletPk.equals(walletPk)))
+      .go();
+}
+
+/// Moves everything from one account into another of the same currency.
+Future<void> mergeWallets(String from, String to) =>
+    database.transaction(() async {
+      if (from == to) throw StateError('the same account');
+      await database.transferTransactionsOnly(from, to);
+      await _moveSums(from, to);
+      await _dropWallet(from);
+    });
+
+/// Deletes an account with its transactions. What was planned in its currency
+/// goes to [heir]. The other accounts keep their balances: their sides of
+/// transfers stay as corrections. Returns the files of deleted transactions.
+Future<List<String>> deleteWalletWithAll(String walletPk, String heir) =>
+    database.transaction(() async {
+      if (walletPk == heir) throw StateError('the same account');
+      final db = database;
+      final rows = await (db.select(db.transactions)
+            ..where((t) => t.walletFk.equals(walletPk)))
+          .get();
+      final keys = [for (final t in rows) t.transactionPk];
+      final files = await (db.select(db.attachments)
+            ..where((a) => a.transactionFk.isIn(keys)))
+          .get();
+      for (final other in await (db.select(db.transactions)
+            ..where((t) =>
+                t.pairedTransactionFk.isIn(keys) &
+                t.walletFk.equals(walletPk).not()))
+          .get()) {
+        await db.createOrUpdateTransaction(
+            other.copyWith(pairedTransactionFk: const Value(null)));
+      }
+      await db.deleteWalletsTransactions(walletPk);
+      await _moveSums(walletPk, heir);
+      await _dropWallet(walletPk);
+      return [for (final f in files) f.file];
+    });
+
+/// Writes the places that changed when categories are shown as [ordered].
+Future<void> orderCategories(List<TransactionCategory> ordered) =>
+    database.transaction(() async {
+      for (final (i, c) in ordered.indexed) {
+        if (c.order != i) {
+          await database.createOrUpdateCategory(c.copyWith(order: i));
+        }
+      }
+    });
+
+/// Turns an expense category into income or back. Its money moves the other
+/// way, except loans: what is owed does not depend on a category.
+Future<void> changeCategoryType(String categoryPk, {required bool income}) =>
+    database.transaction(() async {
+      final db = database;
+      for (final c in await (db.select(db.categories)
+            ..where((c) =>
+                c.categoryPk.equals(categoryPk) |
+                c.mainCategoryPk.equals(categoryPk)))
+          .get()) {
+        if (c.income != income) {
+          await db.createOrUpdateCategory(c.copyWith(income: income));
+        }
+      }
+      for (final t in await (db.select(db.transactions)
+            ..where((t) => t.categoryFk.equals(categoryPk)))
+          .get()) {
+        if (isLoanRecord(t)) continue;
+        await db.createOrUpdateTransaction(
+            t.copyWith(amount: -t.amount, income: !t.income));
+      }
+    });
+
+bool isLoanRecord(Transaction t) =>
+    t.objectiveLoanFk != null ||
+    t.type == TransactionSpecialType.credit ||
+    t.type == TransactionSpecialType.debt;
+
+/// Deletes a category with its transactions, or a subcategory without them.
+/// Returns the files of deleted transactions.
+Future<List<String>> deleteCategoryWithAll(TransactionCategory category) =>
+    database.transaction(() async {
+      final db = database;
+      final files = await (db.select(db.attachments).join([
+        innerJoin(db.transactions,
+            db.transactions.transactionPk.equalsExp(db.attachments.transactionFk)),
+      ])
+            ..where(db.transactions.categoryFk.equals(category.categoryPk)))
+          .get();
+      await db.deleteCategory(category.categoryPk, category.order);
+      return [for (final f in files) f.readTable(db.attachments).file];
+    });

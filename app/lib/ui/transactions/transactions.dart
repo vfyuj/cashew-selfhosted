@@ -261,7 +261,8 @@ class _Days extends StatelessWidget {
   }
 }
 
-/// A box per day with its own total. Transfers do not count in it.
+/// A box per day with its own total. Transfers do not count in it. With
+/// [currency] everything shown is in it already.
 List<Widget> dayBoxes(
   BuildContext context,
   Iterable<Transaction> transactions, {
@@ -269,6 +270,7 @@ List<Widget> dayBoxes(
   void Function(Transaction)? onLongPress,
   Set<String> selected = const {},
   String Function(Transaction)? detail,
+  String? currency,
 }) {
   final ledger = Ledger.of(context);
   final days = <DateTime, List<Transaction>>{};
@@ -285,7 +287,12 @@ List<Widget> dayBoxes(
           return counted.isEmpty
               ? null
               : ledger.money(
-                  counted.fold(0.0, (sum, t) => sum + ledger.inMain(t)),
+                  counted.fold(
+                      0.0,
+                      (sum, t) =>
+                          sum +
+                          (currency == null ? ledger.inMain(t) : t.amount)),
+                  currency: currency,
                   plus: true);
         }(),
         children: [

@@ -142,7 +142,8 @@ Future<String?> pickAccount(BuildContext context,
         {required String title,
         String? selected,
         String? except,
-        String? currency}) =>
+        String? currency,
+        String? note}) =>
     showUiSheet<String>(
       context,
       title: title,
@@ -160,6 +161,11 @@ Future<String?> pickAccount(BuildContext context,
                   onTap: () => Navigator.pop(context, account.walletPk),
                 ),
               ),
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+              child: Text(note, textAlign: TextAlign.center, style: UiText.small),
+            ),
         ],
       ),
     );

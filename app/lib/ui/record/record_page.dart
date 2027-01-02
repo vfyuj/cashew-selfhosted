@@ -26,12 +26,22 @@ enum _Saving { no, sending, noConnection, checking, notSaved }
 class RecordPage extends StatefulWidget {
   /// Something new. [account] is where it was opened from. With [to] it is a
   /// transfer between the two accounts.
-  const RecordPage({super.key, this.account, this.to}) : transaction = null;
+  const RecordPage({super.key, this.account, this.to})
+      : transaction = null,
+        between = false;
+
+  /// A transfer from [account], starting with the choice of accounts.
+  const RecordPage.between({super.key, this.account})
+      : transaction = null,
+        to = null,
+        between = true;
 
   const RecordPage.edit(Transaction this.transaction, {super.key})
       : account = null,
-        to = null;
+        to = null,
+        between = false;
 
+  final bool between;
   final Transaction? transaction;
   final String? account, to;
 
@@ -63,7 +73,9 @@ class _RecordPageState extends State<RecordPage> {
     } else {
       final account = widget.account ?? ledger.mainWalletPk;
       draft = RecordDraft(
-        kind: widget.to == null ? RecordKind.expense : RecordKind.transfer,
+        kind: widget.to == null && !widget.between
+            ? RecordKind.expense
+            : RecordKind.transfer,
         walletPk: account,
         toWalletPk: widget.to ??
             ledger.accounts

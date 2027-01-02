@@ -10,7 +10,8 @@ const _operators = '+−×÷';
 /// and the tests share one set of rules.
 @immutable
 class CalculatorInput {
-  const CalculatorInput(this.text, {this.replaceOnType = false});
+  const CalculatorInput(this.text,
+      {this.replaceOnType = false, this.signed = false});
 
   /// Digits, [separator] and the four operators, exactly as shown.
   final String text;
@@ -19,17 +20,23 @@ class CalculatorInput {
   /// it, an operator continues from it.
   final bool replaceOnType;
 
+  /// A balance can be below zero, so a leading minus is allowed.
+  final bool signed;
+
   static const separator = ',';
 
-  factory CalculatorInput.of(double amount, {int decimals = 2}) {
-    if (amount == 0) return const CalculatorInput('');
-    var text = amount.abs().toStringAsFixed(decimals);
+  factory CalculatorInput.of(double amount,
+      {int decimals = 2, bool signed = false}) {
+    if (amount == 0) return CalculatorInput('', signed: signed);
+    var text = '${signed && amount < 0 ? '−' : ''}'
+        '${amount.abs().toStringAsFixed(decimals)}';
     if (text.contains('.')) text = text.replaceFirst(RegExp(r'\.?0+$'), '');
     return CalculatorInput(text.replaceFirst('.', separator),
-        replaceOnType: true);
+        replaceOnType: true, signed: signed);
   }
 
-  bool get isExpression => text.contains(RegExp('[$_operators]'));
+  bool get isExpression =>
+      text.replaceFirst(RegExp('^−'), '').contains(RegExp('[$_operators]'));
 
   CalculatorInput press(String key, {int decimals = 2}) {
     final isOperator = _operators.contains(key);
@@ -38,7 +45,11 @@ class CalculatorInput {
     if (key == '⌫') {
       if (x.isNotEmpty) x = x.substring(0, x.length - 1);
     } else if (isOperator) {
-      if (x.isEmpty) return this;
+      if (x.isEmpty || x == '−') {
+        return signed && key == '−'
+            ? CalculatorInput('−', signed: signed)
+            : this;
+      }
       x = x.replaceFirst(RegExp('[$_operators$separator]\$'), '') + key;
     } else if (key == separator) {
       if (decimals == 0 || last.contains(separator)) return this;
@@ -50,7 +61,7 @@ class CalculatorInput {
       if (x.length > 30) return this;
       x = (last == '0' ? x.substring(0, x.length - 1) : x) + key;
     }
-    return CalculatorInput(x);
+    return CalculatorInput(x, signed: signed);
   }
 
   /// Multiplication and division first. An unfinished last operator is

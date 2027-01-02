@@ -54,6 +54,7 @@ class AmountDisplay extends StatelessWidget {
   }
 
   static String _grouped(String text, String locale) {
+    if (text.startsWith('−')) return '−${_grouped(text.substring(1), locale)}';
     final parts = text.split(CalculatorInput.separator);
     final whole = NumberFormat.decimalPattern(locale)
         .format(int.tryParse(parts[0]) ?? 0)
@@ -69,6 +70,7 @@ Future<(double, String)?> askAmount(
   BuildContext context, {
   String? title,
   double initial = 0,
+  bool signed = false,
   required String currency,
   List<String> currencies = const [],
   Color color = UiColors.mint,
@@ -78,7 +80,8 @@ Future<(double, String)?> askAmount(
   var chosen = currency;
   final ledger = Ledger.read(context);
   int decimals() => ledger.digitsOf(chosen) < 2 ? 2 : ledger.digitsOf(chosen);
-  var input = CalculatorInput.of(initial, decimals: decimals());
+  var input = CalculatorInput.of(initial,
+      decimals: decimals(), signed: signed);
   return showUiSheet<(double, String)>(
     context,
     title: title,
@@ -113,7 +116,8 @@ Future<(double, String)?> askAmount(
                               final converted = ledger.convert(value, chosen, c);
                               chosen = c;
                               input = CalculatorInput.of(converted,
-                                  decimals: ledger.digitsOf(c));
+                                  decimals: ledger.digitsOf(c),
+                                  signed: signed);
                             })),
                 ],
               ),

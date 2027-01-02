@@ -381,7 +381,9 @@ class RecordDraft {
     final startsRepeating = _startsRepeating(rows);
     final dropped = <String>[];
     await database.transaction(() async {
-      if (isTransfer) await _ensureCorrectionCategory();
+      if (isTransfer) {
+        await ensureCorrectionCategory('balance-correction'.tr());
+      }
       for (final row in rows) {
         await database.createOrUpdateTransaction(
             startsRepeating ? row.copyWith(paid: false) : row);
@@ -402,18 +404,5 @@ class RecordDraft {
     });
     await deleteUnusedFiles(dropped.toSet().difference(files.toSet()));
     return {for (final row in rows) row.transactionPk};
-  }
-
-  static Future<void> _ensureCorrectionCategory() async {
-    if (await database.getCategoryInstanceOrNull(balanceCorrectionCategoryPk) !=
-        null) return;
-    await database.createOrUpdateCategory(TransactionCategory(
-      categoryPk: balanceCorrectionCategoryPk,
-      name: 'balance-correction'.tr(),
-      dateCreated: DateTime.now(),
-      order: 0,
-      income: false,
-      iconName: 'charts.png',
-    ));
   }
 }

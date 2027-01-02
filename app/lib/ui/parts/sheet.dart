@@ -355,3 +355,24 @@ Future<bool?> askUi(
         ],
       ),
     );
+
+/// Something to read, with one way out.
+class UiNotice extends StatelessWidget {
+  const UiNotice(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
+            child: Text(message,
+                textAlign: TextAlign.center,
+                style: UiText.body.copyWith(color: const Color(0xff555555))),
+          ),
+          UiAction("ui-ok".tr(), onTap: () => Navigator.pop(context)),
+        ],
+      );
+}

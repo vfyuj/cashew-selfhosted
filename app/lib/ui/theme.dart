@@ -19,6 +19,7 @@ abstract final class UiColors {
   static const peach = Color(0xfffddfb3);
   static const deepLilac = Color(0xffd9bfe8);
   static const deepMint = Color(0xffa9d3ca);
+  static const accountLilac = Color(0xffdcc4ea);
 
   /// Only for overspending, destructive results and form errors.
   static const red = Color(0xffc8141d);
@@ -28,6 +29,7 @@ abstract final class UiColors {
 
   /// The five ready-made colours of an account or a category.
   static const swatches = [lilac, mint, peach, deepLilac, deepMint];
+  static const accountSwatches = [dark, accountLilac, mint, peach, lilac];
 }
 
 /// A card colour with the two shades its rays are drawn in.
@@ -43,6 +45,8 @@ class UiTone {
     0xfffddfb3: UiTone(UiColors.peach, Color(0xfff6c582), Color(0xfffeeed5)),
     0xffd9bfe8: UiTone(UiColors.deepLilac, Color(0xffb993cf), UiColors.lilac),
     0xffa9d3ca: UiTone(UiColors.deepMint, Color(0xff7db5a8), UiColors.mint),
+    0xffdcc4ea:
+        UiTone(UiColors.accountLilac, Color(0xffc5a3d9), UiColors.lilac),
     0xff2d2d2d:
         UiTone(UiColors.dark, Color(0xffc9a9dc), UiColors.lilac, Colors.white),
   };

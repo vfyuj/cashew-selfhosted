@@ -36,6 +36,39 @@ class RayPainter extends CustomPainter {
       old.tone != tone || old.radius != radius || old.strength != strength;
 }
 
+/// An envelope: a lighter flap folded over the top of the card.
+class FlapPainter extends CustomPainter {
+  const FlapPainter(this.tone, {this.radius = UiShape.cardRadius, this.flap = .58});
+
+  final UiTone tone;
+  final double radius;
+
+  /// How far down the flap reaches, as a part of the height.
+  final double flap;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final h = size.height * flap, w = size.width;
+    canvas
+      ..save()
+      ..clipRRect(
+          RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)))
+      ..drawColor(tone.color, BlendMode.srcOver)
+      ..drawPath(
+          Path()
+            ..lineTo(w, 0)
+            ..lineTo(w, h * .62)
+            ..lineTo(w * .84, h)
+            ..close(),
+          Paint()..color = tone.lightRay)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(FlapPainter old) =>
+      old.tone != tone || old.radius != radius || old.flap != flap;
+}
+
 /// The big card of a transaction, a loan or an account page.
 class RayCard extends StatelessWidget {
   const RayCard({

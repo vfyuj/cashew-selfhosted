@@ -46,11 +46,20 @@ class Ledger {
           }) {
     final order = (appStateSettings['walletOrder'] as List? ?? []).cast<String>();
     int place(TransactionWallet w) {
-      if (w.walletPk == mainWalletPk) return -1;
+      if (w.walletPk == _main) return -1;
       final at = order.indexOf(w.walletPk);
       return at < 0 ? order.length + w.order : at;
     }
 
+    final chosen = appStateSettings['selectedWalletPk'] as String? ?? '0';
+    final live = [
+      for (final w in wallets)
+        if (!archivedWallets.contains(w.walletPk)) w
+    ]..sort((a, b) => place(a).compareTo(place(b)));
+    // Somebody else may have archived or deleted this person's main account.
+    _main = live.any((w) => w.walletPk == chosen)
+        ? chosen
+        : live.firstOrNull?.walletPk ?? chosen;
     final sorted = [...wallets]..sort((a, b) => place(a).compareTo(place(b)));
     allAccounts = sorted;
     accounts = [
@@ -58,7 +67,9 @@ class Ledger {
         if (!archivedWallets.contains(w.walletPk)) w
     ];
     this.categories = [...categories]
-      ..sort((a, b) => a.order.compareTo(b.order));
+      ..sort((a, b) => a.order != b.order
+          ? a.order.compareTo(b.order)
+          : a.categoryPk.compareTo(b.categoryPk));
   }
 
   final DateTime now;
@@ -74,6 +85,8 @@ class Ledger {
   final List<Objective> objectives;
   final Map<String, List<Attachment>> attachments;
 
+  String? _main;
+
   /// Every account with the primary one first, and the same without the archive.
   late final List<TransactionWallet> allAccounts, accounts;
   late final List<TransactionCategory> categories;
@@ -87,7 +100,7 @@ class Ledger {
 
   // --- Accounts and money ------------------------------------------------
 
-  String get mainWalletPk => appStateSettings['selectedWalletPk'] as String? ?? '0';
+  String get mainWalletPk => _main!;
   String get mainCurrency => currencyOf(mainWalletPk);
   String currencyOf(String walletPk) => walletsByPk[walletPk]?.currency ?? 'usd';
 
@@ -475,6 +488,8 @@ class _WatchLedgerState extends State<WatchLedger> {
         archivedWallets: {for (final w in _archivedWallets!) w.walletPk},
         attachments: files,
       );
+      // For the parts of the app that read the setting, not the ledger.
+      appStateSettings['selectedWalletPk'] = _ledger!.mainWalletPk;
     }
     return UiLedger(ledger: _ledger!, child: widget.child);
   }

@@ -12,6 +12,8 @@ class UiMenuItem {
 
   final String text;
   final String? detail;
+
+  /// For the rows of wide screens, where actions are icons.
   final IconData? icon;
   final bool enabled;
   final VoidCallback onTap;
@@ -37,10 +39,6 @@ Future<void> showUiMenu(
                 constraints: const BoxConstraints(minHeight: 62),
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                 child: Row(children: [
-                  if (item.icon != null) ...[
-                    Icon(item.icon, size: 24),
-                    const SizedBox(width: 16),
-                  ],
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,

@@ -211,6 +211,47 @@ class DueRow extends StatelessWidget {
   }
 }
 
+/// The first row of a list that can grow.
+class NewRow extends StatelessWidget {
+  const NewRow(this.text, {super.key, required this.onTap, this.quiet = false});
+
+  final String text;
+  final VoidCallback onTap;
+
+  /// For a list inside a form, where the black circle would be too much.
+  final bool quiet;
+
+  @override
+  Widget build(BuildContext context) => UiRow(
+        leading: UiIconDisc(
+            icon: Icons.add_rounded,
+            color: quiet ? UiColors.page : Colors.black,
+            ink: quiet ? Colors.black : Colors.white),
+        title: text,
+        onTap: onTap,
+      );
+}
+
+/// The three dots of a row: everything that can be done with it.
+class RowDots extends StatelessWidget {
+  const RowDots(this.name, {super.key, required this.onTap});
+
+  final String name;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => UiPress(
+        label: 'ui-actions-of'.tr(args: [name]),
+        onTap: onTap,
+        child: const SizedBox(
+          width: 44,
+          height: 62,
+          child:
+              Icon(Icons.more_vert_rounded, size: 24, color: Color(0xff555555)),
+        ),
+      );
+}
+
 /// The picture and words for an empty list.
 class UiNothing extends StatelessWidget {
   const UiNothing(this.text, {super.key, this.picture = 'empty', this.action});
