@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
@@ -209,6 +211,16 @@ class PickGrid extends StatelessWidget {
 /// The month on screen, shared by every page that has a strip. Null is today's.
 final shownMonth = ValueNotifier<int?>(null);
 
+/// The first month that can be shown, and how many there are: whole years from
+/// the oldest transaction, with at least two before this one and one after.
+(int, int) monthSpan(Ledger ledger) {
+  final now = ledger.now.year, all = ledger.transactions;
+  final oldest = all.isEmpty ? now : min(now, all.last.dateCreated.year);
+  final newest = all.isEmpty ? now : max(now, all.first.dateCreated.year);
+  final first = min(oldest, now - 2), last = max(newest, now + 1);
+  return (first * 12, (last - first + 1) * 12);
+}
+
 /// A strip of months over pages of them. The years go from the first
 /// transaction to the end of the next year.
 class MonthPager extends StatefulWidget {
@@ -227,18 +239,10 @@ class _MonthPagerState extends State<MonthPager> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final ledger = Ledger.of(context), now = ledger.now.year;
-    final oldest = ledger.transactions.isEmpty
-        ? now
-        : ledger.transactions.last.dateCreated.year;
-    final newest = ledger.transactions.isEmpty
-        ? now
-        : ledger.transactions.first.dateCreated.year;
-    final first = (oldest < now - 2 ? oldest : now - 2) * 12;
-    final end = (newest > now + 1 ? newest : now + 1) * 12 + 12;
-    if (_pages != null && first == _first && end - first == _count) return;
+    final (first, count) = monthSpan(Ledger.of(context));
+    if (_pages != null && first == _first && count == _count) return;
     _first = first;
-    _count = end - first;
+    _count = count;
     final old = _pages;
     _pages = PageController(initialPage: _shown - first);
     if (old == null) {

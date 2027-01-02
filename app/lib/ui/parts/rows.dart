@@ -16,6 +16,14 @@ class TransactionDisc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ledger = Ledger.of(context), t = transaction;
+    if (ledger.isLoanRecord(t)) {
+      final loan = ledger.loanOf(t)!;
+      return UiIconDisc(
+          asset: loan.iconName ?? 'loan.png',
+          emoji: loan.emojiIconName,
+          color: loan.income ? UiColors.peach : UiColors.lilac,
+          size: size);
+    }
     if (ledger.isCorrection(t)) {
       return UiIconDisc(
         icon: ledger.pairOf(t) != null
@@ -187,7 +195,7 @@ class DueRow extends StatelessWidget {
           );
     // On a narrow screen or with large type the sum stands over the button.
     final tight = MediaQuery.textScalerOf(context).scale(16) / 16 * 390 >
-        MediaQuery.sizeOf(context).width * 1.15;
+        MediaQuery.sizeOf(context).width * 1.05;
     return UiRow(
       leading: TransactionDisc(t),
       title: ledger.titleOf(t),

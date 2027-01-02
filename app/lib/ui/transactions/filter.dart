@@ -85,8 +85,8 @@ class TransactionFilter extends ChangeNotifier {
   String period(Ledger ledger) => from != null && to != null
       ? '${ledger.dayOf(from!)} – ${ledger.dayOf(to!)}'
       : from != null
-          ? 'ui-range-from'.tr(args: [ledger.dayOf(from!)])
-          : 'ui-range-to'.tr(args: [ledger.dayOf(to!)]);
+          ? 'ui-range-from'.tr(args: [ledger.dayInside(from!)])
+          : 'ui-range-to'.tr(args: [ledger.dayInside(to!)]);
 
   /// Everything that is on, with what a tap takes off. The page shows expenses,
   /// income and the period in places of their own, so only the search repeats
@@ -310,14 +310,14 @@ class _FilterFormState extends State<FilterForm> {
               _chips([
                 (
                   'ui-range-from'.tr(args: [
-                    filter.from == null ? '…' : ledger.dayOf(filter.from!)
+                    filter.from == null ? '…' : ledger.dayInside(filter.from!)
                   ]),
                   filter.from != null,
                   () => pick(true)
                 ),
                 (
                   'ui-range-to'.tr(args: [
-                    filter.to == null ? '…' : ledger.dayOf(filter.to!)
+                    filter.to == null ? '…' : ledger.dayInside(filter.to!)
                   ]),
                   filter.to != null,
                   () => pick(false)

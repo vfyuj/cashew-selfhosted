@@ -26,7 +26,12 @@ enum _Saving { no, sending, noConnection, checking, notSaved }
 class RecordPage extends StatefulWidget {
   /// Something new. [account] is where it was opened from. With [to] it is a
   /// transfer between the two accounts.
-  const RecordPage({super.key, this.account, this.to})
+  const RecordPage(
+      {super.key,
+      this.account,
+      this.to,
+      this.goal,
+      this.regularity = Regularity.once})
       : transaction = null,
         between = false;
 
@@ -34,12 +39,20 @@ class RecordPage extends StatefulWidget {
   const RecordPage.between({super.key, this.account})
       : transaction = null,
         to = null,
+        goal = null,
+        regularity = Regularity.once,
         between = true;
 
   const RecordPage.edit(Transaction this.transaction, {super.key})
       : account = null,
         to = null,
+        goal = null,
+        regularity = Regularity.once,
         between = false;
+
+  /// Something towards this goal.
+  final Objective? goal;
+  final Regularity regularity;
 
   final bool between;
   final Transaction? transaction;
@@ -73,9 +86,14 @@ class _RecordPageState extends State<RecordPage> {
     } else {
       final account = widget.account ?? ledger.mainWalletPk;
       draft = RecordDraft(
-        kind: widget.to == null && !widget.between
-            ? RecordKind.expense
-            : RecordKind.transfer,
+        kind: widget.goal?.income == true
+            // Most often money is put aside on an account of its own.
+            ? ledger.accounts.length > 1
+                ? RecordKind.transfer
+                : RecordKind.income
+            : widget.to == null && !widget.between
+                ? RecordKind.expense
+                : RecordKind.transfer,
         walletPk: account,
         toWalletPk: widget.to ??
             ledger.accounts
@@ -83,7 +101,9 @@ class _RecordPageState extends State<RecordPage> {
                 .firstOrNull
                 ?.walletPk,
         date: _now(ledger),
-      );
+      )
+        ..goalPk = widget.goal?.objectivePk
+        ..regularity = widget.regularity;
       _choosing = widget.to == null;
       if (!_choosing) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _amount());
@@ -579,6 +599,11 @@ class _RecordPageState extends State<RecordPage> {
                       icon: Icons.repeat_rounded,
                       color: Colors.white,
                       onTap: () => _open(editRegularity)),
+                if (!draft.isLoan && openGoals(ledger, draft).isNotEmpty)
+                  UiChip(ledger.goal(draft.goalPk)?.name ?? 'ui-goal'.tr(),
+                      icon: Icons.flag_rounded,
+                      color: Colors.white,
+                      onTap: () => _open(editGoal)),
               ]),
             ],
           ),
@@ -764,8 +789,10 @@ class AccountPicker extends StatelessWidget {
     required this.onPick,
     this.keys,
     this.balanceOf,
+    this.inset = 16,
   });
 
+  final double inset;
   final String selected;
   final ValueChanged<String> onPick;
   final Map<String, GlobalKey>? keys;
@@ -778,7 +805,7 @@ class AccountPicker extends StatelessWidget {
     final ledger = Ledger.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: EdgeInsets.symmetric(horizontal: inset, vertical: 12),
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.3,
         child: Row(children: [

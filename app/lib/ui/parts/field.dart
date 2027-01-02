@@ -1,3 +1,5 @@
+import 'package:cashew_selfhosted/ui/parts/controls.dart';
+import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:flutter/material.dart';
 
@@ -63,4 +65,42 @@ class UiField extends StatelessWidget {
               borderSide: BorderSide(width: 2, color: ink)),
         ),
       );
+}
+
+/// Asks for a few words. Null means it was dismissed; it is never empty.
+Future<String?> askText(BuildContext context,
+    {required String title,
+    required String hint,
+    required String action,
+    String initial = '',
+    int? maxLength}) async {
+  final text = TextEditingController(text: initial);
+  final answer = await showUiSheet<String>(
+    context,
+    title: title,
+    builder: (sheet) {
+      void done() {
+        final words = text.text.trim();
+        if (words.isNotEmpty) Navigator.pop(sheet, words);
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          UiField(
+              controller: text,
+              hint: hint,
+              color: UiColors.page,
+              autofocus: true,
+              maxLength: maxLength,
+              onSubmitted: (_) => done()),
+          const SizedBox(height: 12),
+          UiAction(action, onTap: done),
+        ],
+      );
+    },
+  );
+  // The sheet still draws the field while it closes.
+  Future.delayed(const Duration(seconds: 1), text.dispose);
+  return answer;
 }

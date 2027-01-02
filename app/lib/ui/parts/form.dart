@@ -1,6 +1,11 @@
 import 'package:cashew_selfhosted/ui/ledger.dart';
+import 'package:cashew_selfhosted/ui/home/blocks.dart' show BigSum;
+import 'package:cashew_selfhosted/ui/parts/appearance_picker.dart';
+import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
+import 'package:cashew_selfhosted/ui/parts/field.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
+import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -110,4 +115,98 @@ class _WhileExistsState<T extends Object> extends State<WhileExists<T>> {
         ? const SizedBox.shrink()
         : widget.builder(context, _last!);
   }
+}
+
+/// Two choices side by side that fill the width.
+class UiPair extends StatelessWidget {
+  const UiPair(this.names,
+      {super.key, required this.second, required this.onChanged});
+
+  final (String, String) names;
+  final bool second;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Expanded(
+          child: UiChip(names.$1,
+              selected: !second, onTap: () => onChanged(false)),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child:
+              UiChip(names.$2, selected: second, onTap: () => onChanged(true)),
+        ),
+      ]);
+}
+
+/// The card of a form that is about one sum: the sum, a picture, a name.
+class SumCard extends StatelessWidget {
+  const SumCard({
+    super.key,
+    required this.tone,
+    required this.sum,
+    required this.empty,
+    required this.onSum,
+    required this.icon,
+    required this.onIcon,
+    required this.name,
+    required this.hint,
+  });
+
+  final UiTone tone;
+  final String sum, hint;
+  final bool empty;
+  final VoidCallback onSum;
+  final UiIconChoice icon;
+  final ValueChanged<UiIconChoice> onIcon;
+  final TextEditingController name;
+
+  Future<void> _pickIcon(BuildContext context) => showUiSheet<void>(
+        context,
+        title: 'ui-icon'.tr(),
+        builder: (sheet) => IconGrid(
+          value: icon,
+          color: tone.color,
+          onChanged: (icon) {
+            onIcon(icon);
+            Navigator.pop(sheet);
+          },
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => RayCard(
+        tone: tone,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: UiPress(
+                  label: '${'ui-amount'.tr()}: $sum',
+                  onTap: onSum,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Opacity(opacity: empty ? .4 : 1, child: BigSum(sum)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              IconSeal(
+                  picture: UiPicture(
+                      asset: icon.asset, emoji: icon.emoji, size: 56),
+                  onTap: () => _pickIcon(context)),
+            ]),
+            const SizedBox(height: 12),
+            UiField(
+                controller: name,
+                hint: hint,
+                maxLength: 40,
+                maxLines: 1,
+                color: const Color(0x80ffffff)),
+          ],
+        ),
+      );
 }

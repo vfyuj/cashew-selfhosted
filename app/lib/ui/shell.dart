@@ -1,10 +1,5 @@
 import 'package:cashew_selfhosted/database/tables.dart';
-import 'package:cashew_selfhosted/functions.dart' show pushRoute;
-import 'package:cashew_selfhosted/pages/addObjectivePage.dart';
-import 'package:cashew_selfhosted/pages/creditDebtTransactionsPage.dart';
 import 'package:cashew_selfhosted/pages/settingsPage.dart';
-import 'package:cashew_selfhosted/pages/upcomingOverdueTransactionsPage.dart';
-import 'package:cashew_selfhosted/struct/upcomingTransactionsFunctions.dart';
 import 'package:cashew_selfhosted/ui/accounts/account_form.dart';
 import 'package:cashew_selfhosted/ui/accounts/account_page.dart';
 import 'package:cashew_selfhosted/ui/accounts/accounts_page.dart';
@@ -13,65 +8,84 @@ import 'package:cashew_selfhosted/ui/categories/category_form.dart';
 import 'package:cashew_selfhosted/ui/envelopes/envelope_page.dart';
 import 'package:cashew_selfhosted/ui/envelopes/envelopes.dart';
 import 'package:cashew_selfhosted/ui/envelopes/plan.dart';
+import 'package:cashew_selfhosted/ui/goals/goal_form.dart';
+import 'package:cashew_selfhosted/ui/goals/goals.dart';
 import 'package:cashew_selfhosted/ui/home/home.dart';
+import 'package:cashew_selfhosted/ui/loans/loan_form.dart';
+import 'package:cashew_selfhosted/ui/loans/loan_page.dart';
+import 'package:cashew_selfhosted/ui/loans/loans.dart';
+import 'package:cashew_selfhosted/ui/loans/payment_page.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/parts/menu.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/record/record_page.dart';
+import 'package:cashew_selfhosted/ui/record/draft.dart' show Regularity;
+import 'package:cashew_selfhosted/ui/reports/reports.dart';
+import 'package:cashew_selfhosted/ui/scheduled/due_actions.dart';
+import 'package:cashew_selfhosted/ui/scheduled/scheduled.dart';
+import 'package:cashew_selfhosted/ui/split/split.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:cashew_selfhosted/ui/transactions/many.dart';
 import 'package:cashew_selfhosted/ui/transactions/search.dart';
 import 'package:cashew_selfhosted/ui/transactions/transactions.dart';
 import 'package:cashew_selfhosted/widgets/navigationFramework.dart'
-    show navigatorKey, runAppStartup;
-import 'package:cashew_selfhosted/widgets/openPopup.dart';
+    show runAppStartup;
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 final uiShellKey = GlobalKey<UiShellState>();
 
-/// Where every tap leads. Sections that are not rebuilt yet open the old pages
-/// from here, so a screen never knows which of the two it got.
+/// Where every tap leads.
 abstract final class UiGo {
   static void tab(BuildContext context, int index) =>
       uiShellKey.currentState?.open(index);
 
   static void account(BuildContext context, TransactionWallet account) =>
-      _layer(context, AccountPage(account.walletPk));
+      layer(context, AccountPage(account.walletPk));
   static void accounts(BuildContext context) =>
-      _layer(context, const AccountsPage());
+      layer(context, const AccountsPage());
   static void editAccount(BuildContext context, TransactionWallet account) =>
-      _layer(context, AccountForm(account: account));
+      layer(context, AccountForm(account: account));
   static void categories(BuildContext context, {bool income = false}) =>
-      _layer(context, CategoriesPage(income: income));
+      layer(context, CategoriesPage(income: income));
   static void category(BuildContext context, TransactionCategory c) =>
-      _layer(context, CategoryForm(category: c, income: c.income));
+      layer(context, CategoryForm(category: c, income: c.income));
   static void transaction(BuildContext context, Transaction t) {
     final ledger = Ledger.read(context);
-    if (ledger.isCorrection(t) && ledger.pairOf(t) == null) {
+    if (ledger.isLoanRecord(t)) {
+      layer(context,
+          LoanPaymentPage(t.objectiveLoanFk!, record: t, fromLoan: false));
+    } else if (ledger.isCorrection(t) && ledger.pairOf(t) == null) {
       askAboutCorrection(context, t);
     } else {
-      _layer(context, RecordPage.edit(t));
+      layer(context, RecordPage.edit(t));
     }
   }
 
   static void newTransaction(BuildContext context, {String? account}) =>
-      _layer(context, RecordPage(account: account));
+      layer(context, RecordPage(account: account));
 
   /// A transfer starting with the choice of accounts.
   static Future<void> transferFrom(BuildContext context, String account) =>
-      _layer(context, RecordPage.between(account: account));
+      layer(context, RecordPage.between(account: account));
   static void search(BuildContext context) =>
-      _layer(context, const SearchPage());
+      layer(context, const SearchPage());
   static void scheduled(BuildContext context) =>
-      _old(const UpcomingOverdueTransactions(overdueTransactions: null));
+      layer(context, const ScheduledPage());
+  static void newScheduled(BuildContext context, {bool subscription = false}) =>
+      layer(
+          context,
+          RecordPage(
+              regularity: subscription
+                  ? Regularity.subscription
+                  : Regularity.repeating));
   static void newAccount(BuildContext context) =>
-      _layer(context, const AccountForm());
+      layer(context, const AccountForm());
   static void newCategory(BuildContext context, {required bool income}) =>
-      _layer(context, CategoryForm(income: income));
+      layer(context, CategoryForm(income: income));
 
   /// What the long press of "plus" offers.
   static void addMenu(BuildContext context) => showUiSheet<void>(
@@ -96,23 +110,51 @@ abstract final class UiGo {
       );
   static void envelope(
           BuildContext context, TransactionCategory c, DateTime month) =>
-      _layer(context, EnvelopePage(c.categoryPk, month));
+      layer(context, EnvelopePage(c.categoryPk, month));
   static void plan(
           BuildContext context, TransactionCategory c, DateTime month) =>
       askPlan(context, c, month);
   static void due(BuildContext context, Transaction t) =>
-      transaction(context, t);
-  static void pay(BuildContext context, Transaction t) =>
-      openPayPopup(navigatorKey.currentContext!, t);
-  static void loans(BuildContext context, {required bool lent}) =>
-      _old(CreditDebtTransactions(isCredit: lent));
-  static void newLoan(BuildContext context) => _old(AddObjectivePage(
-      objectiveType: ObjectiveType.loan,
-      routesToPopAfterDelete: RoutesToPopAfterDelete.One));
+      showDueMenu(context, t);
+  static void pay(BuildContext context, Transaction t) => askPay(context, t);
+  static void loans(BuildContext context, {bool lent = false}) =>
+      layer(context, LoansPage(lent: lent));
+  static void loan(BuildContext context, String key) =>
+      layer(context, LoanPage(key));
+  static void loanPayment(BuildContext context, String key,
+          {Transaction? record}) =>
+      layer(context, LoanPaymentPage(key, record: record));
+  static void newLoan(BuildContext context, {bool lent = false}) =>
+      layer(context, LoanForm(lent: lent));
+  static void editLoan(BuildContext context, Objective loan) =>
+      layer(context, LoanForm(loan: loan));
+  static void reports(BuildContext context) =>
+      layer(context, const ReportsPage());
+  static void split(BuildContext context) =>
+      layer(context, const SplitPage());
+  static void goals(BuildContext context) =>
+      layer(context, const GoalsPage());
+  static void goal(BuildContext context, String pk) =>
+      layer(context, GoalPage(pk));
+  static void goalForm(BuildContext context, [Objective? goal]) =>
+      layer(context, GoalForm(goal: goal));
 
-  static Future<void> _layer(BuildContext context, Widget page) =>
+  /// Opens with the account that was used for this goal before.
+  static void towardsGoal(BuildContext context, Objective goal) {
+    final ledger = Ledger.read(context);
+    final last = ledger.transactions
+        .where((t) => t.objectiveFk == goal.objectivePk)
+        .firstOrNull
+        ?.walletFk;
+    layer(
+        context,
+        RecordPage(
+            goal: goal,
+            to: goal.income && last != ledger.mainWalletPk ? last : null));
+  }
+
+  static Future<void> layer(BuildContext context, Widget page) =>
       Navigator.of(context).push(uiLayerRoute((_) => page));
-  static void _old(Widget page) => pushRoute(navigatorKey.currentContext, page);
 }
 
 /// The four destinations on the black base.

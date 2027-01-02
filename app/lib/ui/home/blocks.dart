@@ -319,7 +319,7 @@ class LoansBlock extends StatelessWidget {
     }
     double sum(bool lent) => open
         .where((l) => l.lent == lent)
-        .fold(0.0, (total, l) => total + l.left);
+        .fold(0.0, (total, l) => total + l.leftInMain);
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       child: IntrinsicHeight(

@@ -95,7 +95,7 @@ class _Month extends StatelessWidget {
                     onTap: () => UiGo.categories(context)),
               ]),
               if (plan > 0)
-                _Scale('ui-spent'.tr(), spent, plan,
+                _scale(ledger, 'ui-spent'.tr(), spent, plan,
                     color: Colors.white,
                     track: const Color(0x38ffffff),
                     mark: todayMark(ledger, month)),
@@ -202,9 +202,9 @@ class _Month extends StatelessWidget {
               BigSum(ledger.money(ahead ? toCome - toSpend : income - expense,
                   plus: true)),
               const SizedBox(height: 18),
-              _Scale('ui-income'.tr(), income, toCome),
+              _scale(ledger, 'ui-income'.tr(), income, toCome),
               const SizedBox(height: 18),
-              _Scale('ui-expenses'.tr(), expense, toSpend),
+              _scale(ledger, 'ui-expenses'.tr(), expense, toSpend),
             ],
           ),
         ),
@@ -213,38 +213,13 @@ class _Month extends StatelessWidget {
   }
 }
 
-/// "Spent 2 507 € … of 2 990 €" over a thin scale.
-class _Scale extends StatelessWidget {
-  const _Scale(this.name, this.value, this.plan,
-      {this.color = Colors.black,
-      this.track = const Color(0x24000000),
-      this.mark});
-
-  final String name;
-  final double value, plan;
-  final Color color, track;
-  final double? mark;
-
-  @override
-  Widget build(BuildContext context) {
-    final ledger = Ledger.of(context);
-    final style = UiText.style(15, height: 1.35, color: color);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 10,
-          children: [
-            Text('$name ${ledger.money(value)}', style: style),
-            if (plan > 0)
-              Text('ui-of'.tr(args: [ledger.money(plan)]), style: style),
-          ],
-        ),
-        const SizedBox(height: 9),
-        UiLine(plan > 0 ? value / plan : 0,
-            color: color, track: track, mark: mark),
-      ],
-    );
-  }
-}
+Widget _scale(Ledger ledger, String name, double value, double plan,
+        {Color color = Colors.black,
+        Color track = const Color(0x24000000),
+        double? mark}) =>
+    ScaleText('$name ${ledger.money(value)}',
+        plan > 0 ? 'ui-of'.tr(args: [ledger.money(plan)]) : '',
+        value: plan > 0 ? value / plan : 0,
+        color: color,
+        track: track,
+        mark: mark);

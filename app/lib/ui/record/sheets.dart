@@ -321,6 +321,36 @@ Future<void> editLoan(BuildContext context, RecordDraft draft) =>
       }),
     );
 
+/// Which goal the money counts towards.
+Future<void> editGoal(BuildContext context, RecordDraft draft) =>
+    showUiSheet<void>(
+      context,
+      title: 'ui-goal'.tr(),
+      builder: (_) => StatefulBuilder(
+        builder: (context, setState) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            UiChoices<String?>(
+              [
+                (null, 'ui-no'.tr()),
+                for (final line in openGoals(Ledger.of(context), draft))
+                  (line.goal.objectivePk, line.goal.name),
+              ],
+              value: draft.goalPk,
+              onChanged: (pk) => setState(() => draft.goalPk = pk),
+            ),
+            const SizedBox(height: 16),
+            UiAction('done'.tr(), onTap: () => Navigator.pop(context)),
+          ],
+        ),
+      ),
+    );
+
+List<GoalLine> openGoals(Ledger ledger, RecordDraft draft) => [
+      for (final line in ledger.goals)
+        if (!line.goal.archived || line.goal.objectivePk == draft.goalPk) line
+    ];
+
 /// The amount of the form, and for a transfer between currencies the other sum
 /// and the rate between them.
 Future<void> editAmount(BuildContext context, RecordDraft draft,

@@ -59,7 +59,7 @@ void main() {
       expect(ledger.recorded.first.name, 'Обед');
       final open = {
         for (final l in ledger.loans)
-          if (!l.closed) l.loan!.objectivePk: (l.lent, l.left.round())
+          if (!l.closed) l.loan!.objectivePk: (l.lent, l.leftInMain.round())
       };
       expect(open, {'l0': (true, 180), 'l1': (true, 45), 'l2': (false, 750)});
       final history = ledger.netWorthHistory(3);

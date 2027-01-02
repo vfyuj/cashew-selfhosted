@@ -325,3 +325,51 @@ class UiLine extends StatelessWidget {
             color: color, borderRadius: BorderRadius.circular(5)),
       );
 }
+
+/// A quiet line over or under a large figure.
+class UiCaption extends StatelessWidget {
+  const UiCaption(this.text, {super.key, this.color = Colors.black});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Text(text,
+      style: UiText.style(16,
+          height: 1.35, color: color.withValues(alpha: .8)));
+}
+
+/// Two words over a thin scale: how much, and of what.
+class ScaleText extends StatelessWidget {
+  const ScaleText(this.left, this.right,
+      {super.key,
+      required this.value,
+      this.color = Colors.black,
+      this.track = const Color(0x24000000),
+      this.mark});
+
+  final String left, right;
+  final double value;
+  final double? mark;
+  final Color color, track;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = UiText.style(15, height: 1.35, color: color);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 10,
+          children: [
+            Text(left, style: style),
+            if (right.isNotEmpty) Text(right, style: style),
+          ],
+        ),
+        const SizedBox(height: 9),
+        UiLine(value, color: color, track: track, mark: mark),
+      ],
+    );
+  }
+}

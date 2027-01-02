@@ -167,38 +167,11 @@ class ManyBar extends StatelessWidget {
     if (saved) selectedTransactions.value = const {};
   }
 
-  static Future<String?> _askTitle(BuildContext context) async {
-    final text = TextEditingController();
-    final name = await showUiSheet<String>(
-      context,
+  static Future<String?> _askTitle(BuildContext context) => askText(context,
       title: 'ui-title'.tr(),
-      builder: (sheet) {
-        void done() {
-          if (text.text.trim().isNotEmpty) {
-            Navigator.pop(sheet, text.text.trim());
-          }
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            UiField(
-                controller: text,
-                hint: 'ui-one-title'.tr(),
-                color: UiColors.page,
-                autofocus: true,
-                maxLength: TITLE_LIMIT,
-                onSubmitted: (_) => done()),
-            const SizedBox(height: 12),
-            UiAction('ui-save'.tr(), onTap: done),
-          ],
-        );
-      },
-    );
-    // The sheet still draws the field while it closes.
-    Future.delayed(const Duration(seconds: 1), text.dispose);
-    return name;
-  }
+      hint: 'ui-one-title'.tr(),
+      action: 'ui-save'.tr(),
+      maxLength: TITLE_LIMIT);
 
   static Future<void> _duplicate(
       BuildContext context, Ledger ledger, List<Transaction> chosen) async {

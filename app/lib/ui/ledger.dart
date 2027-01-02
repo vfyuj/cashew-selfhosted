@@ -235,6 +235,7 @@ class Ledger {
 
   String titleOf(Transaction t) {
     if (t.name.trim().isNotEmpty) return t.name.trim();
+    if (isLoanRecord(t)) return loanOf(t)!.name;
     if (isCorrection(t)) {
       return pairOf(t) != null ? 'transfer'.tr() : 'balance-correction'.tr();
     }
@@ -258,6 +259,14 @@ class Ledger {
         : DateFormat.yMMMMd(locale).format(date);
   }
 
+  /// The same inside a phrase: "to today", but still "to January 5".
+  String dayInside(DateTime date) {
+    final day = dayOf(date);
+    return day == 'today'.tr() || day == 'yesterday'.tr()
+        ? day.toLowerCase()
+        : day;
+  }
+
   String monthName(DateTime month) {
     final name = DateFormat.LLLL(locale).format(month);
     return name.characters.first.toUpperCase() +
@@ -279,19 +288,22 @@ class Ledger {
 
   final Map<DateTime, Map<(String, bool), double>> _months = {};
 
-  /// Paid money per main category and direction within one month, in the
-  /// primary currency. Transfers and corrections are neither.
   Map<(String, bool), double> _month(DateTime month) =>
-      _months[envelopePeriodStart(month)] ??= () {
-        final result = <(String, bool), double>{};
-        for (final t in within(envelopePeriodStart(month),
-            DateTime(month.year, month.month + 1))) {
-          if (!t.paid || isCorrection(t)) continue;
-          final key = (t.categoryFk, t.income);
-          result[key] = (result[key] ?? 0) + inMain(t);
-        }
-        return result;
-      }();
+      _months[envelopePeriodStart(month)] ??= flow(
+          envelopePeriodStart(month), DateTime(month.year, month.month + 1));
+
+  /// Paid money per main category and direction (true is income) from [from]
+  /// up to, not including, [to], in the primary currency. Transfers and
+  /// corrections are neither.
+  Map<(String, bool), double> flow(DateTime from, DateTime to) {
+    final result = <(String, bool), double>{};
+    for (final t in within(from, to)) {
+      if (!t.paid || isCorrection(t)) continue;
+      final key = (t.categoryFk, t.income);
+      result[key] = (result[key] ?? 0) + inMain(t);
+    }
+    return result;
+  }
 
   /// Spent, or received when the category is income.
   double usedIn(TransactionCategory category, DateTime month) => _tidy(
@@ -339,32 +351,65 @@ class Ledger {
 
   // --- Loans ---------------------------------------------------------------
 
-  /// What is still owed on each open loan, in the primary currency. Money lent
-  /// by this household has [LoanLine.lent].
+  late final Map<String, Objective> _objectivesByPk = {
+    for (final o in objectives) o.objectivePk: o
+  };
+
+  /// The loan a transaction belongs to.
+  Objective? loanOf(Transaction t) => _objectivesByPk[t.objectiveLoanFk];
+  Objective? goal(String? pk) => _objectivesByPk[pk];
+
+  /// A loan whose records are not part of any category.
+  bool isLoanRecord(Transaction t) =>
+      isCorrection(t) && pairOf(t) == null && loanOf(t) != null;
+
+  /// What a transaction did to its loan: gave the money, or brought some back.
+  String loanWord(Transaction t) {
+    final lent = loans
+        .firstWhere((l) => l.key == t.objectiveLoanFk)
+        .lent;
+    return (t.income == lent
+            ? (lent ? 'ui-loan-returned' : 'ui-loan-paid')
+            : (lent ? 'ui-lent' : 'ui-borrowed'))
+        .tr();
+  }
+
+  /// Every loan, in its own currency. Money lent by this household has
+  /// [LoanLine.lent].
   late final List<LoanLine> loans = () {
-    final nets = <String, double>{};
+    final sums = <String, (double, double)>{};
     for (final t in transactions) {
-      if (t.paid && t.objectiveLoanFk != null) {
-        nets[t.objectiveLoanFk!] =
-            (nets[t.objectiveLoanFk!] ?? 0) + inMain(t);
-      }
+      final loan = loanOf(t);
+      if (!t.paid || loan == null) continue;
+      final sum =
+          convert(t.amount, currencyOf(t.walletFk), currencyOf(loan.walletFk));
+      final (plus, minus) = sums[loan.objectivePk] ?? (0.0, 0.0);
+      sums[loan.objectivePk] =
+          sum > 0 ? (plus + sum, minus) : (plus, minus - sum);
     }
     return [
       for (final o in objectives)
         if (o.type == ObjectiveType.loan)
           () {
-            final net = nets[o.objectivePk] ?? 0;
-            final total = convert(o.amount, currencyOf(o.walletFk), mainCurrency);
-            final left = _tidy(total + (o.income ? -net : net));
+            final currency = currencyOf(o.walletFk);
+            final (plus, minus) = sums[o.objectivePk] ?? (0.0, 0.0);
+            final (given, back) = o.income ? (minus, plus) : (plus, minus);
+            final left = _tidy(o.amount + given - back);
+            final rounded =
+                double.parse(left.toStringAsFixed(digitsOf(currency)));
+            // More came back than was given. A loan without a fixed sum is now
+            // the other way round; a fixed one is simply repaid.
+            final turned = rounded < 0 && o.amount == 0;
+            final open = turned ? -left : max(0.0, left);
             return LoanLine(
               loan: o,
-              lent: left >= 0 ? o.income : !o.income,
-              left: left.abs(),
-              total: total,
+              currency: currency,
+              lent: turned ? !o.income : o.income,
+              left: open,
+              leftInMain: convert(open, currency, mainCurrency),
+              total: _tidy(turned ? back : o.amount + given),
               closed: o.archived ||
-                  nets.containsKey(o.objectivePk) &&
-                      double.parse(left.toStringAsFixed(digitsOf(mainCurrency))) <= 0 &&
-                      (o.amount != 0 || left == 0),
+                  sums.containsKey(o.objectivePk) && rounded <= 0 && !turned,
             );
           }(),
       for (final t in transactions)
@@ -372,10 +417,34 @@ class Ledger {
             t.type == TransactionSpecialType.debt)
           LoanLine(
             single: t,
+            currency: currencyOf(t.walletFk),
             lent: t.type == TransactionSpecialType.credit,
-            left: inMain(t).abs(),
-            total: inMain(t).abs(),
+            left: t.paid ? t.amount.abs() : 0,
+            leftInMain: t.paid ? inMain(t).abs() : 0,
+            total: t.amount.abs(),
             closed: !t.paid,
+          ),
+    ];
+  }();
+
+  // --- Goals ---------------------------------------------------------------
+
+  /// Every goal, in its own currency.
+  late final List<GoalLine> goals = () {
+    final sums = <String, double>{};
+    for (final t in transactions) {
+      final goal = _objectivesByPk[t.objectiveFk];
+      if (!t.paid || goal == null) continue;
+      sums[goal.objectivePk] = (sums[goal.objectivePk] ?? 0) +
+          convert(t.amount, currencyOf(t.walletFk), currencyOf(goal.walletFk));
+    }
+    return [
+      for (final o in objectives)
+        if (o.type == ObjectiveType.goal)
+          GoalLine(
+            goal: o,
+            currency: currencyOf(o.walletFk),
+            done: _tidy((sums[o.objectivePk] ?? 0) * (o.income ? 1 : -1)),
           ),
     ];
   }();
@@ -386,16 +455,40 @@ class LoanLine {
   const LoanLine({
     this.loan,
     this.single,
+    required this.currency,
     required this.lent,
     required this.left,
+    required this.leftInMain,
     required this.total,
     required this.closed,
   });
 
   final Objective? loan;
   final Transaction? single;
+  final String currency;
   final bool lent, closed;
-  final double left, total;
+  final double left, leftInMain, total;
+
+  String get key => loan?.objectivePk ?? single!.transactionPk;
+  double get back => total - left;
+
+  /// Closed by hand with something still on it.
+  bool get forgiven => closed && loan != null && loan!.archived && left > 0;
+}
+
+/// A goal: money to put aside, or money to spend on one thing.
+class GoalLine {
+  const GoalLine(
+      {required this.goal, required this.currency, required this.done});
+
+  final Objective goal;
+  final String currency;
+  final double done;
+
+  double get total => goal.amount.abs();
+  double get left => total > done ? total - done : 0;
+  double get part => total == 0 ? 0 : (done / total).clamp(0, 1).toDouble();
+  bool get reached => total > 0 && left <= 0;
 }
 
 class UiLedger extends InheritedWidget {

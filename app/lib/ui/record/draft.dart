@@ -81,6 +81,7 @@ class RecordDraft {
         _ => Regularity.once,
       }
       ..loanPk = out.objectiveLoanFk
+      ..goalPk = out.objectiveFk ?? into?.objectiveFk
       ..isLoan = out.objectiveLoanFk != null ||
           out.type == TransactionSpecialType.credit ||
           out.type == TransactionSpecialType.debt
@@ -117,6 +118,9 @@ class RecordDraft {
   /// Lent or borrowed money: a loan of its own, or part of [loanPk].
   bool isLoan = false;
   String? loanPk;
+
+  /// The goal this money counts towards.
+  String? goalPk;
   String title = '';
 
   /// Names of files that are already on the server.
@@ -153,6 +157,7 @@ class RecordDraft {
         every.end,
         isLoan,
         loanPk,
+        goalPk,
         title.trim(),
         files.join('\n'),
         typedInTarget,
@@ -275,7 +280,8 @@ class RecordDraft {
             required String category,
             String? subcategory,
             String? pair,
-            String? loan}) =>
+            String? loan,
+            String? goal}) =>
         (old ??
                 Transaction(
                   transactionPk: key,
@@ -306,6 +312,7 @@ class RecordDraft {
           endDate: Value(repeats ? every.end : null),
           pairedTransactionFk: Value(pair),
           objectiveLoanFk: Value(loan),
+          objectiveFk: Value(goal),
         );
     if (!isTransfer) {
       return [
@@ -314,26 +321,31 @@ class RecordDraft {
             amount: isIncome ? out : -out,
             category: categoryPk!,
             subcategory: subcategoryPk,
-            loan: isLoan ? loanPk : null),
+            loan: isLoan ? loanPk : null,
+            goal: goalPk),
       ];
     }
     final outKey = _keyOf(original, _key),
         intoKey = _keyOf(originalPair, _pairKey);
     // Whichever side held the link keeps it.
     final outPoints = original?.pairedTransactionFk != null || !isEdit;
+    // Saving counts what arrives, spending what leaves.
+    final saves = ledger.goal(goalPk)?.income ?? true;
     final sides = [
       row(intoKey, originalPair,
           wallet: toWalletPk!,
           amount: into,
           category: balanceCorrectionCategoryPk,
           pair: outPoints ? null : outKey,
-          loan: originalPair?.objectiveLoanFk),
+          loan: originalPair?.objectiveLoanFk,
+          goal: saves ? goalPk : null),
       row(outKey, original,
           wallet: walletPk,
           amount: -out,
           category: balanceCorrectionCategoryPk,
           pair: outPoints ? intoKey : null,
-          loan: original?.objectiveLoanFk),
+          loan: original?.objectiveLoanFk,
+          goal: saves ? null : goalPk),
     ];
     return outPoints ? sides : sides.reversed.toList();
   }
