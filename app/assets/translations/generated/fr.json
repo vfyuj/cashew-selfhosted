@@ -1321,5 +1321,8 @@
   "changelog-2-4-0-loans-title": "Clôturez un prêt en une étape",
   "changelog-2-4-0-loans-body": "Depuis la page du prêt, remboursez ou récupérez tout le reste, ou annulez la dette. Les prêts clôturés sont masqués jusqu'à ce que vous les affichiez. Choisir une catégorie ne transforme plus en revenu une dépense déjà sélectionnée. Tous les prêts sont maintenant dans une seule liste, sans distinction entre ponctuels et à long terme.",
   "delete-category-loans-warning": "Les prêts enregistrés dans cette catégorie perdront ces transactions, ce qui modifiera le montant restant dû.",
-  "edit-loans": "Modifier les prêts"
+  "edit-loans": "Modifier les prêts",
+  "back": "Retour",
+  "color": "Couleur",
+  "emoji-from-keyboard": "Emoji du clavier"
 }

@@ -1400,5 +1400,8 @@
   "changelog-2-4-0-loans-title": "Close a loan in one step",
   "changelog-2-4-0-loans-body": "Pay or collect everything that is left, or forgive it, from the loan's page. Closed loans are hidden until you ask for them. Choosing a category no longer changes expense to income once you have picked one. All loans are now in one list, with no one-time and long-term kinds.",
   "delete-category-loans-warning": "Loans recorded in this category will lose those transactions, which changes what is still owed.",
-  "edit-loans": "Edit Loans"
+  "edit-loans": "Edit Loans",
+  "back": "Back",
+  "color": "Color",
+  "emoji-from-keyboard": "Emoji from the keyboard"
 }

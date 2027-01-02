@@ -13,6 +13,7 @@ These decisions describe the **online source build**. An installed release may s
 | [05 · Accounts and administration](05-accounts-and-admin.md) | How first login, role changes and membership work |
 | [06 · Shared finances and personal views](06-shared-household-data.md) | Which settings follow the user and how two members can see different home screens |
 | [10 · Backups, migration and recovery](10-backups-and-recovery.md) | How to recover one household, reconcile old devices or restore an entire server |
+| [11 · Redesign](11-redesign.md) | What version 3.0.0 changes in the interface and the household format, and which rules it replaces |
 
 Checked criteria describe implemented behavior with the indicated evidence. Unchecked items still need verification. The [implementation plan](../IMPROVEMENT_PLAN.md) tracks longer-term goals, including per-record conflicts and server-side reports. The current client checks one financial revision per household and calculates some reports from the full snapshot.
 

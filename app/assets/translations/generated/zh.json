@@ -1321,5 +1321,8 @@
   "changelog-2-4-0-loans-title": "一步关闭贷款",
   "changelog-2-4-0-loans-body": "在贷款页面可以还清或收回全部余额，也可以免除。已关闭的贷款默认隐藏。选定支出后，选择类别不再将其变为收入。所有贷款现在都在同一列表中，不再区分一次性和长期。",
   "delete-category-loans-warning": "此类别中记录的贷款将失去这些交易，剩余欠款也会随之改变。",
-  "edit-loans": "编辑借贷"
+  "edit-loans": "编辑借贷",
+  "back": "返回",
+  "color": "颜色",
+  "emoji-from-keyboard": "键盘表情符号"
 }

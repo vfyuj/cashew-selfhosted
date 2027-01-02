@@ -1321,5 +1321,8 @@
   "changelog-2-4-0-loans-title": "Encerre um empréstimo em um passo",
   "changelog-2-4-0-loans-body": "Na página do empréstimo, pague ou receba tudo o que falta, ou perdoe a dívida. Empréstimos encerrados ficam ocultos até você exibi-los. Escolher uma categoria não transforma mais em receita uma despesa já selecionada. Todos os empréstimos agora ficam em uma única lista, sem separar os pontuais dos de longo prazo.",
   "delete-category-loans-warning": "Os empréstimos registrados nesta categoria perderão essas transações, e o valor em aberto mudará.",
-  "edit-loans": "Editar empréstimos"
+  "edit-loans": "Editar empréstimos",
+  "back": "Voltar",
+  "color": "Cor",
+  "emoji-from-keyboard": "Emoji do teclado"
 }

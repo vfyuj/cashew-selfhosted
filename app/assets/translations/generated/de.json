@@ -1321,5 +1321,8 @@
   "changelog-2-4-0-loans-title": "Darlehen in einem Schritt abschließen",
   "changelog-2-4-0-loans-body": "Auf der Seite eines Darlehens kannst du den Rest vollständig zahlen, einziehen oder erlassen. Geschlossene Darlehen sind ausgeblendet, bis du sie anzeigst. Die Kategorieauswahl macht aus einer gewählten Ausgabe keine Einnahme mehr. Alle Darlehen stehen jetzt in einer Liste, ohne Trennung in einmalige und langfristige.",
   "delete-category-loans-warning": "Darlehen in dieser Kategorie verlieren diese Transaktionen, wodurch sich der offene Betrag ändert.",
-  "edit-loans": "Kredite bearbeiten"
+  "edit-loans": "Kredite bearbeiten",
+  "back": "Zurück",
+  "color": "Farbe",
+  "emoji-from-keyboard": "Emoji von der Tastatur"
 }

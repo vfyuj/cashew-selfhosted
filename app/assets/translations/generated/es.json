@@ -1321,5 +1321,8 @@
   "changelog-2-4-0-loans-title": "Cierra un préstamo en un paso",
   "changelog-2-4-0-loans-body": "Desde la página del préstamo puedes pagar o cobrar todo lo pendiente, o perdonarlo. Los préstamos cerrados quedan ocultos hasta que los muestres. Elegir una categoría ya no convierte en ingreso un gasto que hayas seleccionado. Todos los préstamos están ahora en una sola lista, sin separar los puntuales de los de largo plazo.",
   "delete-category-loans-warning": "Los préstamos registrados en esta categoría perderán esas transacciones y cambiará lo que queda pendiente.",
-  "edit-loans": "Editar préstamos"
+  "edit-loans": "Editar préstamos",
+  "back": "Atrás",
+  "color": "Color",
+  "emoji-from-keyboard": "Emoji del teclado"
 }

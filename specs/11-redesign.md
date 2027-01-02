@@ -1,0 +1,54 @@
+# 11. Redesign (3.0.0)
+
+The interface is rebuilt in `app/lib/ui/`, next to the old one. Old pages are removed once every screen has a replacement. The household ledger, its commands and the calculations stay; this spec lists what the redesign changes and the older rules it replaces.
+
+## Decisions
+
+1. **Minimal first.** Every screen shows one main action. Rare actions sit at the top, explanations only where an action has consequences.
+2. **Three layers.** A black base, a light page with rounded bottom corners, and sheets that come up over the base. Four destinations at the bottom: Home, Transactions, Envelopes, More.
+3. **One light theme.** No dark theme, accent colours, Material You, font, contrast or keypad layout settings. The palette is black, white, lilac, mint and peach; red marks overspending, destructive results and errors. Values live in `app/lib/ui/theme.dart`.
+4. **Accounts first.** Home opens with a deck of account cards. The other blocks are switched on and ordered per person, separately for phones and wide screens.
+5. **The primary account is the first one.** It is chosen explicitly and its currency is used for every total. Opening an account in another currency converts nothing. Releasing it returns it to its earlier place.
+6. **A title is the note.** Notes merge into the title as `title — note`, without truncation. Attachments become records of their own instead of links inside text.
+7. **Budgets are removed.** Goals stay and follow the look of loans. Envelopes remain the only monthly plan.
+8. **Accounts can be archived**, for the whole household, like categories.
+9. **A category's type can change.** Its transactions change with it, after a question that says so.
+10. **Typed title suggestions are removed.** A category is chosen by its picture.
+11. **Decimal places belong to a currency** and to a person. The default follows the exchange rate.
+12. **Web app only.** Releases no longer include an APK. Functions that work only on Android stay in the code but are not offered where they do nothing.
+13. **A failed save never closes a form.** The form waits, and the app finds out whether the command was recorded before repeating it.
+
+## Rules this replaces
+
+| Before | From 3.0.0 |
+|---|---|
+| Upstream's tables stay identical, column for column | The household file has its own format, v49. Files of the original Cashew and of versions 46–48 are converted on import |
+| A conflict appears whenever another person changed anything | The app refreshes and repeats the command when the edited record itself did not change; otherwise it shows both versions |
+| Losing the connection replaces the whole app with an error screen | The state lies over the open screen |
+
+The [online rule](01-online-ledger.md) is unchanged: only commands confirmed by the server change finances.
+
+## Checking a screen
+
+`app/test/ui/` draws each screen with an invented household (`support/demo_household.dart`) on a fixed day, 18 January 2027. The tests check sizes, gestures and behaviour. Pictures are written only on request, because fonts are drawn differently on other systems:
+
+```bash
+cd app && REDESIGN_SHOTS=/tmp/shots flutter test test/ui
+```
+
+Each screen is also checked at a width of 360, with a large system font, with long German text, without data and as an ordinary member.
+
+## Acceptance
+
+- [x] Theme and shared parts
+- [ ] Format v49, server schema 8 and conversion of existing households
+- [ ] Shell and home
+- [ ] Recording a transaction
+- [ ] Transactions
+- [ ] Accounts and categories
+- [ ] Envelopes
+- [ ] Loans, scheduled payments, reports, goals, splitting a bill
+- [ ] Management and sign-in
+- [ ] Wide screens
+- [ ] Old interface removed
+- [ ] Rehearsal on a copy of real data, accepted by the owner
