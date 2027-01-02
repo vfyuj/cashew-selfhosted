@@ -108,17 +108,39 @@ Future<void> loadPictures(WidgetTester tester) async {
 /// Writes what is on screen to `<REDESIGN_SHOTS>/<folder>/<name>.png`. Sheets
 /// live in the overlay, so the whole view is taken, not one widget.
 Future<void> shoot(WidgetTester tester, String name,
-    {String folder = 'phone'}) async {
+    {String folder = 'phone', double pixelRatio = 1, double corner = 0}) async {
   await loadPictures(tester);
   if (shotsFolder == null) return;
   final view = tester.binding.renderViews.first;
   final layer = view.debugLayer! as OffsetLayer;
   await tester.runAsync(() async {
-    final image = await layer.toImage(view.paintBounds);
+    var image = await layer.toImage(view.paintBounds, pixelRatio: pixelRatio);
+    if (corner > 0) image = await _rounded(image, corner * pixelRatio);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     File('$shotsFolder/$folder/$name.png')
       ..createSync(recursive: true)
       ..writeAsBytesSync(bytes!.buffer.asUint8List());
   });
+}
+
+/// Transparent corners and a thin edge, so that a light screen stands out on a
+/// light web page and on a dark one.
+Future<ui.Image> _rounded(ui.Image image, double radius) async {
+  final recorder = ui.PictureRecorder();
+  final shape = RRect.fromRectAndRadius(
+      Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+      Radius.circular(radius));
+  Canvas(recorder)
+    ..save()
+    ..clipRRect(shape)
+    ..drawImage(image, Offset.zero, Paint())
+    ..restore()
+    ..drawRRect(
+        shape.deflate(1),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0x59808080));
+  return recorder.endRecording().toImage(image.width, image.height);
 }

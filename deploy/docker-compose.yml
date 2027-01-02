@@ -1,4 +1,4 @@
-# Cashew Selfhosted -- deployment template. Pulls a published image; nothing is built locally (use the root docker-compose.yml to build from source instead).
+# Keshew -- deployment template. Pulls a published image; nothing is built locally (use the root docker-compose.yml to build from source instead).
 # All data (database, backups, attachments) lives in ./data next to this file. Settings come from .env -- see .env.example.
 
 services:

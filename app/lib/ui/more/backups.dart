@@ -186,10 +186,10 @@ class _BackupsPageState extends State<BackupsPage> {
     _say('ui-restored');
   }
 
-  Future<void> _fromCashew() async {
+  Future<void> _fromFile() async {
     final sure = await askUi(context,
-        title: 'ui-load-cashew'.tr(),
-        message: 'ui-load-cashew-about'.tr(),
+        title: 'ui-load-copy'.tr(),
+        message: 'ui-load-copy-about'.tr(),
         confirm: 'ui-choose-file'.tr());
     if (sure != true) return;
     final picked = await FilePicker.platform.pickFiles(withData: true);
@@ -243,9 +243,9 @@ class _BackupsPageState extends State<BackupsPage> {
                   })),
           if (can)
             UiRow(
-                title: 'ui-load-cashew'.tr(),
+                title: 'ui-load-copy'.tr(),
                 enabled: free,
-                onTap: () => _run('ui-reading-copy', _fromCashew)),
+                onTap: () => _run('ui-reading-copy', _fromFile)),
           // Pairing columns needs a wide screen.
           if (UiPlace.of(context) != UiPlace.phone)
             UiRow(
@@ -258,7 +258,7 @@ class _BackupsPageState extends State<BackupsPage> {
               onTap: () {
                 final ledger = Ledger.read(context);
                 _save(
-                    'cashew-${DateFormat('yyyy-MM-dd', 'en').format(ledger.now)}.csv',
+                    'keshew-${DateFormat('yyyy-MM-dd', 'en').format(ledger.now)}.csv',
                     utf8.encode(transactionsCsv(ledger)));
               }),
         ]),

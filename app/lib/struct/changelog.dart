@@ -115,14 +115,14 @@ const _source = """
 
     < 1.0.2
     Translations no longer depend on anything outside this app. You can now fix any piece of text yourself: Settings, Language, Edit translations. Search for it, type the fix, and it applies immediately - no restart.
-    Russian has been rewritten from scratch to match this app, not the original Cashew it was translated from.
+    Russian has been rewritten from scratch to match this app.
     The app now ships 8 languages instead of 46. The other 38 were never updated for this fork and were quietly showing English or a stale sentence about Google Drive. Missing one? Translate it yourself in Settings, and it can be added back.
 
     < 1.0.1
     Fixes a crash opening the Budgets tab on iPhone after a database import, caused by iOS Safari getting a different, less stable renderer than every other device.
 
     < 1.0.0
-    Cashew Selfhosted reaches 1.0.0. It's the Cashew you know, running entirely on your own server - no Google account, nothing leaving your network. A backup exported from the original Cashew still imports here, unchanged.
+    The app reaches 1.0.0, running entirely on your own server - no Google account, nothing leaving your network.
     Your devices stay constantly synced while online. Change something on your phone and your laptop catches up on its own.
     The Home and Budgets pages show Monthly Cash Flow: what you expect to come in and what you've planned to spend, side by side, so you can see whether the month fits before you're in it.
     The app still works completely offline.
@@ -130,7 +130,7 @@ const _source = """
     < 1.0.0-beta.22
     Changing a budget's amount now applies from the current period onward only. Periods that have already ended keep the amount they were set to at the time, so your budget history stops rewriting itself every time you adjust a target.
     This covers every main category budget and every custom budget. Spending goals set for individual categories inside a budget still use one amount for all periods.
-    Changing a budget's cycle - how often it repeats, how long a period is, or when it starts - clears its saved history, because the old period boundaries no longer line up. Cashew asks before doing that.
+    Changing a budget's cycle - how often it repeats, how long a period is, or when it starts - clears its saved history, because the old period boundaries no longer line up. The app asks before doing that.
 
     < 1.0.0-beta.20
     The Home and Budgets pages now show Monthly Cash Flow instead of Planned vs. Actual: income and expenses as two separate, readable figures instead of one net number nobody could reconstruct on sight.
@@ -145,7 +145,7 @@ const _source = """
     Scanning transactions from Android notifications is unaffected, along with importing a CSV file.
 
     < 1.0.0-beta.1
-    Cashew Selfhosted now has its own version number, starting over at 1.0.0-beta.1. It no longer follows upstream Cashew's 5.x releases.
+    The app now has its own version number, starting over at 1.0.0-beta.1.
     The version is shown in the sidebar, so you can tell at a glance whether a redeploy actually reached your browser.
     This changelog now covers only this fork's changes.
 
@@ -155,7 +155,6 @@ const _source = """
     A first-run setup wizard creates the first account, which becomes the instance administrator.
     Your name, email and password can be changed in the app, and administrators can create further accounts.
     The app still works fully offline. Signing in is never required to use it.
-    Based on upstream Cashew $upstreamBaseVersion, with an unchanged database layout, so an original Cashew backup still imports.
 """;
 
 /// What changed, as (version, title and text of each change). A change

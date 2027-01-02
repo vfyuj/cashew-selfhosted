@@ -1,6 +1,6 @@
-# Cashew Selfhosted
+# Keshew
 
-Cashew Selfhosted is a GPL-3.0 fork of Cashew for a family running its own server. The design goal is that two people can work on the same finances, each with a personal interface, and one person can change devices without deciding which copy to trust.
+Keshew is a GPL-3.0 fork of Cashew for a family running its own server. The design goal is that two people can work on the same finances, each with a personal interface, and one person can change devices without deciding which copy to trust.
 
 ## Settled decisions
 

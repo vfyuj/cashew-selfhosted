@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -21,26 +21,29 @@
 
   <!-- iOS meta tags & icons -->
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="budget">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="Keshew">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-  <link rel="icon" type="image/x-icon" href="favicon.ico"/>
+  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="favicon.ico"/>
+  <link rel="icon" type="image/png" sizes="96x96" href="favicon.png"/>
 
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F2">
   <meta name="theme-color" media="(prefers-color-scheme: dark)"  content="#000000">
 
-  <title>Cashew Selfhosted</title>
+  <title>Keshew</title>
   <link rel="manifest" href="manifest.json">
 
-  <meta name="title" content="Cashew Selfhosted" />
-  <meta name="description" content="A budget and financial tracking application designed for you" />
+  <!-- A household's own server has nothing for search engines. -->
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="description" content="A household budget on your own server" />
 
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Cashew Selfhosted" />
-  <meta property="og:description" content="A budget and financial tracking application designed for you" />
+  <meta property="og:title" content="Keshew" />
+  <meta property="og:site_name" content="Keshew" />
+  <meta property="og:description" content="A household budget on your own server" />
 
   <script>
     // The value below is injected by flutter build, do not touch.
@@ -101,9 +104,9 @@
         display: inline-block;
         width: 45px;
         height: 45px;
-        border: 4px solid rgba(255,255,255,.3);
+        border: 4px solid rgba(128,160,155,.3);
         border-radius: 50%;
-        border-top-color: #e3e7ff;
+        border-top-color: #4fb8a4;
         animation: spin 1s linear infinite;
         opacity: .66;
       }
@@ -130,7 +133,7 @@
       }
     </style>
     <div class="column">
-      <img src="./icons/Icon.png" class="loading-icon"/>
+      <img src="./icons/Icon.png" class="loading-icon" alt=""/>
       <div class="loading-spinner"></div>
     </div>
   </div>

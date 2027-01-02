@@ -1,5 +1,5 @@
 name: cashew_selfhosted
-description: A self-hosted fork of Cashew, a budget and financial tracking application designed for you. PLACEHOLDER NAME -- rename before distribution.
+description: Keshew, a household budget on your own server.
 
 # The following line prevents the package from being accidentally published to
 # pub.dev using `pub publish`. This is preferred for private packages.
@@ -19,7 +19,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In iOS, build-name is used as CFBundleShortVersionString -- note that a
 # pre-release suffix is not valid there for App Store submission. Irrelevant
 # while this fork only ships web and sideloaded APKs.
-version: 2.4.0+95
+version: 2.4.0+96
 
 environment:
   sdk: ">= 3.0.0"
@@ -62,24 +62,13 @@ dependencies:
   uuid: any
   web_socket_channel: ^2.4.0
 
-# dart run flutter_launcher_icons
-flutter_icons:
-  android: true
-  ios: true
-  image_path: "assets/icon/icon.png"
-  min_sdk_android: 21
-  web:
-    generate: true
-    image_path: "assets/icon/icon-web.png"
-    background_color: "#ffffff"
-    theme_color: "#5f85c2"
+# The icons are made by tool/make_icons.sh.
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   build_runner: ^2.4.7
   drift_dev: ^2.14.0
-  flutter_launcher_icons: ^0.10.0
 
 flutter:
   uses-material-design: true

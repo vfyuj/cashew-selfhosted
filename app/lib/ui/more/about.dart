@@ -34,7 +34,7 @@ class AboutPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Cashew',
+                  Text('Keshew',
                       style: UiText.style(50,
                           bold: true, height: 1.1, tracking: -.04)),
                   Text(
@@ -43,6 +43,7 @@ class AboutPage extends StatelessWidget {
                         packageInfoGlobal?.buildNumber ?? ''
                       ]),
                       style: UiText.style(15)),
+                  Text('ui-created-by'.tr(), style: UiText.style(15)),
                 ],
               ),
             ),
@@ -60,17 +61,12 @@ class AboutPage extends StatelessWidget {
                 title: 'ui-libraries'.tr(),
                 onTap: () => showLicensePage(
                     context: context,
-                    applicationName: 'Cashew',
+                    applicationName: 'Keshew',
                     applicationVersion: packageInfoGlobal?.version)),
-            UiRow(
-                title: 'ui-grown-from'.tr(),
-                subtitle: 'ui-original-author'.tr(args: ['James Kokoska']),
-                onTap: () => _open('https://github.com/jameskokoska/Cashew')),
             UiRow(
                 title: 'ui-fix-translation'.tr(),
                 subtitle: 'ui-fix-translation-about'.tr(),
-                onTap: () =>
-                    UiGo.layer(context, const TranslationsPage())),
+                onTap: () => UiGo.layer(context, const TranslationsPage())),
           ]),
         ]),
       );

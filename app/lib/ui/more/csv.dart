@@ -149,7 +149,7 @@ class _CsvPageState extends State<CsvPage> {
                 leading:
                     const UiIconDisc(asset: 'note.png', color: UiColors.peach),
                 title: 'ui-csv-example'.tr(),
-                onTap: () => saveFile(context, 'cashew-example.csv',
+                onTap: () => saveFile(context, 'keshew-example.csv',
                     utf8.encode(csvExample(DateTime.now())))),
           ]),
           UiExplain('ui-csv-about'.tr()),

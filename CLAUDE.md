@@ -1,6 +1,6 @@
-# Cashew Selfhosted (fork)
+# Keshew
 
-A permanently-diverging fork of [jameskokoska/Cashew](https://github.com/jameskokoska/Cashew) (GPL-3.0) that replaces Google Sign-In / Firebase Auth / Google Drive (auth, sync, backup) with self-hosted equivalents.
+Keshew (formerly Cashew Selfhosted) is a permanently-diverging fork of [jameskokoska/Cashew](https://github.com/jameskokoska/Cashew) (GPL-3.0) that replaces Google Sign-In / Firebase Auth / Google Drive (auth, sync, backup) with self-hosted equivalents.
 
 ## Before changing anything
 

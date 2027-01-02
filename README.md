@@ -1,12 +1,12 @@
-<h1 align="center"><b>Cashew Selfhosted</b></h1>
-
 <div align="center">
-  <img alt="Cashew Selfhosted icon" src="app/assets/icon/icon.png" width="140px">
+  <img alt="A glass piggy bank on a gold coin" src="app/assets/icon/icon.png" width="160px">
 </div>
+
+<h1 align="center"><b>Keshew</b></h1>
 
 <p align="center">
   <b>Your budget, on your server.</b><br>
-  A fork of <a href="https://github.com/jameskokoska/Cashew">Cashew</a> that runs entirely on hardware you own.
+  Created by Kesha
 </p>
 
 <p align="center">
@@ -18,56 +18,23 @@
 
 ---
 
-Cashew Selfhosted is an online family budgeting app based on [Cashew](https://github.com/jameskokoska/Cashew).
-A Dart server owns the SQLite ledger. Flutter requires sign-in and a live connection.
-Each household member has a separate account and personal dashboard.
+Keshew is a self-hosted budgeting app for those who share budget with partners. 
+Each member gets shared access to household finances. Nothing goes through Google or any other cloud. 
 
-**Upgrading an existing household?** Export all old devices before installing this client.
-Read the [migration and recovery guide](docs/server/ledger.md) before starting the new server.
-Use a matching server and client build. Published images may predate these changes.
+<img alt="Home on a wide screen: accounts, recent transactions, envelopes and upcoming payments" src="docs/images/wide-home.png">
 
-## ⚠ How this was built
+<!-- One cell that does not wrap: GitHub lets a wide table scroll sideways, but shrinks pictures in separate cells. -->
+<table><tr><td nowrap>
+<img alt="Home" src="docs/images/phone-home.png" width="250">&nbsp;
+<img alt="Transactions of a month" src="docs/images/phone-transactions.png" width="250">&nbsp;
+<img alt="Envelopes of a month" src="docs/images/phone-envelopes.png" width="250">&nbsp;
+<img alt="An account" src="docs/images/phone-account.png" width="250">&nbsp;
+<img alt="Choosing a category for a new transaction" src="docs/images/phone-record.png" width="250">&nbsp;
+<img alt="Report by category" src="docs/images/phone-reports.png" width="250">&nbsp;
+<img alt="Loans" src="docs/images/phone-loans.png" width="250">
+</td></tr></table>
 
-This fork was written with the help of Claude, Anthropic's AI coding agent. I'm not a professional
-developer, and I can't guarantee the quality or security of the code — please treat it accordingly
-before trusting it with anything you'd hate to lose. Keep backups.
-
-If you *are* a professional developer, I'd genuinely welcome an audit, a second opinion, or any
-help — especially on the server, the sync logic and the auth code. The quickest way in is
-[docs/server/api.md](docs/server/api.md), which lists every endpoint with its auth level and the data
-it can reach; [docs/](docs/) covers the rest of the moving parts.
-
-<img alt="Cashew Selfhosted home page with an invented household" src="docs/images/home.png">
-
-## Why this fork exists
-
-Cashew is built around Google's infrastructure, which imposes certain limitations. I decided to
-completely decouple it from Google and implement self-hosted server support. That makes new features
-possible, such as independent authentication and quick live synchronization. In the future I plan to
-make it an ultimate solution for family finance tracking, by implementing multi-account and
-data-sharing support.
-
-## What's different from upstream Cashew
-
-| | Upstream Cashew | Cashew Selfhosted |
-|---|---|---|
-| Sign-in | Google Sign-In / Firebase Auth | Accounts on your own server |
-| Sync | Google Drive, manually triggered | One server ledger with live updates |
-| Backup | Google Drive | [Cashew SQLite export and server backups, full server archives and recovery journal](docs/server/ledger.md#backups-in-the-app) |
-| Attachments | Google Drive | Your server |
-| Receipt scanning | Gmail | Removed ([BL-005](specs/backlog/BL-005-imap-receipt-scanning.md)) |
-| Interface | Budgets, themes, native apps | Its own, built around accounts and monthly envelopes |
-| Distribution | Play Store / App Store | Docker image with an installable web app |
-
-I've removed Google Sign-In, Firebase, Firestore, `googleapis` and Google Play services from the
-dependency list. The server fetches exchange rates for the deployment. Administrator overrides apply to all members.
-
-### Import compatibility
-
-The app restores files of the original Cashew and of this fork, format 46–49. Notes become part of the
-title. Budgets stay behind, because this version has none: the app says how many before it changes
-anything. Bringing several old devices together is a job for the
-[migration tool](docs/server/ledger.md#moving-an-existing-household).
+<p align="center"><sub>Scroll the phone screens sideways. The household in the pictures is invented.</sub></p>
 
 ## Features
 
@@ -79,15 +46,11 @@ anything. Bringing several old devices together is a job for the
 - **Loans and goals** with their payments, and a calculator that splits a bill.
 - **Reports** by category and over time.
 - **Files** attached to a transaction, kept on your server.
-- **Archive** for accounts and categories you no longer use, without touching past months.
 - **CSV** import and export, and a history that returns what was deleted.
-- **Links** that add transactions from other apps.
 
 ### Shared finances, personal view
 
-A confirmed change updates the whole household. If the server becomes unreachable, the screen stays
-open, and saving waits for the connection: no offline edits are queued. Language, primary account,
-hidden accounts and the blocks of the home page follow each person.
+Each user edits shared finances but can personalise the app view.
 
 ## Installing
 
@@ -96,14 +59,12 @@ hidden accounts and the blocks of the home page follow each person.
 - **Docker Engine** and **Docker Compose v2** on the machine that will run the server. Compose v2 is
   included with Docker Desktop and with Docker Engine's `docker-compose-plugin`; if
   `docker compose version` prints a version number, you have everything you need.
-  - [Install Docker Engine](https://docs.docker.com/engine/install/) — Linux servers
-  - [Install Docker Desktop](https://docs.docker.com/desktop/) — macOS, Windows
+  - [Install Docker Engine](https://docs.docker.com/engine/install/)
   - [Install Docker Compose](https://docs.docker.com/compose/install/) — if you installed Engine
     without the plugin
 - Roughly 500 MB of disk for the image, plus whatever your data grows to (a few MB for most people).
-- `amd64` or `arm64` — both are published, so either works. Nothing is compiled on
-  your machine, which is deliberate: building the web UI needs 3–4 GB of RAM and will not finish
-  without it, while the server it produces idles under 100 MB.
+- `amd64` or `arm64` — both work.
+- Building the web UI needs 3–4 GB of RAM, but then idles under 100 MB.
 
 ### Server
 
@@ -111,7 +72,7 @@ Make a folder for the instance and go into it. Everything — the app's database
 attachments — stays inside this one folder, so it's the only thing you ever need to back up or move:
 
 ```bash
-mkdir -p cashew && cd cashew
+mkdir -p keshew && cd keshew
 ```
 
 Download the two templates:
@@ -156,24 +117,21 @@ If you'd rather build from source than pull a published image, clone the reposit
 ### Phones and desktop
 
 Open your server's address and install the page as an app: **Add to Home Screen** in Safari,
-**Install app** in Chrome. There is no separate Android or iOS build. If you used an APK of an earlier
-version, replace it with the installed web app.
+**Install app** in Chrome. There is no separate Android or iOS build. 
 
-## License and credit
+## ⚠ How this was built
 
-GPL-3.0 — see [LICENSE](LICENSE).
+Keshew was written with the help of Claude, Anthropic's AI coding agent. I'm not a professional
+developer, and I can't guarantee the quality or security of the code — please treat it accordingly
+before trusting it with anything you'd hate to lose. Keep backups.
 
-This is a fork of **[Cashew](https://github.com/jameskokoska/Cashew)** by
-[jameskokoska](https://github.com/jameskokoska), which this app grew out of. Cashew has been developed since September 2021 and is available on the [App
-Store](https://apps.apple.com/us/app/cashew-expense-budget-tracker/id6463662930), [Google
-Play](https://play.google.com/store/apps/details?id=com.budget.tracker_app) and as a [web
-app](https://budget-track.web.app/) — if you don't specifically need self-hosting, use the original.
+If you *are* a professional developer, I'd genuinely welcome an audit, a second opinion, or any help. The quickest way in is [docs/server/api.md](docs/server/api.md), which lists every endpoint with its auth level and the data
+it can reach; [docs/](docs/) covers the rest of the moving parts.
 
-The translations also come from upstream, and are the work of Cashew's community translators. This
-fork now maintains them itself rather than regenerating them from upstream's spreadsheet — what it
-has changed, and when, is recorded in
-[app/assets/translations/README.md](app/assets/translations/README.md).
+This is a personal project and comes with no promise of support.
 
-This fork is a personal project, built for one household's server and published because GPL-3.0 asks
-for the source to stay available. It comes with no promise of support — though see the note at the
-top if you'd like to help.
+## License
+
+GPL-3.0 — see [LICENSE](LICENSE). Keshew is a fork of
+[Cashew](https://github.com/jameskokoska/Cashew) by jameskokoska and can open its backups. The
+[translations](app/assets/translations/README.md) began with the work of its community.

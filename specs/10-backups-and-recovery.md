@@ -12,7 +12,7 @@ Choose the recovery path by what needs to survive. A household file can restore 
 
 **Settings → Backups** is the only place for them. The same page saves and loads CSV, which is a way to exchange tables and not a backup.
 
-- **Download all data** saves the household as a `.sqlite` file. **Load from Cashew** opens a file from the device.
+- **Download all data** saves the household as a `.sqlite` file. **Load a copy** opens a file from the device.
 - Copies on the user's own server are made there by hand or automatically, and each can be restored, downloaded or deleted after a question.
 - The [page](../app/lib/ui/more/backups.dart) offers a restore to a solo member or an administrator of a shared household. It rechecks the user and dataset during preview and confirmation. This is a client restriction. The API handles the resulting write as an ordinary authenticated household command.
 

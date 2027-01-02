@@ -52,7 +52,7 @@ void main() {
   setUpAll(() async {
     await loadUiFonts();
     packageInfoGlobal = PackageInfo(
-        appName: 'Cashew', packageName: '', version: '3.0.0', buildNumber: '1');
+        appName: 'Keshew', packageName: '', version: '3.0.0', buildNumber: '1');
   });
   setUp(() {
     demoSettings({'username': 'Анна', 'locale': 'ru'});
@@ -88,7 +88,7 @@ void main() {
 
     await showWithLedger(tester, BackupsPage(backups: DemoBackups()),
         size: const Size(390, 1200));
-    expect(find.text('Загрузить из Cashew'), findsNothing);
+    expect(find.text('Загрузить копию'), findsNothing);
     expect(find.textContaining('только администратор'), findsOneWidget);
     await tester.tap(find.text('Сегодня, 03:00'));
     await tester.pumpAndSettle();
@@ -106,7 +106,7 @@ void main() {
     demoSession(admin: false, people: 1);
     await showWithLedger(tester, BackupsPage(backups: DemoBackups()),
         size: const Size(390, 1200));
-    expect(find.text('Загрузить из Cashew'), findsOneWidget);
+    expect(find.text('Загрузить копию'), findsOneWidget);
   });
 
   testWidgets('settings show only what works here', (tester) async {
@@ -202,7 +202,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Восстановить'));
     await tester.pumpAndSettle();
-    expect(find.text('Это не копия Cashew.'), findsOneWidget);
+    expect(find.text('Это не копия Keshew.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 6));
   });
 

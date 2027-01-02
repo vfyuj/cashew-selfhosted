@@ -45,10 +45,10 @@ final demoPeople = [
 class DemoBackups extends LedgerBackups {
   final files = [
     SyncFile(
-        name: 'cashew-v49-auto-2027-01-18.sqlite',
+        name: 'keshew-v49-auto-2027-01-18.sqlite',
         modifiedTime: DateTime(2027, 1, 18, 3)),
     SyncFile(
-        name: 'cashew-v49-safety-2027-01-17.sqlite',
+        name: 'keshew-v49-safety-2027-01-17.sqlite',
         modifiedTime: DateTime(2027, 1, 17, 20, 15)),
   ];
 

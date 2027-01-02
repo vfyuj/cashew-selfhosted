@@ -1,5 +1,5 @@
 name: server
-description: Self-hosted backend for the Cashew Selfhosted fork (auth, sync, backup).
+description: Self-hosted backend for Keshew (auth, sync, backup).
 version: 0.1.0
 publish_to: none
 

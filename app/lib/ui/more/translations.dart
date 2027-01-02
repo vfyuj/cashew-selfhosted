@@ -184,7 +184,7 @@ class _TranslationsPageState extends State<TranslationsPage> {
   void _menu() => showUiMenu(context, 'Translations', [
         UiMenuItem('Save edits to a file', () {
           final day = DateTime.now().toIso8601String().split('T').first;
-          saveFile(context, 'cashew-translation-overrides-$day.json',
+          saveFile(context, 'keshew-translation-overrides-$day.json',
               utf8.encode(buildTranslationOverridesExport()));
         }, enabled: translationOverrides.isNotEmpty),
         UiMenuItem('Take edits from a file', _import),

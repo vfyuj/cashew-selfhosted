@@ -183,7 +183,7 @@ Future<Json> readBackup(Uint8List bytes) async {
 }
 
 String backupName(String kind, {String extension = 'sqlite'}) =>
-    'cashew-v$schemaVersionGlobal-$kind-${DateTime.now().toUtc().toIso8601String().replaceAll(':', '-')}.$extension';
+    'keshew-v$schemaVersionGlobal-$kind-${DateTime.now().toUtc().toIso8601String().replaceAll(':', '-')}.$extension';
 
 /// Earlier clients allowed dangling references in SQLite. Prepare repairs
 /// on the parsed copy only, so the operator reviews them before any write.

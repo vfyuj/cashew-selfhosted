@@ -98,7 +98,7 @@ class InitializeAppState extends State<InitializeApp> {
         final open = state == ConnectionStateLedger.ready || ledgerKeepsScreen;
         return MaterialApp(
           key: ValueKey(open ? 'app' : state),
-          title: 'Cashew',
+          title: 'Keshew',
           localizationsDelegates: context.localizationDelegates,
           supportedLocales: context.supportedLocales,
           locale: context.locale,

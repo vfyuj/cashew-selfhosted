@@ -457,7 +457,7 @@ class EntryLock extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = (appStateSettings['username'] as String? ?? '').trim();
     return EntryScene(
-      title: name.isEmpty ? 'Cashew' : name,
+      title: name.isEmpty ? 'Keshew' : name,
       text: failed ? 'ui-lock-unavailable'.tr() : null,
       children: [
         UiAction('ui-unlock'.tr(), onTap: onUnlock),
