@@ -18,6 +18,16 @@ import 'package:flutter/material.dart';
 class WideHome extends StatelessWidget {
   const WideHome({super.key});
 
+  /// Cards share the row while they fit. When they do not, the row scrolls and
+  /// half a card at its end shows that there is more.
+  static double cardWidth(double row, int cards) {
+    final fit = max(1, (row + 10) ~/ 178);
+    final width = cards <= fit
+        ? (row - 10 * (cards - 1)) / max(1, cards)
+        : (row - 10 * (fit - 1)) / (fit - .5);
+    return min(340.0, width).floorToDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     final ledger = Ledger.of(context);
@@ -33,23 +43,26 @@ class WideHome extends StatelessWidget {
       ],
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+          padding: const EdgeInsets.only(bottom: 12),
           child: LayoutBuilder(builder: (context, box) {
-            final count =
-                max(1, min(accounts.length, (box.maxWidth + 10) ~/ 178));
-            final width = min(340.0, (box.maxWidth - 10 * (count - 1)) / count);
-            return Wrap(spacing: 10, runSpacing: 10, children: [
-              for (final account in accounts)
-                SizedBox(
-                  key: ValueKey(account.walletPk),
-                  width: width.floorToDouble(),
-                  height: width / UiShape.cardRatio,
-                  child: _SmallCard(
-                      account,
-                      ledger.money(ledger.balanceOf(account.walletPk),
-                          currency: account.currency)),
-                ),
-            ]);
+            final width = cardWidth(box.maxWidth - 16, accounts.length);
+            return SingleChildScrollView(
+              key: const PageStorageKey('home cards'),
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(spacing: 10, children: [
+                for (final account in accounts)
+                  SizedBox(
+                    key: ValueKey(account.walletPk),
+                    width: width,
+                    height: width / UiShape.cardRatio,
+                    child: _SmallCard(
+                        account,
+                        ledger.money(ledger.balanceOf(account.walletPk),
+                            currency: account.currency)),
+                  ),
+              ]),
+            );
           }),
         ),
         UiMasonry(children: [

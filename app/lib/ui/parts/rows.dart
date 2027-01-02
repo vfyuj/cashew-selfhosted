@@ -16,22 +16,9 @@ class TransactionDisc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ledger = Ledger.of(context), t = transaction;
-    if (ledger.isLoanRecord(t)) {
-      final loan = ledger.loanOf(t)!;
+    if (ledger.isPlainTransfer(t)) {
       return UiIconDisc(
-          asset: loan.iconName ?? 'loan.png',
-          emoji: loan.emojiIconName,
-          color: loan.income ? UiColors.peach : UiColors.lilac,
-          size: size);
-    }
-    if (ledger.isCorrection(t)) {
-      return UiIconDisc(
-        icon: ledger.pairOf(t) != null
-            ? Icons.swap_vert_rounded
-            : Icons.balance_rounded,
-        color: UiColors.lilac,
-        size: size,
-      );
+          icon: Icons.swap_vert_rounded, color: UiColors.lilac, size: size);
     }
     final category = ledger.subcategoryOf(t) ?? ledger.categoryOf(t);
     return CategoryDisc(category, size: size);

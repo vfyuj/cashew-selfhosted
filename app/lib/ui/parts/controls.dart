@@ -212,12 +212,16 @@ class UiSegments extends StatefulWidget {
     required this.index,
     required this.onChanged,
     required this.color,
+    this.light = false,
   });
 
   final List<String> labels;
   final int index;
   final ValueChanged<int> onChanged;
   final Color color;
+
+  /// On a page instead of the black base.
+  final bool light;
 
   @override
   State<UiSegments> createState() => _UiSegmentsState();
@@ -231,7 +235,7 @@ class _UiSegmentsState extends State<UiSegments> {
         height: UiShape.actionHeight,
         padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(
-          color: UiColors.onBase,
+          color: widget.light ? Colors.white : UiColors.onBase,
           borderRadius: BorderRadius.circular(UiShape.actionHeight / 2),
         ),
         child: LayoutBuilder(builder: (context, box) {
@@ -287,7 +291,9 @@ class _UiSegmentsState extends State<UiSegments> {
                                 bold: i == widget.index,
                                 color: i == widget.index
                                     ? Colors.black
-                                    : const Color(0xffc4c4c4),
+                                    : widget.light
+                                        ? UiColors.muted
+                                        : const Color(0xffc4c4c4),
                               ),
                             ),
                           ),
@@ -312,6 +318,7 @@ class UiChip extends StatelessWidget {
     this.icon,
     this.color = UiColors.page,
     this.height = 44,
+    this.empty = false,
   });
 
   final String text;
@@ -321,9 +328,16 @@ class UiChip extends StatelessWidget {
   final Color color;
   final double height;
 
+  /// Nothing is chosen in it yet: an outline without a filling.
+  final bool empty;
+
   @override
   Widget build(BuildContext context) {
-    final ink = selected ? Colors.white : Colors.black;
+    final ink = selected
+        ? Colors.white
+        : empty
+            ? UiColors.muted
+            : Colors.black;
     return UiPress(
       onTap: onTap,
       selected: selected,
@@ -332,7 +346,14 @@ class UiChip extends StatelessWidget {
         constraints: BoxConstraints(minHeight: height),
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? Colors.black : color,
+          color: selected
+              ? Colors.black
+              : empty
+                  ? null
+                  : color,
+          border: empty && !selected
+              ? Border.all(color: const Color(0xffcfcfcf))
+              : null,
           borderRadius: BorderRadius.circular(height / 2),
         ),
         child: Row(

@@ -1,4 +1,6 @@
 import 'package:cashew_selfhosted/database/tables.dart';
+import 'package:cashew_selfhosted/struct/categoryEnvelopes.dart'
+    show balanceCorrectionCategoryPk;
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/ledgerActions.dart';
 import 'package:cashew_selfhosted/ui/categories/category_actions.dart';
@@ -50,14 +52,16 @@ class CategoryForm extends StatefulWidget {
 class _CategoryFormState extends State<CategoryForm> {
   late final _old = widget.category;
   late final _key = _old?.categoryPk ?? uuid.v4();
+
+  /// Transfers and fixed balances. Only its look can be changed.
+  late final _corrections = _key == balanceCorrectionCategoryPk;
   late final _name = TextEditingController(text: _old?.name ?? '')
     ..addListener(() => setState(() {}));
   late UiIconChoice _icon = (
     asset: _old == null ? 'price-tag.png' : _old!.iconName,
     emoji: _old?.emojiIconName
   );
-  late Color _color =
-      _old == null ? UiColors.category : uiColor(_old!.colour);
+  late Color _color = _old == null ? UiColors.category : uiColor(_old!.colour);
   late bool _income = widget.income;
   late final List<SubDraft> _subs;
   final _removed = <TransactionCategory>[];
@@ -207,11 +211,10 @@ class _CategoryFormState extends State<CategoryForm> {
     final result = await showUiSheet<Object>(
       context,
       title: (sub == null ? 'ui-new-subcategory' : 'ui-subcategory').tr(),
-      builder: (_) =>
-          SubcategoryForm(
-              sub: sub,
-              color: UiTone.of(_color).color,
-              canMerge: others.isNotEmpty),
+      builder: (_) => SubcategoryForm(
+          sub: sub,
+          color: UiTone.of(_color).color,
+          canMerge: others.isNotEmpty),
     );
     if (result == null || !mounted) return;
     if (result is SubDraft) {
@@ -302,7 +305,7 @@ class _CategoryFormState extends State<CategoryForm> {
     return UiLayer(
       onBack: back,
       rare: [
-        if (actions != null && !archived) ...[
+        if (actions != null && !archived && !_corrections) ...[
           if (actions.canNest && _subs.isEmpty)
             UiRare(Icons.subdirectory_arrow_right_rounded,
                 label: 'ui-make-sub'.tr(), onTap: () => _act((a) => a.nest())),
@@ -319,7 +322,7 @@ class _CategoryFormState extends State<CategoryForm> {
               text: 'ui-return'.tr(),
               label: 'ui-return'.tr(),
               onTap: () => returnCategory(context, _old!)),
-        if (actions != null)
+        if (actions != null && !_corrections)
           UiRare(Icons.delete_outline_rounded,
               label: 'ui-delete'.tr(), onTap: () => _act((a) => a.delete())),
       ],
@@ -337,69 +340,75 @@ class _CategoryFormState extends State<CategoryForm> {
               onChanged: (color) => _edit(() => _color = color),
               onCustom: _ownColor),
           const SizedBox(height: 8),
-          UiBox(children: [
+          if (_corrections)
             Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(children: [
-                for (final (income, text) in const [
-                  (false, 'ui-expense'),
-                  (true, 'ui-income-one'),
-                ]) ...[
-                  if (income) const SizedBox(width: 6),
-                  Expanded(
-                    child: UiChip(text.tr(),
-                        selected: _income == income,
-                        onTap: () => _edit(() => _income = income)),
-                  ),
-                ],
-              ]),
-            ),
-          ]),
-          UiBox(title: 'ui-subcategories'.tr(), children: [
-            UiReorder(
-              onMove: (from, to) => _edit(() {
-                live.insert(to, live.removeAt(from));
-                final gone = _subs.where((s) => s.archived).toList();
-                _subs
-                  ..clear()
-                  ..addAll([...live, ...gone]);
-              }),
-              children: [
-                for (final (i, sub) in live.indexed)
-                  Row(key: ValueKey(sub.key), children: [
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              child: Text('ui-corrections-about'.tr(), style: UiText.small),
+            )
+          else ...[
+            UiBox(children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(children: [
+                  for (final (income, text) in const [
+                    (false, 'ui-expense'),
+                    (true, 'ui-income-one'),
+                  ]) ...[
+                    if (income) const SizedBox(width: 6),
                     Expanded(
-                      child: UiRow(
-                          leading: _disc(sub),
-                          title: sub.name,
-                          subtitle: sub.stored == null
-                              ? null
-                              : uiCount('ui-n-transactions',
-                                  ledger.transactionsIn(sub.key)),
-                          onTap: () => _openSub(sub)),
+                      child: UiChip(text.tr(),
+                          selected: _income == income,
+                          onTap: () => _edit(() => _income = income)),
                     ),
-                    UiGrip(i),
-                  ]),
-              ],
-            ),
-            NewRow('ui-add-subcategory'.tr(),
-                quiet: true, onTap: () => _openSub(null)),
-            for (final sub in _subs)
-              if (sub.archived)
-                UiRow(
-                  leading: Opacity(opacity: .5, child: _disc(sub)),
-                  title: sub.name,
-                  subtitle: 'ui-in-archive'.tr(),
-                  trailing: UiChip('ui-return'.tr(),
-                      onTap: () => _edit(() => sub.archived = false)),
-                ),
-          ]),
+                  ],
+                ]),
+              ),
+            ]),
+            UiBox(title: 'ui-subcategories'.tr(), children: [
+              UiReorder(
+                onMove: (from, to) => _edit(() {
+                  live.insert(to, live.removeAt(from));
+                  final gone = _subs.where((s) => s.archived).toList();
+                  _subs
+                    ..clear()
+                    ..addAll([...live, ...gone]);
+                }),
+                children: [
+                  for (final (i, sub) in live.indexed)
+                    Row(key: ValueKey(sub.key), children: [
+                      Expanded(
+                        child: UiRow(
+                            leading: _disc(sub),
+                            title: sub.name,
+                            subtitle: sub.stored == null
+                                ? null
+                                : uiCount('ui-n-transactions',
+                                    ledger.transactionsIn(sub.key)),
+                            onTap: () => _openSub(sub)),
+                      ),
+                      UiGrip(i),
+                    ]),
+                ],
+              ),
+              NewRow('ui-add-subcategory'.tr(),
+                  quiet: true, onTap: () => _openSub(null)),
+              for (final sub in _subs)
+                if (sub.archived)
+                  UiRow(
+                    leading: Opacity(opacity: .5, child: _disc(sub)),
+                    title: sub.name,
+                    subtitle: 'ui-in-archive'.tr(),
+                    trailing: UiChip('ui-return'.tr(),
+                        onTap: () => _edit(() => sub.archived = false)),
+                  ),
+            ]),
+          ],
         ],
       ),
     );
   }
 
-  Widget _disc(SubDraft sub) =>
-      UiIconDisc(
+  Widget _disc(SubDraft sub) => UiIconDisc(
       asset: sub.icon.asset,
       emoji: sub.icon.emoji,
       color: UiTone.of(_color).color);

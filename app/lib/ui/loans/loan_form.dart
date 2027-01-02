@@ -12,6 +12,7 @@ import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/record/record_page.dart'
     show AccountPicker;
+import 'package:cashew_selfhosted/ui/record/sheets.dart' show pickCategory;
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
@@ -66,6 +67,12 @@ class _LoanFormState extends State<LoanForm> {
       });
 
   Future<void> _save() async {
+    // The money that moves now is a transaction like any other.
+    final category = _old != null
+        ? null
+        : await pickCategory(context,
+            title: 'ui-category'.tr(), income: !_lent);
+    if (!mounted || _old == null && category == null) return;
     final ledger = Ledger.read(context);
     final name = _name.text.trim(), old = _old;
     final now = ledger.now;
@@ -112,7 +119,8 @@ class _LoanFormState extends State<LoanForm> {
                 walletPk: _wallet,
                 sum: ledger.convert(
                     _total, _currency, ledger.currencyOf(_wallet)),
-                correctionName: 'balance-correction'.tr())
+                categoryPk: category!.$1.categoryPk,
+                subcategoryPk: category.$2)
             : database.transaction(() async {
                 await saveObjective(loan, isNew: false);
                 if (record != null) {

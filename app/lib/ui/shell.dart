@@ -18,7 +18,6 @@ import 'package:cashew_selfhosted/ui/home/wide_home.dart';
 import 'package:cashew_selfhosted/ui/loans/loan_form.dart';
 import 'package:cashew_selfhosted/ui/loans/loan_page.dart';
 import 'package:cashew_selfhosted/ui/loans/loans.dart';
-import 'package:cashew_selfhosted/ui/loans/payment_page.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/more/about.dart';
 import 'package:cashew_selfhosted/ui/more/backups.dart';
@@ -36,7 +35,6 @@ import 'package:cashew_selfhosted/ui/parts/form.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/record/record_page.dart';
-import 'package:cashew_selfhosted/ui/record/draft.dart' show Regularity;
 import 'package:cashew_selfhosted/ui/reports/reports.dart';
 import 'package:cashew_selfhosted/ui/scheduled/due_actions.dart';
 import 'package:cashew_selfhosted/ui/scheduled/scheduled.dart';
@@ -69,17 +67,11 @@ abstract final class UiGo {
           context, UiSection.categories, () => CategoriesPage(income: income));
   static void category(BuildContext context, TransactionCategory c) =>
       layer(context, CategoryForm(category: c, income: c.income));
-  static void transaction(BuildContext context, Transaction t) {
-    final ledger = Ledger.read(context);
-    if (ledger.isLoanRecord(t)) {
-      layer(context,
-          LoanPaymentPage(t.objectiveLoanFk!, record: t, fromLoan: false));
-    } else if (ledger.isCorrection(t) && ledger.pairOf(t) == null) {
-      askAboutCorrection(context, t);
-    } else {
-      layer(context, RecordPage.edit(t));
-    }
-  }
+
+  /// Any transaction opens in the same form.
+  static void transaction(BuildContext context, Transaction t,
+          {bool fromLoan = false}) =>
+      layer(context, RecordPage.edit(t, fromLoan: fromLoan));
 
   static void newTransaction(BuildContext context, {String? account}) =>
       layer(context, RecordPage(account: account));
@@ -95,9 +87,9 @@ abstract final class UiGo {
       layer(
           context,
           RecordPage(
-              regularity: subscription
-                  ? Regularity.subscription
-                  : Regularity.repeating));
+              type: subscription
+                  ? TransactionSpecialType.subscription
+                  : TransactionSpecialType.repetitive));
   static void newAccount(BuildContext context) =>
       layer(context, const AccountForm());
   static void newCategory(BuildContext context, {required bool income}) =>
@@ -137,9 +129,8 @@ abstract final class UiGo {
       _section(context, UiSection.loans, () => LoansPage(lent: lent));
   static void loan(BuildContext context, String key) =>
       layer(context, LoanPage(key));
-  static void loanPayment(BuildContext context, String key,
-          {Transaction? record}) =>
-      layer(context, LoanPaymentPage(key, record: record));
+  static void loanPayment(BuildContext context, LoanLine loan) =>
+      layer(context, RecordPage.payment(loan));
   static void newLoan(BuildContext context, {bool lent = false}) =>
       layer(context, LoanForm(lent: lent));
   static void editLoan(BuildContext context, Objective loan) =>

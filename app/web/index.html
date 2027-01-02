@@ -54,6 +54,10 @@
 </head>
 <body oncontextmenu="return false;">
   <style>
+    html, body {
+      overscroll-behavior: none;
+    }
+
     @media (prefers-color-scheme: dark) {
       body {
         background-color: black;
@@ -138,6 +142,15 @@
     </div>
   </div>
   <script>
+    // Flutter takes a wheel event only while something under it can still move.
+    // The rest would reach the browser, which answers a sideways trackpad swipe
+    // by leaving the page. Zooming (ctrlKey) is left alone.
+    window.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+        e.preventDefault();
+      }
+    }, { capture: true, passive: false });
+
     window.addEventListener('load', function(ev) {
       var loading = document.querySelector('#loading');
       // Download main.dart.js

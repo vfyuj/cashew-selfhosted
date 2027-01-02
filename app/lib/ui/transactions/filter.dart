@@ -64,7 +64,8 @@ class TransactionFilter extends ChangeNotifier {
         .any((pk) => ledger.categoriesByPk[pk]?.mainCategoryPk == t.categoryFk);
     return switch (kind) {
           null => true,
-          RecordKind.transfer => ledger.isCorrection(t),
+          RecordKind.transfer =>
+            ledger.isCorrection(t) || ledger.pairOf(t) != null,
           final kind =>
             !ledger.isCorrection(t) && t.income == (kind == RecordKind.income),
         } &&

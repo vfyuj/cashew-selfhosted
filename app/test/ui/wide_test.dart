@@ -3,6 +3,7 @@ import 'package:cashew_selfhosted/ui/accounts/accounts_page.dart';
 import 'package:cashew_selfhosted/ui/parts/calculator.dart';
 import 'package:cashew_selfhosted/ui/parts/field.dart';
 import 'package:cashew_selfhosted/ui/parts/month_strip.dart';
+import 'package:cashew_selfhosted/ui/home/wide_home.dart';
 import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/record/record_page.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
@@ -10,6 +11,7 @@ import 'package:cashew_selfhosted/ui/side_nav.dart';
 import 'package:cashew_selfhosted/ui/split/split.dart';
 import 'package:cashew_selfhosted/ui/transactions/many.dart';
 import 'package:cashew_selfhosted/ui/transactions/transactions.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -179,6 +181,30 @@ void main() {
     tester.view.physicalSize = wide;
     await tester.pumpAndSettle();
     expect(find.text('Булочная'), findsOneWidget);
+  });
+
+  test('cards share the row, or scroll with half a card showing', () {
+    expect(WideHome.cardWidth(1000, 2), 340);
+    expect(WideHome.cardWidth(1000, 5), 192);
+    final width = WideHome.cardWidth(1000, 12);
+    expect(width, greaterThanOrEqualTo(178));
+    expect((1000 + 10) / (width + 10) % 1, closeTo(.5, .06));
+  });
+
+  testWidgets('many accounts on the home page scroll sideways', (tester) async {
+    await open(tester, size: const Size(900, 800));
+    final row = find.byKey(const PageStorageKey('home cards'));
+    final position = tester
+        .state<ScrollableState>(
+            find.descendant(of: row, matching: find.byType(Scrollable)))
+        .position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    await shoot(tester, 'many accounts', folder: 'wide');
+    final pointer = TestPointer(1, PointerDeviceKind.trackpad)
+      ..hover(tester.getCenter(row));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(60, 0)));
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
   });
 
   testWidgets('a click with Ctrl chooses several', (tester) async {

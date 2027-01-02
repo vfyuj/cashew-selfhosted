@@ -132,6 +132,14 @@ class _CategoriesPageState extends State<CategoriesPage> {
               ]),
           ],
         ),
+        // It has no place of its own in the order and cannot be deleted.
+        if (ledger.correctionCategory case final c? when !income)
+          UiRow(
+            leading: CategoryDisc(c),
+            title: c.name,
+            subtitle: _count(ledger, c),
+            onTap: () => UiGo.category(context, c),
+          ),
       ],
     );
   }

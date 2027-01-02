@@ -107,7 +107,7 @@ class _ScheduledPageState extends State<ScheduledPage> {
   List<Widget> _upcoming(BuildContext context, Ledger ledger) {
     final end = DateTime(ledger.now.year, ledger.now.month + 1);
     final left = ledger.due
-        .where((t) => t.dateCreated.isBefore(end) && ledger.pairOf(t) == null)
+        .where((t) => t.dateCreated.isBefore(end) && !ledger.isPlainTransfer(t))
         .fold(0.0, (sum, t) => sum + ledger.inMain(t));
     final late = ledger.due.where(ledger.isOverdue).toList();
     final soon = ledger.due.where((t) => !ledger.isOverdue(t)).toList();

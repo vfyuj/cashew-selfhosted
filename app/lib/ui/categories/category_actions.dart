@@ -31,7 +31,8 @@ class CategoryActions {
       !ledger.categories.any((c) => c.mainCategoryPk == category.categoryPk);
 
   int get _count => ledger.transactions
-      .where((t) => t.categoryFk == category.categoryPk)
+      .where((t) =>
+          t.categoryFk == category.categoryPk && ledger.pairOf(t) == null)
       .length;
 
   List<UiMenuItem> get menu => [
@@ -107,7 +108,10 @@ class CategoryActions {
   /// True when nothing stands against changing the type.
   Future<bool> askType() async {
     final count = ledger.transactions
-        .where((t) => t.categoryFk == category.categoryPk && !isLoanRecord(t))
+        .where((t) =>
+            t.categoryFk == category.categoryPk &&
+            !isLoanRecord(t) &&
+            ledger.pairOf(t) == null)
         .length;
     if (count == 0) return true;
     return await askUi(context,

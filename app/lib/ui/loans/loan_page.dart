@@ -1,6 +1,5 @@
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
-import 'package:cashew_selfhosted/struct/ledgerActions.dart';
 import 'package:cashew_selfhosted/struct/loanActions.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/loans/loans.dart';
@@ -59,7 +58,7 @@ class LoanPage extends StatelessWidget {
               : UiAction.dock(
                   (line.lent ? 'ui-record-return' : 'ui-record-payment').tr(),
                   color: color,
-                  onTap: () => UiGo.loanPayment(context, loanKey)),
+                  onTap: () => UiGo.loanPayment(context, line)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -120,9 +119,7 @@ class LoanPage extends StatelessWidget {
                     : ledger.loanWord(t),
                 subtitle: ledger.dayOf(t.dateCreated),
                 trailing: Text(ledger.moneyOf(t), style: UiText.bodyBold),
-                onTap: () => line.single != null
-                    ? UiGo.transaction(context, t)
-                    : UiGo.loanPayment(context, loanKey, record: t),
+                onTap: () => UiGo.transaction(context, t, fromLoan: true),
               ),
           ]),
         ],
@@ -144,7 +141,7 @@ class LoanPage extends StatelessWidget {
         UiMenuItem('ui-forgive'.tr(), () => _forgive(context, line, name),
             detail: 'ui-balances-stay'.tr(), icon: Icons.favorite_border),
       UiMenuItem('ui-delete'.tr(), () => _delete(context, line, name),
-          detail: 'ui-with-payments'.tr(), icon: Icons.delete_outline_rounded),
+          icon: Icons.delete_outline_rounded),
     ];
   }
 
@@ -173,15 +170,11 @@ class LoanPage extends StatelessWidget {
 
 /// True once the loan is gone.
 Future<bool> askDeleteLoan(BuildContext context, Objective loan) async {
-  final keep = await askUi(
-    context,
-    title: 'ui-delete-one'.tr(args: [loan.name]),
-    message: 'ui-delete-loan-about'.tr(),
-    confirm: 'ui-keep'.tr(),
-    alternative: 'ui-delete'.tr(),
-  );
-  if (keep != false || !context.mounted) return false;
-  return uiCommit(context, () async {
-    await deleteUnusedFiles(await deleteLoan(loan));
-  }, done: 'ui-deleted'.tr());
+  final sure = await askUi(context,
+      title: 'ui-delete-one'.tr(args: [loan.name]),
+      message: 'ui-delete-loan-about'.tr(),
+      confirm: 'ui-delete'.tr());
+  if (sure != true || !context.mounted) return false;
+  return uiCommit(context, () => deleteObjective(loan),
+      done: 'ui-deleted'.tr());
 }

@@ -9,6 +9,7 @@ import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/parts/field.dart';
 import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
+import 'package:cashew_selfhosted/ui/record/sheets.dart' show pickCategory;
 import 'package:cashew_selfhosted/ui/shell.dart';
 import 'package:cashew_selfhosted/ui/parts/wide.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
@@ -123,6 +124,9 @@ class _SplitPageState extends State<SplitPage> {
 
   Future<void> _record(Map<int, double> parts) async {
     if (_saving) return;
+    final category = await pickCategory(context,
+        title: 'ui-category'.tr(), income: false);
+    if (category == null || !mounted || _saving) return;
     _saving = true;
     final ledger = Ledger.read(context);
     final saved = await uiCommit(
@@ -147,7 +151,8 @@ class _SplitPageState extends State<SplitPage> {
             recordPk: uuid.v4(),
             walletPk: ledger.mainWalletPk,
             sum: sum,
-            correctionName: 'balance-correction'.tr(),
+            categoryPk: category.$1.categoryPk,
+            subcategoryPk: category.$2,
           );
         }
       }),

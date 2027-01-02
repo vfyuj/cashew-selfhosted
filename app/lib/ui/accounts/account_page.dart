@@ -95,8 +95,9 @@ List<Widget> accountDays(BuildContext context, TransactionWallet account,
         final other = ledger.walletsByPk[pair.walletFk]?.name ?? '';
         return t.amount < 0 ? '→ $other' : '← $other';
       }
-      if (ledger.isLoanRecord(t)) return ledger.loanWord(t);
-      if (ledger.isCorrection(t)) return '';
+      if (ledger.loanOf(t) case final loan?) {
+        return '${ledger.loanWord(t)}, ${lowerFirst(loan.name)}';
+      }
       final category = ledger.categoryOf(t)?.name ?? '';
       return category == ledger.titleOf(t) ? '' : category;
     },

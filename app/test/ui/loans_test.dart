@@ -8,7 +8,6 @@ import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/loans/loan_form.dart';
 import 'package:cashew_selfhosted/ui/loans/loan_page.dart';
 import 'package:cashew_selfhosted/ui/loans/loans.dart';
-import 'package:cashew_selfhosted/ui/loans/payment_page.dart';
 import 'package:cashew_selfhosted/ui/record/record_page.dart';
 import 'package:cashew_selfhosted/ui/scheduled/scheduled.dart';
 import 'package:cashew_selfhosted/ui/split/split.dart';
@@ -46,7 +45,7 @@ void main() {
     await shoot(tester, 'Один долг');
     await showWithLedger(tester, const LoanForm());
     await shoot(tester, 'Новый долг');
-    await showWithLedger(tester, const LoanPaymentPage('l2'));
+    await showWithLedger(tester, RecordPage.payment(line(ledger, 'l2')));
     await shoot(tester, 'Платёж по долгу');
   });
 
@@ -112,7 +111,7 @@ void main() {
         ('долги', const LoansPage(lent: true)),
         if (!empty) ('долг', const LoanPage('l2')),
         ('новый долг', const LoanForm()),
-        if (!empty) ('платёж', const LoanPaymentPage('l0')),
+        if (!empty) ('платёж', RecordPage.payment(line(demoLedger(), 'l0'))),
         ('регулярные', const ScheduledPage()),
         ('цели', const GoalsPage()),
         if (!empty) ('цель', const GoalPage('g0')),
@@ -169,18 +168,20 @@ void main() {
       await press(tester, '8');
       await press(tester, 'Готово');
       await press(tester, 'Добавить долг');
+      await shoot(tester, 'Категория нового долга');
+      await press(tester, 'Покупки');
       await settle(tester);
       final loan = rows('objectives').single, t = rows('transactions').single;
       expect((loan['name'], loan['amount']), ('Палатка', 0));
       expect(t['amount'], -8);
       expect(t['objective_loan_fk'], loan['objective_pk']);
-      expect(t['category_fk'], '0');
+      expect(t['category_fk'], 'e5');
     });
 
-    testWidgets('a payment cannot be more than is left', (tester) async {
+    testWidgets('a payment is filled in like the last one', (tester) async {
       await open(tester);
-      await showWithLedger(tester, const LoanPaymentPage('l0'));
-      await press(tester, 'Записать');
+      await showWithLedger(tester, RecordPage.payment(line(demoLedger(), 'l0')));
+      await press(tester, 'Сохранить');
       await settle(tester);
       final t = rows('transactions').single;
       expect((t['amount'], t['objective_loan_fk']), (180, 'l0'));
@@ -200,6 +201,7 @@ void main() {
       await showWithLedger(tester, const SplitPage());
       await shoot(tester, 'Разделить счёт');
       await press(tester, 'Записать долги на 29 €');
+      await press(tester, 'Покупки');
       await settle(tester);
       expect(rows('objectives').map((o) => o['name']),
           ['Илья, счёт', 'Мира, счёт']);
@@ -268,28 +270,20 @@ void main() {
       expect(await money(), was);
     });
 
-    test('deleting keeps payments that have a category', () async {
-      final was = await money();
-      await deleteLoan(await database.getObjectiveInstance('l0'));
-      expect(sent, hasLength(1));
-      expect(await records('l0'), isEmpty);
-      expect(await money(), was);
-    });
-
-    test('deleting takes the loan\'s own payments along', () async {
+    test('deleting a loan leaves its transactions', () async {
       final was = await money();
       final loan = (await database.getObjectiveInstance('l0'))
           .copyWith(objectivePk: 'new', amount: 0);
       await addLoan(
-          loan: loan,
-          recordPk: 'r',
-          walletPk: '0',
-          sum: 40,
-          correctionName: 'x');
+          loan: loan, recordPk: 'r', walletPk: '0', sum: 40, categoryPk: 'e1');
       expect(await money(), closeTo(was - 40, .001));
-      await deleteLoan(loan);
+      sent.clear();
+      await deleteObjective(loan);
+      expect(sent, hasLength(1));
       expect(await records('new'), isEmpty);
-      expect(await money(), closeTo(was, .001));
+      expect(
+          (await database.getTransactionFromPk('r')).categoryFk, 'e1');
+      expect(await money(), closeTo(was - 40, .001));
     });
 
     test('a single loan gets payments and keeps its balance', () async {
@@ -314,7 +308,7 @@ void main() {
 
     test('a goal goes, its transactions stay', () async {
       final was = await money();
-      await deleteGoal(await database.getObjectiveInstance('g0'));
+      await deleteObjective(await database.getObjectiveInstance('g0'));
       expect(sent, hasLength(1));
       expect(await money(), was);
       expect(

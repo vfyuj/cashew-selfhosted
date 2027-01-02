@@ -2,6 +2,7 @@ import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/struct/categoryEnvelopes.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/ledgerActions.dart';
+import 'package:cashew_selfhosted/struct/loanActions.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/parts/calculator.dart';
 import 'package:drift/drift.dart' show Value;
@@ -9,8 +10,6 @@ import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/foundation.dart';
 
 enum RecordKind { expense, income, transfer }
-
-enum Regularity { once, repeating, subscription }
 
 /// How often something repeats.
 @immutable
@@ -47,6 +46,11 @@ String uiCount(String key, int n) {
 
 /// What the form holds before it is saved, and the rules for turning it into
 /// rows. Nothing here draws anything.
+///
+/// Every stored transaction opens the same way. What it was for, which way the
+/// money went, its account, its type and its loan are separate choices, and
+/// none of them makes it another kind of thing. A transfer is two such
+/// transactions that point at each other; only a new one is filled in as a pair.
 class RecordDraft {
   RecordDraft({
     required this.kind,
@@ -55,69 +59,79 @@ class RecordDraft {
     this.toWalletPk,
   });
 
-  /// Opens a stored transaction; for a transfer both of its sides.
+  /// Opens a stored transaction; of a transfer, the side that was tapped.
   factory RecordDraft.edit(Ledger ledger, Transaction t) {
     final pair = ledger.pairOf(t);
-    final out = pair != null && t.amount > 0 ? pair : t;
-    final into = pair == null ? null : (identical(out, t) ? pair : t);
     final draft = RecordDraft(
-      kind: pair != null
-          ? RecordKind.transfer
-          : t.income
-              ? RecordKind.income
-              : RecordKind.expense,
-      walletPk: out.walletFk,
-      toWalletPk: into?.walletFk,
-      date: out.dateCreated,
+      kind: t.income ? RecordKind.income : RecordKind.expense,
+      walletPk: t.walletFk,
+      date: t.dateCreated,
     )
-      ..original = out
-      ..originalPair = into
-      ..categoryPk = pair == null ? t.categoryFk : null
+      ..original = t
+      ..pair = pair
+      .._ahead = _isAhead(t.dateCreated, ledger.now)
+      ..categoryPk = t.categoryFk
       ..subcategoryPk = t.subCategoryFk
-      ..title = out.name
-      ..regularity = switch (out.type) {
-        TransactionSpecialType.repetitive => Regularity.repeating,
-        TransactionSpecialType.subscription => Regularity.subscription,
-        _ => Regularity.once,
-      }
-      ..loanPk = out.objectiveLoanFk
-      ..goalPk = out.objectiveFk ?? into?.objectiveFk
-      ..isLoan = out.objectiveLoanFk != null ||
-          out.type == TransactionSpecialType.credit ||
-          out.type == TransactionSpecialType.debt
+      ..title = t.name
+      ..type = t.type
+      ..paid = t.paid
+      ..loanPk = t.objectiveLoanFk
+      ..goalPk = t.objectiveFk
+      // Another category must not move the balance where the direction was not
+      // taken from the category in the first place.
+      ..directionChosen = pair != null ||
+          ledger.isCorrection(t) ||
+          ledger.categoryOf(t)?.income != t.income
       ..files = [
-        for (final side in [out, if (into != null) into])
-          for (final a in ledger.attachments[side.transactionPk] ?? const [])
-            a.file
+        for (final a in ledger.attachments[t.transactionPk] ?? const []) a.file
       ];
-    if (isRepeating(out)) {
-      draft.every = Every(out.periodLength ?? 1,
-          out.reoccurrence ?? RepeatUnit.monthly, out.endDate);
+    if (isRepeating(t)) {
+      draft.every = Every(
+          t.periodLength ?? 1, t.reoccurrence ?? RepeatUnit.monthly, t.endDate);
     }
-    draft.input = CalculatorInput.of(out.amount.abs(),
-        decimals: draft.inputDigits(ledger));
-    if (into != null && draft.isExchange(ledger) && out.amount != 0) {
-      final received = into.amount.abs();
-      if ((draft.sums(ledger).$2 - received).abs() > .011) {
-        draft.ownRate = received / out.amount.abs();
-      }
-    }
-    draft._opened = draft._fingerprint;
+    draft.input =
+        CalculatorInput.of(t.amount.abs(), decimals: draft.inputDigits(ledger));
+    draft
+      .._storedInput = draft.input.text
+      .._opened = draft._fingerprint;
     return draft;
   }
 
   RecordKind kind;
+
+  /// Income or expense was chosen by itself, so a category no longer sets it.
+  bool directionChosen = false;
+
+  /// For a new transfer it is optional and belongs to the side the money
+  /// leaves, which then counts as spending.
   String? categoryPk, subcategoryPk;
   String walletPk;
   String? toWalletPk;
   CalculatorInput input = const CalculatorInput('');
   DateTime date;
-  Regularity regularity = Regularity.once;
+
+  /// Null is an ordinary transaction.
+  TransactionSpecialType? type;
   Every every = const Every(1, RepeatUnit.monthly);
 
-  /// Lent or borrowed money: a loan of its own, or part of [loanPk].
-  bool isLoan = false;
+  /// Whether the money has moved. For lent and borrowed money: the loan is open.
+  bool paid = true;
+
+  /// It became planned only because of its day, and stops with it.
+  bool _plannedByDate = false;
+
+  /// The day is after today.
+  bool _ahead = false;
+
+  /// The loan with payments this belongs to.
   String? loanPk;
+
+  /// A loan that is added together with this transaction, under this name.
+  String? newLoanName;
+
+  /// A loan kept as one transaction gets payments of its own with this one. Its
+  /// name as a loan.
+  (Transaction, String)? splits;
 
   /// The goal this money counts towards.
   String? goalPk;
@@ -132,16 +146,32 @@ class RecordDraft {
   /// What the bank gave for one unit, when it differs from the usual rate.
   double? ownRate;
 
-  Transaction? original, originalPair;
+  /// The stored transaction, and the other side when it is part of a transfer.
+  Transaction? original, pair;
   Object? _opened;
+  String? _storedInput;
 
   /// Fixed for the life of the form, so that trying again after a lost answer
   /// writes the same rows and never a second copy.
-  final String _key = uuid.v4(), _pairKey = uuid.v4();
+  final String _key = uuid.v4(), _pairKey = uuid.v4(), _loanKey = uuid.v4();
 
   bool get isEdit => original != null;
+
+  /// A new transfer. A stored one opens as one of its sides.
   bool get isTransfer => kind == RecordKind.transfer;
   bool get isIncome => kind == RecordKind.income;
+
+  /// Lent or borrowed, and this transaction is the whole loan.
+  bool get isSingleLoan =>
+      type == TransactionSpecialType.credit ||
+      type == TransactionSpecialType.debt;
+  bool get inLoan => loanPk != null || newLoanName != null;
+  bool get repeats =>
+      type == TransactionSpecialType.repetitive ||
+      type == TransactionSpecialType.subscription;
+
+  /// Money with a day to be paid on. It counts once it is paid.
+  bool get isPlanned => repeats || type == TransactionSpecialType.upcoming;
 
   List<Object?> get _print => [
         kind,
@@ -151,12 +181,11 @@ class RecordDraft {
         toWalletPk,
         input.text,
         date,
-        regularity,
-        every.number,
-        every.unit,
-        every.end,
-        isLoan,
+        type,
+        paid,
+        if (repeats) ...[every.number, every.unit, every.end],
         loanPk,
+        newLoanName,
         goalPk,
         title.trim(),
         files.join('\n'),
@@ -167,16 +196,101 @@ class RecordDraft {
 
   /// Something would be lost by leaving.
   bool get isChanged =>
-      isEdit ? _fingerprint != _opened : input.value(decimals: 8) > 0;
+      _opened != null ? _fingerprint != _opened : input.value(decimals: 8) > 0;
 
-  /// The same transaction again, today.
-  void duplicate(DateTime now) {
-    original = null;
-    originalPair = null;
-    date = now;
-    regularity = Regularity.once;
-    // A receipt belongs to one purchase, and a file to one transaction.
-    files = [];
+  /// What the form holds now was filled in by the app, so leaving loses nothing.
+  void markFilled() => _opened = _fingerprint;
+
+  // --- Choices that touch each other -------------------------------------------
+
+  /// The types that make sense here. What is part of a loan is not a loan of
+  /// its own, and neither is money that only changes its account.
+  List<TransactionSpecialType?> get types => [
+        null,
+        TransactionSpecialType.upcoming,
+        if (!isTransfer) TransactionSpecialType.subscription,
+        TransactionSpecialType.repetitive,
+        if (!isTransfer && pair == null && !inLoan) ...[
+          TransactionSpecialType.credit,
+          TransactionSpecialType.debt,
+        ],
+      ];
+
+  void setType(TransactionSpecialType? next) {
+    type = next;
+    _plannedByDate = false;
+    if (next == TransactionSpecialType.credit) kind = RecordKind.expense;
+    if (next == TransactionSpecialType.debt) kind = RecordKind.income;
+    _updatePaid();
+  }
+
+  /// The form still has the type the transaction was stored with. A
+  /// subscription and a repeating payment are one schedule.
+  bool _keepsType(Transaction was) =>
+      was.type == type || repeats && isRepeating(was);
+
+  /// The first of a repeating payment counts at once, unless its day is ahead
+  /// or it is stored as not paid yet.
+  void _updatePaid() {
+    final was = original;
+    if (was != null && _keepsType(was)) {
+      paid = was.paid && !(_ahead && isPlanned);
+    } else if (repeats) {
+      paid = !_ahead && (was?.paid ?? true);
+    } else {
+      paid = type != TransactionSpecialType.upcoming;
+    }
+  }
+
+  /// Money that has not moved yet cannot be in the balance, so a day ahead
+  /// makes an ordinary transaction a planned one.
+  void setDate(DateTime day, DateTime now) {
+    date = day;
+    _ahead = _isAhead(day, now);
+    if (_ahead && type == null) {
+      setType(TransactionSpecialType.upcoming);
+      _plannedByDate = true;
+    } else if (!_ahead && _plannedByDate) {
+      setType(null);
+    } else if (isPlanned) {
+      _updatePaid();
+    }
+  }
+
+  static bool _isAhead(DateTime day, DateTime now) =>
+      day.isAfter(DateTime(now.year, now.month, now.day, 23, 59, 59));
+
+  void setIncome(bool income, {bool chosen = true}) {
+    kind = income ? RecordKind.income : RecordKind.expense;
+    directionChosen = chosen;
+    // The same loan seen from the other side.
+    if (isSingleLoan) {
+      setType(
+          income ? TransactionSpecialType.debt : TransactionSpecialType.credit);
+    }
+  }
+
+  /// A category brings its direction along until that was chosen by itself. In
+  /// a loan the loan decides which way the money goes. [income] is the list the
+  /// category was taken from.
+  void setCategory(TransactionCategory category, String? subcategory,
+      {required bool income}) {
+    if (isTransfer || !directionChosen && !inLoan && !isSingleLoan) {
+      setIncome(income, chosen: false);
+    }
+    categoryPk = category.categoryPk;
+    subcategoryPk = subcategory;
+  }
+
+  /// A loan with payments or a new one by name; two nulls take it out.
+  void setLoan({String? pk, String? name}) {
+    loanPk = pk;
+    newLoanName = name;
+    splits = null;
+    if (!inLoan) return;
+    // A payment is not a loan of its own, nor part of a goal.
+    goalPk = null;
+    if (isSingleLoan) setType(null);
   }
 
   // --- Money -----------------------------------------------------------------
@@ -189,27 +303,37 @@ class RecordDraft {
       ledger.currencyOf(isTransfer && typedInTarget ? toWalletPk! : walletPk);
 
   /// People may still type cents where the app usually hides them.
-  int inputDigits(Ledger ledger) {
-    final digits = ledger.digitsOf(typedCurrency(ledger));
+  int inputDigits(Ledger ledger) => _digits(ledger, typedCurrency(ledger));
+
+  static int _digits(Ledger ledger, String currency) {
+    final digits = ledger.digitsOf(currency);
     return digits < 2 ? 2 : digits;
   }
+
+  static double _round(double x, int digits) =>
+      double.parse(x.toStringAsFixed(digits));
 
   /// Units of the target currency for one unit of the source.
   double usualRate(Ledger ledger) => ledger.convert(1,
       ledger.currencyOf(walletPk), ledger.currencyOf(toWalletPk ?? walletPk));
 
-  /// What leaves the first account and what reaches the second.
+  /// What leaves the first account and what reaches the second. They differ
+  /// between currencies, and in one currency when there was a fee.
   (double, double) sums(Ledger ledger) {
-    final typed = input.value(decimals: inputDigits(ledger));
-    if (!isExchange(ledger)) return (typed, typed);
+    // A stored sum can be finer than the form shows.
+    final typed = isEdit && input.text == _storedInput
+        ? original!.amount.abs()
+        : input.value(decimals: inputDigits(ledger));
+    if (!isTransfer || !isExchange(ledger) && ownRate == null) {
+      return (typed, typed);
+    }
     final rate = ownRate ?? usualRate(ledger);
     final other = ledger.currencyOf(typedInTarget ? walletPk : toWalletPk!);
-    final digits = ledger.digitsOf(other);
-    double round(double x) => double.parse(x
-        .toStringAsFixed(ownRate == null ? digits : (digits < 2 ? 2 : digits)));
+    final digits =
+        ownRate == null ? ledger.digitsOf(other) : _digits(ledger, other);
     return typedInTarget
-        ? (round(rate == 0 ? 0 : typed / rate), typed)
-        : (typed, round(typed * rate));
+        ? (_round(rate == 0 ? 0 : typed / rate, digits), typed)
+        : (typed, _round(typed * rate, digits));
   }
 
   double amount(Ledger ledger) {
@@ -238,11 +362,22 @@ class RecordDraft {
         CalculatorInput.of(target ? into : out, decimals: inputDigits(ledger));
   }
 
-  /// Another pair of accounts has another rate.
-  void setAccounts(Ledger ledger, {String? from, String? to}) {
+  /// Back to one account: the sum is what left it.
+  void leaveTransfer(Ledger ledger) {
     typeIn(ledger, target: false);
     ownRate = null;
+  }
+
+  /// The two accounts of a new transfer. Another pair of currencies has another
+  /// rate.
+  void setAccounts(Ledger ledger, {String? from, String? to}) {
     final oldFrom = walletPk, oldTo = toWalletPk;
+    (String, String) currencies() => (
+          ledger.currencyOf(walletPk),
+          ledger.currencyOf(toWalletPk ?? walletPk)
+        );
+    final before = currencies();
+    final (out, _) = sums(ledger);
     walletPk = from ?? walletPk;
     toWalletPk = to ?? toWalletPk;
     if (walletPk == toWalletPk) {
@@ -252,12 +387,13 @@ class RecordDraft {
         walletPk = oldTo!;
       }
     }
+    if (currencies() == before) return;
+    ownRate = null;
+    typedInTarget = false;
+    input = CalculatorInput.of(out, decimals: inputDigits(ledger));
   }
 
   // --- Saving ----------------------------------------------------------------
-
-  bool isFuture(DateTime now) =>
-      date.isAfter(DateTime(now.year, now.month, now.day, 23, 59, 59));
 
   bool canSave(Ledger ledger) {
     final (out, into) = sums(ledger);
@@ -268,151 +404,175 @@ class RecordDraft {
             : categoryPk != null);
   }
 
-  /// The rows this form stands for. A transfer has its receiving side first,
-  /// because the other one points at it.
-  List<Transaction> rows(Ledger ledger) {
+  Transaction _row(String key, Transaction? old,
+      {required String wallet,
+      required double amount,
+      required String category,
+      String? subcategory,
+      String? pair,
+      String? loan,
+      String? goal}) {
+    final row = (old ??
+            Transaction(
+              transactionPk: key,
+              name: '',
+              amount: 0,
+              categoryFk: category,
+              walletFk: wallet,
+              dateCreated: date,
+              originalDateDue: date,
+              income: false,
+              paid: paid,
+              skipPaid: false,
+              createdAnotherFutureTransaction: false,
+            ))
+        .copyWith(
+      name: title.trim(),
+      amount: amount,
+      income: amount > 0,
+      walletFk: wallet,
+      categoryFk: category,
+      subCategoryFk: Value(subcategory),
+      dateCreated: date,
+      pairedTransactionFk: Value(pair),
+      objectiveLoanFk: Value(loan),
+      objectiveFk: Value(goal),
+    );
+    return _typed(row, was: old);
+  }
+
+  /// Gives [row] the type and the period of the form.
+  Transaction _typed(Transaction row, {Transaction? was}) => row.copyWith(
+        type: Value(type),
+        paid: paid,
+        periodLength: Value(repeats ? every.number : null),
+        reoccurrence: Value(repeats ? every.unit : null),
+        endDate: Value(repeats ? every.end : null),
+        // With another type it starts over: nothing is skipped or planned yet.
+        skipPaid: was != null && _keepsType(was) && was.skipPaid,
+        createdAnotherFutureTransaction: Value(was != null &&
+            _keepsType(was) &&
+            (was.createdAnotherFutureTransaction ?? false)),
+      );
+
+  /// The rows this form stands for, the transaction itself last. A new transfer
+  /// has its receiving side first, because the other one points at it. Of a
+  /// stored one the other side follows when it has to; with [both] it also takes
+  /// the changed sum, day and category.
+  List<Transaction> rows(Ledger ledger, {bool both = false}) {
     final (out, into) = sums(ledger);
-    final (type, paid) = _state(ledger.now);
-    final repeats = regularity != Regularity.once;
-    Transaction row(String key, Transaction? old,
-            {required String wallet,
-            required double amount,
-            required String category,
-            String? subcategory,
-            String? pair,
-            String? loan,
-            String? goal}) =>
-        (old ??
-                Transaction(
-                  transactionPk: key,
-                  name: '',
-                  amount: 0,
-                  categoryFk: category,
-                  walletFk: wallet,
-                  dateCreated: date,
-                  originalDateDue: date,
-                  income: false,
-                  paid: paid,
-                  skipPaid: false,
-                  createdAnotherFutureTransaction: false,
-                ))
-            .copyWith(
-          name: title.trim(),
-          amount: amount,
-          income: amount > 0,
-          walletFk: wallet,
-          categoryFk: category,
-          subCategoryFk: Value(subcategory),
-          dateCreated: date,
-          type: Value(type),
-          paid: paid,
-          periodLength: Value(repeats ? every.number : null),
-          reoccurrence: Value(repeats ? every.unit : null),
-          endDate: Value(repeats ? every.end : null),
-          pairedTransactionFk: Value(pair),
-          objectiveLoanFk: Value(loan),
-          objectiveFk: Value(goal),
-        );
-    if (!isTransfer) {
+    if (isTransfer) {
+      // Saving counts what arrives, spending what leaves.
+      final saves = ledger.goal(goalPk)?.income ?? true;
       return [
-        row(_keyOf(original, _key), original,
+        _row(_pairKey, null,
+            wallet: toWalletPk!,
+            amount: into,
+            category: balanceCorrectionCategoryPk,
+            goal: saves ? goalPk : null),
+        _row(_key, null,
             wallet: walletPk,
-            amount: isIncome ? out : -out,
-            category: categoryPk!,
+            amount: -out,
+            category: categoryPk ?? balanceCorrectionCategoryPk,
             subcategory: subcategoryPk,
-            loan: isLoan ? loanPk : null,
-            goal: goalPk),
+            pair: _pairKey,
+            goal: saves ? null : goalPk),
       ];
     }
-    final outKey = _keyOf(original, _key),
-        intoKey = _keyOf(originalPair, _pairKey);
-    // Whichever side held the link keeps it.
-    final outPoints = original?.pairedTransactionFk != null || !isEdit;
-    // Saving counts what arrives, spending what leaves.
-    final saves = ledger.goal(goalPk)?.income ?? true;
-    final sides = [
-      row(intoKey, originalPair,
-          wallet: toWalletPk!,
-          amount: into,
-          category: balanceCorrectionCategoryPk,
-          pair: outPoints ? null : outKey,
-          loan: originalPair?.objectiveLoanFk,
-          goal: saves ? goalPk : null),
-      row(outKey, original,
-          wallet: walletPk,
-          amount: -out,
-          category: balanceCorrectionCategoryPk,
-          pair: outPoints ? intoKey : null,
-          loan: original?.objectiveLoanFk,
-          goal: saves ? null : goalPk),
-    ];
-    return outPoints ? sides : sides.reversed.toList();
+    final row = _row(original?.transactionPk ?? _key, original,
+        wallet: walletPk,
+        amount: isIncome ? out : -out,
+        category: categoryPk!,
+        subcategory: subcategoryPk,
+        pair: original?.pairedTransactionFk,
+        loan: newLoanName != null ? _loanKey : loanPk,
+        goal: goalPk);
+    final other = pair == null ? null : _other(ledger, row, both: both);
+    return [if (other != null && other != pair) other, row];
   }
 
-  String _keyOf(Transaction? old, String fresh) => old?.transactionPk ?? fresh;
-
-  /// The type and whether the money has already moved.
-  (TransactionSpecialType?, bool) _state(DateTime now) {
-    final old = original;
-    if (isLoan && loanPk == null && !isTransfer) {
-      final type = isIncome
-          ? TransactionSpecialType.debt
-          : TransactionSpecialType.credit;
-      // For such a loan "paid" means that it is still open.
-      return (type, old?.type == type ? old!.paid : true);
+  /// The side that is not open. Its account, title, loan and goal are its own.
+  Transaction _other(Ledger ledger, Transaction row, {required bool both}) {
+    final was = original!, old = pair!;
+    var other = old;
+    // How a transfer repeats and whether the money has moved is one for both.
+    if (row.type != was.type ||
+        row.paid != was.paid ||
+        row.periodLength != was.periodLength ||
+        row.reoccurrence != was.reoccurrence ||
+        row.endDate != was.endDate) {
+      other = _typed(other, was: old);
     }
-    final stillDue = old != null && isDue(old);
-    final paid = !isFuture(now) && !stillDue;
-    return (
-      switch (regularity) {
-        Regularity.repeating => TransactionSpecialType.repetitive,
-        Regularity.subscription => TransactionSpecialType.subscription,
-        Regularity.once => paid
-            ? old?.type == TransactionSpecialType.upcoming
-                ? TransactionSpecialType.upcoming
-                : null
-            : TransactionSpecialType.upcoming,
-      },
-      paid,
-    );
+    // A planned transfer happens on one day.
+    if (row.dateCreated != was.dateCreated && (both || !row.paid)) {
+      other = other.copyWith(dateCreated: row.dateCreated);
+    }
+    if (both && row.amount.abs() != was.amount.abs()) {
+      final to = ledger.currencyOf(old.walletFk);
+      final sum = _round(
+          ledger.convert(row.amount.abs(), ledger.currencyOf(row.walletFk), to),
+          _digits(ledger, to));
+      other = other.copyWith(amount: old.income ? sum : -sum);
+    }
+    if (both &&
+        (row.categoryFk != was.categoryFk ||
+            row.subCategoryFk != was.subCategoryFk)) {
+      other = other.copyWith(
+          categoryFk: row.categoryFk, subCategoryFk: Value(row.subCategoryFk));
+    }
+    // What leaves one account reaches the other.
+    if (row.income != was.income && row.income == other.income) {
+      other = other.copyWith(income: !other.income, amount: -other.amount);
+    }
+    return other;
   }
 
-  /// Whether saving also has to plan the next occurrence: the first one is
-  /// being recorded as already paid.
-  bool _startsRepeating(List<Transaction> rows) =>
-      regularity != Regularity.once &&
-      rows.first.paid &&
-      (original == null ||
-          !isRepeating(original!) ||
-          original!.createdAnotherFutureTransaction != true);
+  /// The other side of a transfer when only this one is saved and when both
+  /// are. Null when there is nothing to ask about.
+  (Transaction, Transaction)? otherChange(Ledger ledger) {
+    if (pair == null) return null;
+    final row = rows(ledger).last;
+    final alone = _other(ledger, row, both: false),
+        together = _other(ledger, row, both: true);
+    return alone == together ? null : (alone, together);
+  }
+
+  /// Money that goes out is lent, money that comes in is borrowed. The sum is
+  /// this transaction itself.
+  Objective _newLoan() => Objective(
+        objectivePk: _loanKey,
+        type: ObjectiveType.loan,
+        name: newLoanName!,
+        amount: 0,
+        order: 0,
+        iconName: 'loan.png',
+        dateCreated: date,
+        income: !isIncome,
+        archived: false,
+        walletFk: walletPk,
+      );
+
+  /// Saving also plans the next payment: this one is paid already.
+  bool get _startsRepeating =>
+      repeats && paid && !(isEdit && isRepeating(original!));
 
   /// Saves everything as one command and returns the keys of what was written.
-  Future<Set<String>> save(Ledger ledger) async {
-    final rows = this.rows(ledger);
-    final startsRepeating = _startsRepeating(rows);
+  Future<Set<String>> save(Ledger ledger, {bool both = false}) async {
+    final rows = this.rows(ledger, both: both);
     final dropped = <String>[];
     await database.transaction(() async {
-      if (isTransfer) {
+      if (rows.any((t) => t.categoryFk == balanceCorrectionCategoryPk)) {
         await ensureCorrectionCategory('balance-correction'.tr());
       }
+      if (splits case (final single, final name)?) {
+        await splitSingleLoan(single, name: name);
+      }
+      if (newLoanName != null) await saveObjective(_newLoan(), isNew: true);
       for (final row in rows) {
-        await database.createOrUpdateTransaction(
-            startsRepeating ? row.copyWith(paid: false) : row);
+        await database.createOrUpdateTransaction(row);
       }
-      final main = rows.last;
-      if (startsRepeating) {
-        final stored =
-            await database.tryGetTransactionFromPk(main.transactionPk);
-        await payDue(stored!, on: date);
-      }
-      // A transfer keeps its files with the side the money leaves.
-      final holder = isTransfer
-          ? rows.firstWhere((t) => t.amount < 0).transactionPk
-          : main.transactionPk;
-      for (final row in rows) {
-        dropped.addAll(await setAttachments(
-            row.transactionPk, row.transactionPk == holder ? files : const []));
-      }
+      if (_startsRepeating) await startRepeating(rows.last);
+      dropped.addAll(await setAttachments(rows.last.transactionPk, files));
     });
     await deleteUnusedFiles(dropped.toSet().difference(files.toSet()));
     return {for (final row in rows) row.transactionPk};

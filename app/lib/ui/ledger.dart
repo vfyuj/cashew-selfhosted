@@ -196,7 +196,13 @@ class Ledger {
   TransactionCategory? subcategoryOf(Transaction t) =>
       categoriesByPk[t.subCategoryFk];
 
-  /// What can be chosen: archived ones and the service category are not.
+  /// Holds transfers and fixed balances, and is in no total. Absent until the
+  /// first of them.
+  TransactionCategory? get correctionCategory =>
+      categoriesByPk[balanceCorrectionCategoryPk];
+
+  /// What can be chosen in one direction, without the archive. The category of
+  /// corrections belongs to neither, see [correctionCategory].
   List<TransactionCategory> mainCategories({required bool income}) => [
         for (final c in categories)
           if (c.mainCategoryPk == null &&
@@ -246,12 +252,13 @@ class Ledger {
   /// The other half of a transfer, by the stored link only.
   Transaction? pairOf(Transaction t) => _pairs[t.transactionPk];
 
+  /// Money that only changes its account. A side of a transfer that has a
+  /// category is spending or income like any other.
+  bool isPlainTransfer(Transaction t) => isCorrection(t) && pairOf(t) != null;
+
   String titleOf(Transaction t) {
     if (t.name.trim().isNotEmpty) return t.name.trim();
-    if (isLoanRecord(t)) return loanOf(t)!.name;
-    if (isCorrection(t)) {
-      return pairOf(t) != null ? 'transfer'.tr() : 'balance-correction'.tr();
-    }
+    if (isPlainTransfer(t)) return 'transfer'.tr();
     return (subcategoryOf(t) ?? categoryOf(t))?.name ?? '';
   }
 
@@ -311,8 +318,8 @@ class Ledger {
           envelopePeriodStart(month), DateTime(month.year, month.month + 1));
 
   /// Paid money per main category and direction (true is income) from [from]
-  /// up to, not including, [to], in the primary currency. Transfers and
-  /// corrections are neither.
+  /// up to, not including, [to], in the primary currency. Transfers without a
+  /// category and corrections are neither.
   Map<(String, bool), double> flow(DateTime from, DateTime to) {
     final result = <(String, bool), double>{};
     for (final t in within(from, to)) {
@@ -377,18 +384,13 @@ class Ledger {
   Objective? loanOf(Transaction t) => _objectivesByPk[t.objectiveLoanFk];
   Objective? goal(String? pk) => _objectivesByPk[pk];
 
-  /// A loan whose records are not part of any category.
-  bool isLoanRecord(Transaction t) =>
-      isCorrection(t) && pairOf(t) == null && loanOf(t) != null;
-
   /// What a transaction did to its loan: gave the money, or brought some back.
   String loanWord(Transaction t) {
-    final lent = loans
-        .firstWhere((l) => l.key == t.objectiveLoanFk)
-        .lent;
+    final lent =
+        loans.where((l) => l.key == t.objectiveLoanFk).firstOrNull?.lent;
     return (t.income == lent
-            ? (lent ? 'ui-loan-returned' : 'ui-loan-paid')
-            : (lent ? 'ui-lent' : 'ui-borrowed'))
+            ? (t.income ? 'ui-loan-returned' : 'ui-loan-paid')
+            : (t.income ? 'ui-borrowed' : 'ui-lent'))
         .tr();
   }
 

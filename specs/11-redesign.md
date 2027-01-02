@@ -20,6 +20,12 @@ The interface is rebuilt in `app/lib/ui/` and the old one is removed. The househ
 14. **The app is called Keshew** and was created by Kesha. Inside the app nothing refers to the original Cashew; the GitHub README names it once, in the licence section. Its backups still import.
 15. **The icon is the glass pig of the empty screens, on a gold coin.** `app/tool/make_icons.sh` makes every size. Where a background is required it is white, and black in Android's dark theme. A version without colour serves launchers with themed icons. This does not bring Material You into the app.
 16. **Technical names stay**: the Dart package `cashew_selfhosted`, the Android id `com.selfhosted.cashew`, the image `ghcr.io/vfyuj/cashew-selfhosted` and the `CASHEW_*` settings. Changing them would break installed copies and running servers.
+17. **The record form has no card.** The sum lies on the page, and everything optional is a tag below it: white when it has a value, an outline when it does not. Actions on a stored transaction are icons at the top. A single transaction cannot be duplicated; several selected ones can.
+18. **The other side of a transfer never changes silently.** Banks keep fees and use their own rates, so the form asks whether to change, or delete, both sides or one.
+19. **Every transaction is changed in one form and belongs to a category that can be changed**, as in the original Cashew. Loan payments, sides of a transfer and corrected balances have no forms of their own.
+20. **A transfer can count as spending.** Topping up savings moves money between own accounts and is still a planned use of it, so a side of a transfer may have a category. Deleting that category leaves a plain transfer.
+21. **The type is one choice**: ordinary, upcoming, subscription, repeating, lent, borrowed. Belonging to a loan with payments is a separate tag. The first payment of a subscription or a repeating transaction counts at once.
+22. **“Balance correction” is an ordinary category tile.** It is only left out of totals, and it cannot be deleted.
 
 ## Account colours
 

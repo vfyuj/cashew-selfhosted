@@ -5,10 +5,13 @@ import 'package:cashew_selfhosted/ui/parts/calculator.dart';
 import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/parts/date_wheel.dart';
+import 'package:cashew_selfhosted/ui/parts/field.dart';
+import 'package:cashew_selfhosted/ui/parts/form.dart';
 import 'package:cashew_selfhosted/ui/parts/menu.dart';
 import 'package:cashew_selfhosted/ui/parts/rows.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/record/draft.dart';
+import 'package:cashew_selfhosted/ui/record/record_page.dart' show CategoryGrid;
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -80,6 +83,75 @@ Future<String?> pickSubcategory(
       ],
     ),
   );
+}
+
+/// A category with its subcategory for something that is recorded along the way.
+/// Null if dismissed.
+Future<(TransactionCategory, String?)?> pickCategory(BuildContext context,
+    {required String title, required bool income}) async {
+  final category = await showUiSheet<TransactionCategory>(
+    context,
+    title: title,
+    builder: (sheet) => StatefulBuilder(
+      builder: (context, setState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          UiPair(('ui-expenses'.tr(), 'ui-income'.tr()),
+              second: income,
+              onChanged: (value) => setState(() => income = value)),
+          const SizedBox(height: 16),
+          CategoryGrid(
+              income: income,
+              corrections: true,
+              onPick: (c) => Navigator.pop(sheet, c)),
+        ],
+      ),
+    ),
+  );
+  return category == null || !context.mounted
+      ? null
+      : _withSubcategory(context, category);
+}
+
+Future<(TransactionCategory, String?)?> _withSubcategory(
+    BuildContext context, TransactionCategory category) async {
+  if (Ledger.read(context).subcategoriesOf(category).isEmpty) {
+    return (category, null);
+  }
+  final sub = await pickSubcategory(context, category);
+  return sub == null ? null : (category, sub.isEmpty ? null : sub);
+}
+
+/// The category a new transfer counts as spending in, with its subcategory. Two
+/// nulls: none, the money only changes its account. Null if dismissed.
+Future<(String?, String?)?> pickTransferCategory(BuildContext context,
+    {required bool chosen}) async {
+  final answer = await showUiSheet<Object>(
+    context,
+    title: 'ui-category'.tr(),
+    builder: (sheet) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+          child: Text('ui-transfer-as-expense'.tr(),
+              textAlign: TextAlign.center, style: UiText.small),
+        ),
+        if (chosen) ...[
+          UiAction('ui-no-category'.tr(),
+              onTap: () => Navigator.pop(sheet, false)),
+          const SizedBox(height: 12),
+        ],
+        CategoryGrid(income: false, onPick: (c) => Navigator.pop(sheet, c)),
+      ],
+    ),
+  );
+  if (answer is! TransactionCategory) {
+    return answer == null ? null : (null, null);
+  }
+  if (!context.mounted) return null;
+  final picked = await _withSubcategory(context, answer);
+  return picked == null ? null : (picked.$1.categoryPk, picked.$2);
 }
 
 /// An account as a thin coloured line: balance left, name right.
@@ -172,26 +244,44 @@ Future<String?> pickAccount(BuildContext context,
       ),
     );
 
-/// How often it repeats. Changes [draft] as the person taps.
-Future<void> editRegularity(BuildContext context, RecordDraft draft) =>
+String typeName(TransactionSpecialType? type) => switch (type) {
+      null => 'ui-type-ordinary',
+      TransactionSpecialType.upcoming => 'ui-type-upcoming',
+      TransactionSpecialType.subscription => 'ui-subscription',
+      TransactionSpecialType.repetitive => 'ui-type-repeating',
+      TransactionSpecialType.credit => 'ui-lent',
+      TransactionSpecialType.debt => 'ui-borrowed',
+    }
+        .tr();
+
+/// The type, and for a repeating one how often. Changes [draft] as the person
+/// taps.
+Future<void> editType(BuildContext context, RecordDraft draft) =>
     showUiSheet<void>(
       context,
-      title: 'ui-regularity'.tr(),
+      title: 'ui-type'.tr(),
       builder: (_) => StatefulBuilder(
         builder: (context, setState) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             UiChoices(
-              [
-                (Regularity.once, 'ui-once'.tr()),
-                (Regularity.repeating, 'ui-repeat'.tr()),
-                if (!draft.isTransfer)
-                  (Regularity.subscription, 'ui-subscription'.tr()),
-              ],
-              value: draft.regularity,
-              onChanged: (value) => setState(() => draft.regularity = value),
+              [for (final type in draft.types) (type, typeName(type))],
+              value: draft.type,
+              onChanged: (type) => setState(() => draft.setType(type)),
             ),
-            if (draft.regularity != Regularity.once)
+            if (draft.isPlanned && !draft.paid || draft.isSingleLoan)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
+                child: Text(
+                    (draft.isPlanned
+                            ? 'ui-type-planned-about'
+                            : draft.isIncome
+                                ? 'ui-new-loan-borrowed'
+                                : 'ui-new-loan-lent')
+                        .tr(),
+                    style: UiText.small),
+              ),
+            if (draft.repeats)
               EveryPicker(
                 draft.every,
                 start: draft.date,
@@ -276,8 +366,8 @@ class EveryPicker extends StatelessWidget {
   }
 }
 
-/// Lent, borrowed, or a payment on an open loan. Which of the two a new loan
-/// is follows from where the money goes, so it is never asked twice.
+/// Part of an open loan, or a new one that is added together with the
+/// transaction. Who owes whom follows from where the money goes.
 Future<void> editLoan(BuildContext context, RecordDraft draft) =>
     showUiSheet<void>(
       context,
@@ -290,32 +380,38 @@ Future<void> editLoan(BuildContext context, RecordDraft draft) =>
                 (!line.closed || line.loan!.objectivePk == draft.loanPk))
               line.loan!
         ];
-        void set(bool isLoan, [String? pk]) => setState(() {
-              draft
-                ..isLoan = isLoan
-                ..loanPk = pk;
-              // A loan of its own cannot repeat: one column says what it is.
-              if (isLoan && pk == null) draft.regularity = Regularity.once;
-            });
+        void set({String? pk, String? name}) =>
+            setState(() => draft.setLoan(pk: pk, name: name));
+        Future<void> add() async {
+          final name = await askText(
+            context,
+            title: 'ui-new-loan'.tr(),
+            hint: 'ui-loan-name'.tr(),
+            action: 'done'.tr(),
+            note: (draft.isIncome ? 'ui-new-loan-borrowed' : 'ui-new-loan-lent')
+                .tr(),
+            initial: draft.newLoanName ?? '',
+            maxLength: 40,
+          );
+          if (name == null || !context.mounted) return;
+          set(name: name);
+          Navigator.pop(context);
+        }
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            UiChoices(
-              [
-                (false, 'ui-no'.tr()),
-                (true, draft.isIncome ? 'ui-borrowed'.tr() : 'ui-lent'.tr()),
-              ],
-              value: draft.loanPk != null ? null : draft.isLoan,
-              onChanged: (value) => set(value!),
-            ),
-            if (open.isNotEmpty) ...[
-              _Caption('ui-existing-loan'.tr()),
-              UiChoices<String?>(
-                [for (final loan in open) (loan.objectivePk, loan.name)],
-                value: draft.loanPk,
-                onChanged: (pk) => set(true, pk),
-              ),
-            ],
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              UiChip('ui-no'.tr(), selected: !draft.inLoan, onTap: () => set()),
+              for (final loan in open)
+                UiChip(loan.name,
+                    selected: draft.loanPk == loan.objectivePk,
+                    onTap: () => set(pk: loan.objectivePk)),
+              UiChip(draft.newLoanName ?? 'ui-new-loan'.tr(),
+                  icon: draft.newLoanName == null ? Icons.add_rounded : null,
+                  selected: draft.newLoanName != null,
+                  onTap: add),
+            ]),
             const SizedBox(height: 16),
             UiAction('done'.tr(), onTap: () => Navigator.pop(context)),
           ],
@@ -441,7 +537,8 @@ class _AmountFormState extends State<_AmountForm> {
             ? AmountDisplay(_second, _otherCurrency, decimals: _otherDigits)
             : AmountDisplay(typed, draft.typedCurrency(ledger),
                 decimals: digits),
-        if (exchange) ...[
+        if (draft.isTransfer &&
+            (exchange || widget.other || draft.ownRate != null)) ...[
           Center(
             child: widget.other
                 ? Padding(
@@ -457,7 +554,7 @@ class _AmountFormState extends State<_AmountForm> {
                     if (mounted) setState(() {});
                   }),
           ),
-          if (!widget.other)
+          if (exchange && !widget.other)
             Wrap(
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,

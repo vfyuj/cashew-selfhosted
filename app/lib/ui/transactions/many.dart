@@ -82,7 +82,6 @@ class ManyBar extends StatelessWidget {
 
   static void _edit(
       BuildContext context, Ledger ledger, List<Transaction> chosen) {
-    final ordinary = chosen.every((t) => !ledger.isCorrection(t));
     final direction = {for (final t in chosen) t.income}.length == 1;
     final currencies = {for (final t in chosen) ledger.currencyOf(t.walletFk)};
     final sameCurrency =
@@ -97,13 +96,14 @@ class ManyBar extends StatelessWidget {
             title: 'ui-category'.tr(),
             builder: (sheet) => CategoryGrid(
                 income: chosen.first.income,
+                corrections: true,
                 onPick: (c) => Navigator.pop(sheet, c)));
         if (category == null) return;
         change((t) => t.copyWith(
             categoryFk: category.categoryPk, subCategoryFk: const Value(null)));
       },
-          enabled: ordinary && direction,
-          detail: ordinary && direction ? null : 'ui-same-direction'.tr()),
+          enabled: direction,
+          detail: direction ? null : 'ui-same-direction'.tr()),
       UiMenuItem('ui-account'.tr(), () async {
         final account = await pickAccount(context,
             title: 'ui-account'.tr(), currency: currencies.first);
@@ -175,21 +175,8 @@ class ManyBar extends StatelessWidget {
 
   static Future<void> _duplicate(
       BuildContext context, Ledger ledger, List<Transaction> chosen) async {
-    final drafts = <RecordDraft>[], seen = <String>{};
-    for (final t in chosen) {
-      final pair = ledger.pairOf(t);
-      if (pair == null && ledger.isCorrection(t) || !seen.add(t.transactionPk))
-        continue;
-      if (pair != null) seen.add(pair.transactionPk);
-      drafts.add(RecordDraft.edit(ledger, t)..duplicate(ledger.now));
-    }
     final saved = await uiCommit(
-        context,
-        () => database.transaction(() async {
-              for (final draft in drafts) {
-                await draft.save(ledger);
-              }
-            }),
+        context, () => duplicateWithSides(chosen, ledger.now),
         done: 'ui-duplicated'.tr());
     if (saved) selectedTransactions.value = const {};
   }
@@ -204,7 +191,11 @@ class ManyBar extends StatelessWidget {
     }
     final sure = await askUi(context,
         title: uiCount('ui-delete-n', chosen.length),
-        message: 'ui-delete-n-about'.tr(),
+        message: [
+          if (chosen.any((t) => ledger.pairOf(t) != null))
+            'ui-delete-n-sides'.tr(),
+          'ui-delete-n-about'.tr(),
+        ].join(' '),
         confirm: 'ui-delete'.tr());
     if (sure != true || !context.mounted) return;
     final all = [

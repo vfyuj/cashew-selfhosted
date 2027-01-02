@@ -1,6 +1,5 @@
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
-import 'package:cashew_selfhosted/struct/ledgerActions.dart';
 import 'package:drift/drift.dart';
 
 // What the interface does to loans and goals, which share one table. As in
@@ -25,16 +24,17 @@ Future<void> addLoan({
   required String recordPk,
   required String walletPk,
   required double sum,
-  required String correctionName,
+  required String categoryPk,
+  String? subcategoryPk,
 }) =>
     database.transaction(() async {
-      await ensureCorrectionCategory(correctionName);
       await saveObjective(loan, isNew: true);
       await database.createOrUpdateTransaction(Transaction(
         transactionPk: recordPk,
         name: '',
         amount: loan.income ? -sum : sum,
-        categoryFk: '0',
+        categoryFk: categoryPk,
+        subCategoryFk: subcategoryPk,
         walletFk: walletPk,
         dateCreated: loan.dateCreated,
         income: !loan.income,
@@ -79,27 +79,8 @@ Future<void> closeObjective(String objectivePk, {required bool closed}) =>
       await database.createOrUpdateObjective(now.copyWith(archived: closed));
     });
 
-/// Deletes a loan with the payments recorded only for it. A transaction that
-/// has a category of its own stays and just leaves the loan. Returns files
-/// that nothing needs any more.
-Future<List<String>> deleteLoan(Objective loan) =>
-    database.transaction(() async {
-      final own = await (database.select(database.transactions)
-            ..where((t) =>
-                t.objectiveLoanFk.equals(loan.objectivePk) &
-                t.categoryFk.equals('0') &
-                t.pairedTransactionFk.isNull()))
-          .get();
-      final files = [
-        for (final t in own) ...await setAttachments(t.transactionPk, const [])
-      ];
-      await deleteWithSides(own);
-      await database.deleteObjective(
-          await database.getObjectiveInstance(loan.objectivePk));
-      return files;
-    });
-
-/// Transactions of a goal stay, only the goal goes.
-Future<void> deleteGoal(Objective goal) => database.transaction(() async =>
-    database.deleteObjective(
-        await database.getObjectiveInstance(goal.objectivePk)));
+/// Deletes a loan or a goal. Its transactions stay as ordinary ones, each in its
+/// own category, and no balance moves.
+Future<void> deleteObjective(Objective objective) =>
+    database.transaction(() async => database.deleteObjective(
+        await database.getObjectiveInstance(objective.objectivePk)));

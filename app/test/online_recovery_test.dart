@@ -281,7 +281,10 @@ void main() {
         await once(form(RecordKind.expense), at, 1);
         await once(form(RecordKind.transfer), at, 2);
         await once(
-            form(RecordKind.expense)..regularity = Regularity.repeating, at, 2);
+            form(RecordKind.expense)
+              ..setType(TransactionSpecialType.repetitive),
+            at,
+            2);
       });
     }
   });

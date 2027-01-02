@@ -1,8 +1,14 @@
 import 'package:cashew_selfhosted/database/tables.dart';
+import 'package:cashew_selfhosted/struct/categoryEnvelopes.dart'
+    show balanceCorrectionCategoryPk;
+import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/ledgerActions.dart';
+import 'package:cashew_selfhosted/struct/loanActions.dart';
 import 'package:cashew_selfhosted/struct/liveSyncClient.dart';
 import 'package:cashew_selfhosted/ui/home/blocks.dart' show freshTransactions;
 import 'package:cashew_selfhosted/ui/ledger.dart';
+import 'package:cashew_selfhosted/ui/loans/loans.dart' show LoanLook;
+import 'package:cashew_selfhosted/ui/parts/calculator.dart';
 import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/parts/date_wheel.dart';
@@ -24,18 +30,16 @@ import 'package:flutter/material.dart';
 /// Where a save stands. The form stays open until the server has answered.
 enum _Saving { no, sending, noConnection, checking, notSaved }
 
-/// Recording, changing or transferring: a category, a sum, then the card.
+/// Recording, changing or transferring: a category, a sum, then the form. Every
+/// transaction, whatever it is part of, is changed here.
 class RecordPage extends StatefulWidget {
   /// Something new. [account] is where it was opened from. With [to] it is a
   /// transfer between the two accounts.
   const RecordPage(
-      {super.key,
-      this.account,
-      this.to,
-      this.goal,
-      this.fill,
-      this.regularity = Regularity.once})
+      {super.key, this.account, this.to, this.goal, this.fill, this.type})
       : transaction = null,
+        loan = null,
+        fromLoan = false,
         between = false;
 
   /// A transfer from [account], starting with the choice of accounts.
@@ -44,15 +48,30 @@ class RecordPage extends StatefulWidget {
         to = null,
         goal = null,
         fill = null,
-        regularity = Regularity.once,
+        type = null,
+        loan = null,
+        fromLoan = false,
         between = true;
 
-  const RecordPage.edit(Transaction this.transaction, {super.key})
+  /// What is left of [loan], filled in like its last payment.
+  const RecordPage.payment(LoanLine this.loan, {super.key})
+      : transaction = null,
+        account = null,
+        to = null,
+        goal = null,
+        fill = null,
+        type = null,
+        fromLoan = true,
+        between = false;
+
+  const RecordPage.edit(Transaction this.transaction,
+      {super.key, this.fromLoan = false})
       : account = null,
         to = null,
         goal = null,
         fill = null,
-        regularity = Regularity.once,
+        type = null,
+        loan = null,
         between = false;
 
   /// What is already known about it, from a link that opened the form.
@@ -60,7 +79,11 @@ class RecordPage extends StatefulWidget {
 
   /// Something towards this goal.
   final Objective? goal;
-  final Regularity regularity;
+  final LoanLine? loan;
+
+  /// Opened from the loan itself, so there is no need to offer the way to it.
+  final bool fromLoan;
+  final TransactionSpecialType? type;
 
   final bool between;
   final Transaction? transaction;
@@ -83,6 +106,12 @@ class _RecordPageState extends State<RecordPage> {
   var _saving = _Saving.no;
   Set<String> _storedFiles = {};
 
+  /// The choice was opened from the form, so leaving it goes back there.
+  bool _overForm = false;
+
+  /// The answer about the other side of a transfer, for trying again too.
+  bool _both = false;
+
   @override
   void initState() {
     super.initState();
@@ -91,6 +120,9 @@ class _RecordPageState extends State<RecordPage> {
       draft = RecordDraft.edit(ledger, widget.transaction!);
       _storedFiles = draft.files.toSet();
       _choosing = false;
+    } else if (widget.loan != null) {
+      draft = _payment(ledger, widget.loan!);
+      _choosing = draft.categoryPk == null;
     } else {
       final account = widget.account ?? ledger.mainWalletPk;
       draft = RecordDraft(
@@ -111,7 +143,7 @@ class _RecordPageState extends State<RecordPage> {
         date: _now(ledger),
       )
         ..goalPk = widget.goal?.objectivePk
-        ..regularity = widget.regularity;
+        ..setType(widget.type);
       widget.fill?.call(draft);
       _choosing = widget.to == null && draft.categoryPk == null;
       if (!_choosing) {
@@ -122,6 +154,39 @@ class _RecordPageState extends State<RecordPage> {
     _title = TextEditingController(text: draft.title)
       ..addListener(() => draft.title = _title.text);
     WidgetsBinding.instance.addPostFrameCallback((_) => _showAccount());
+  }
+
+  static RecordDraft _payment(Ledger ledger, LoanLine line) {
+    final records = ledger.transactions
+        .where((t) => t.objectiveLoanFk == line.key || t == line.single);
+    final last = records.where((t) => t.income == line.lent).firstOrNull;
+    final used = (last ?? records.firstOrNull)?.walletFk;
+    final account = used == null || ledger.archivedWallets.contains(used)
+        ? ledger.mainWalletPk
+        : used;
+    bool usable(String? pk) =>
+        ledger.categoriesByPk[pk] != null &&
+        !ledger.archivedCategories.containsKey(pk);
+    final draft = RecordDraft(
+      kind: line.lent ? RecordKind.income : RecordKind.expense,
+      walletPk: account,
+      date: _now(ledger),
+    )
+      ..setLoan(pk: line.key)
+      ..directionChosen = true
+      ..splits =
+          line.single == null ? null : (line.single!, line.nameIn(ledger));
+    if (last != null && usable(last.categoryFk)) {
+      draft
+        ..categoryPk = last.categoryFk
+        ..subcategoryPk =
+            usable(last.subCategoryFk) ? last.subCategoryFk : null;
+    }
+    return draft
+      ..input = CalculatorInput.of(
+          ledger.convert(line.left, line.currency, ledger.currencyOf(account)),
+          decimals: draft.inputDigits(ledger))
+      ..markFilled();
   }
 
   /// The moment of recording, on the day the ledger shows as today.
@@ -138,7 +203,11 @@ class _RecordPageState extends State<RecordPage> {
 
   void _showAccount() {
     final card = _accountKeys[draft.walletPk]?.currentContext;
-    if (card != null) Scrollable.ensureVisible(card, alignment: .5);
+    if (card == null) return;
+    // Only the row of accounts moves; the form stays at its top.
+    Scrollable.of(card)
+        .position
+        .ensureVisible(card.findRenderObject()!, alignment: .5);
   }
 
   // --- Choosing --------------------------------------------------------------
@@ -151,10 +220,7 @@ class _RecordPageState extends State<RecordPage> {
       if (sub.isEmpty) sub = null;
     }
     setState(() {
-      draft
-        ..kind = _tab
-        ..categoryPk = category.categoryPk
-        ..subcategoryPk = sub;
+      draft.setCategory(category, sub, income: _tab == RecordKind.income);
       _choosing = false;
     });
     _afterChoice();
@@ -162,12 +228,16 @@ class _RecordPageState extends State<RecordPage> {
 
   void _pickTransfer() {
     setState(() {
+      if (!draft.isTransfer) {
+        draft
+          ..categoryPk = null
+          ..subcategoryPk = null;
+      }
       draft
         ..kind = RecordKind.transfer
-        ..isLoan = false
-        ..loanPk = null;
-      if (draft.regularity == Regularity.subscription) {
-        draft.regularity = Regularity.repeating;
+        ..setLoan();
+      if (!draft.types.contains(draft.type)) {
+        draft.setType(draft.repeats ? TransactionSpecialType.repetitive : null);
       }
       _choosing = false;
     });
@@ -189,13 +259,26 @@ class _RecordPageState extends State<RecordPage> {
         title: 'ui-date'.tr(),
         initial: draft.date,
         now: Ledger.read(context).now);
-    if (day != null && mounted) setState(() => draft.date = day);
+    if (day == null || !mounted) return;
+    setState(() => draft.setDate(day, Ledger.read(context).now));
   }
 
   Future<void> _open(
       Future<void> Function(BuildContext, RecordDraft) sheet) async {
     await sheet(context, draft);
     if (mounted) setState(() {});
+  }
+
+  /// A new transfer may count as spending.
+  Future<void> _transferCategory() async {
+    final picked =
+        await pickTransferCategory(context, chosen: draft.categoryPk != null);
+    if (picked == null || !mounted) return;
+    setState(() {
+      draft
+        ..categoryPk = picked.$1
+        ..subcategoryPk = picked.$2;
+    });
   }
 
   Future<void> _files() async {
@@ -214,13 +297,18 @@ class _RecordPageState extends State<RecordPage> {
 
   Future<void> _back() async {
     if (_saving == _Saving.sending) return;
-    if (!_choosing && !draft.isEdit && widget.to == null) {
+    final startsInForm = draft.isEdit ||
+        widget.to != null ||
+        widget.loan != null && draft.categoryPk != null;
+    if (!_choosing && !startsInForm) {
       return setState(() {
+        _overForm = false;
         _choosing = true;
         _tab = draft.kind;
       });
     }
-    if (_choosing && draft.isEdit) return setState(() => _choosing = false);
+    if (_choosing && (startsInForm || _overForm))
+      return setState(() => _choosing = false);
     if (draft.isChanged && _saving != _Saving.checking) {
       if (await askToDrop(context) != false || !mounted) return;
       _dropFiles();
@@ -235,10 +323,65 @@ class _RecordPageState extends State<RecordPage> {
 
   Future<void> _save() async {
     if (_saving == _Saving.sending || _saving == _Saving.checking) return;
+    final change = draft.otherChange(Ledger.read(context));
+    if (change != null) {
+      final both = await _askAboutOther(change.$1, change.$2);
+      if (both == null || !mounted) return;
+      _both = both;
+    } else {
+      _both = false;
+    }
+    await _write();
+  }
+
+  /// The sides of a transfer may differ by a fee, a rate or a day, so the other
+  /// one is never changed silently. Null: back to the form.
+  Future<bool?> _askAboutOther(Transaction now, Transaction after) {
+    final ledger = Ledger.read(context);
+    String category(Transaction t) =>
+        (ledger.subcategoryOf(t) ?? ledger.categoryOf(t))?.name ?? '';
+    return showUiSheet<bool>(
+      context,
+      title: 'ui-both-sides-q'.tr(),
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+            child: Text(
+                'ui-other-side'
+                    .tr(args: [ledger.walletsByPk[after.walletFk]?.name ?? '']),
+                textAlign: TextAlign.center,
+                style: UiText.body),
+          ),
+          ComparedRows([
+            for (final (name, before, then) in [
+              ('ui-amount'.tr(), ledger.moneyOf(now), ledger.moneyOf(after)),
+              (
+                'ui-date'.tr(),
+                ledger.dayOf(now.dateCreated),
+                ledger.dayOf(after.dateCreated)
+              ),
+              ('ui-category'.tr(), category(now), category(after)),
+            ])
+              if (before != then) (name, before, then),
+          ], before: 'ui-now'.tr(), after: 'ui-after'.tr(), color: _color),
+          const SizedBox(height: 20),
+          UiAction('ui-change-both'.tr(),
+              onTap: () => Navigator.pop(context, true)),
+          const SizedBox(height: 4),
+          UiQuietAction('ui-only-this'.tr(),
+              onTap: () => Navigator.pop(context, false)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _write() async {
     final ledger = Ledger.read(context);
     setState(() => _saving = _Saving.sending);
     try {
-      _saved(await draft.save(ledger));
+      _saved(await draft.save(ledger, both: _both));
     } on WriteNotSent {
       _stay(_Saving.noConnection);
     } on WriteLost catch (failure) {
@@ -247,7 +390,9 @@ class _RecordPageState extends State<RecordPage> {
       if (!mounted) return;
       if (saved) {
         uiToast(context, 'ui-was-saved'.tr());
-        _saved({for (final row in draft.rows(ledger)) row.transactionPk});
+        _saved({
+          for (final row in draft.rows(ledger, both: _both)) row.transactionPk
+        });
       } else {
         _stay(_Saving.notSaved);
       }
@@ -277,12 +422,12 @@ class _RecordPageState extends State<RecordPage> {
   /// Somebody else saved this transaction first: both versions side by side.
   Future<void> _compare(WriteConflict failure) async {
     final ledger = Ledger.read(context);
-    final key = (draft.original ?? draft.rows(ledger).last).transactionPk;
+    final mine = draft.rows(ledger, both: _both).last;
+    final key = mine.transactionPk;
     final now = failure.rows
         .where((r) => r['id'] == key)
         .map((r) => r['row'] as Map<String, dynamic>?)
         .firstOrNull;
-    final mine = draft.rows(ledger).firstWhere((t) => t.transactionPk == key);
     String named(String? pk) => ledger.categoriesByPk[pk]?.name ?? '';
     String title(String? name, String? category) =>
         name?.trim().isNotEmpty == true ? name!.trim() : named(category);
@@ -336,7 +481,7 @@ class _RecordPageState extends State<RecordPage> {
       ),
     );
     if (!mounted || keep == null) return;
-    if (!keep) return _save();
+    if (!keep) return _write();
     _dropFiles();
     uiClose(context);
   }
@@ -347,25 +492,12 @@ class _RecordPageState extends State<RecordPage> {
 
   // --- Actions of a stored transaction ---------------------------------------
 
-  void _more() {
-    final t = draft.original!;
-    final wasDue = t.paid && isRepeating(t);
-    showUiMenu(context, 'ui-transaction'.tr(), [
-      UiMenuItem('ui-duplicate'.tr(), () {
-        setState(() {
-          draft.duplicate(_now(Ledger.read(context)));
-          _storedFiles = draft.files.toSet();
-        });
-      }, detail: 'ui-duplicate-about'.tr(), icon: Icons.content_copy_rounded),
-      if (wasDue)
-        UiMenuItem('ui-undo-payment'.tr(), () => _undoPayment(t),
-            detail: 'ui-undo-payment-about'.tr(), icon: Icons.undo_rounded),
-      UiMenuItem('ui-delete'.tr(), () => _delete(t),
-          detail: 'ui-delete-about'.tr(), icon: Icons.delete_outline_rounded),
-    ]);
-  }
-
   Future<void> _undoPayment(Transaction t) async {
+    final sure = await askUi(context,
+        title: 'ui-undo-payment-q'.tr(),
+        message: 'ui-undo-payment-about'.tr(),
+        confirm: 'ui-undo-payment'.tr());
+    if (sure != true || !mounted) return;
     if (await uiCommit(context, () => undoPayment(t),
             done: 'ui-payment-undone'.tr()) &&
         mounted) uiClose(context);
@@ -398,14 +530,7 @@ class _RecordPageState extends State<RecordPage> {
 
   Widget _chooser(BuildContext context) {
     final ledger = Ledger.of(context);
-    final kinds = [
-      if (!draft.isEdit || !draft.isTransfer) ...[
-        RecordKind.expense,
-        RecordKind.income,
-      ],
-      if (draft.isEdit ? draft.isTransfer : ledger.accounts.length > 1)
-        RecordKind.transfer,
-    ];
+    final kinds = _kinds(ledger);
     return UiLayer(
       white: true,
       onBack: _back,
@@ -413,27 +538,31 @@ class _RecordPageState extends State<RecordPage> {
               ? 'ui-between-accounts'
               : 'ui-choose-category')
           .tr(),
-      dock: kinds.length < 2
-          ? null
-          : UiSegments(
-              labels: [
-                for (final kind in kinds)
-                  switch (kind) {
-                    RecordKind.expense => 'ui-expense'.tr(),
-                    RecordKind.income => 'ui-income-one'.tr(),
-                    RecordKind.transfer => 'ui-transfer'.tr(),
-                  }
-              ],
-              index: kinds.indexOf(_tab),
-              color: _colorOf(_tab),
-              onChanged: (i) => setState(() => _tab = kinds[i]),
-            ),
+      dock: UiSegments(
+        labels: [for (final kind in kinds) _kindName(kind)],
+        index: kinds.indexOf(_tab),
+        color: _colorOf(_tab),
+        onChanged: (i) => setState(() {
+          _tab = kinds[i];
+          // Chosen here by hand, so the category brings it again.
+          if (!_directionIsFixed(ledger)) draft.directionChosen = false;
+        }),
+      ),
       child: _tab == RecordKind.transfer
           ? _accounts(ledger)
           : CategoryGrid(
-              income: _tab == RecordKind.income, onPick: _pickCategory),
+              income: _tab == RecordKind.income,
+              corrections: true,
+              onPick: _pickCategory),
     );
   }
+
+  /// Another category must not turn around money of a loan, of a transfer or of
+  /// a corrected balance.
+  bool _directionIsFixed(Ledger ledger) =>
+      draft.inLoan ||
+      draft.pair != null ||
+      draft.original != null && ledger.isCorrection(draft.original!);
 
   Widget _accounts(Ledger ledger) {
     Future<void> pick(bool from) async {
@@ -484,32 +613,37 @@ class _RecordPageState extends State<RecordPage> {
     return UiLayer(
       onBack: _back,
       rare: [
-        if (!draft.isTransfer)
-          UiRare(Icons.person_rounded,
-              text: 'ui-loan'.tr(),
-              label: 'ui-loan'.tr(),
-              on: draft.isLoan,
-              color: _color,
-              onTap: () => _open(editLoan)),
-        UiRare(Icons.attach_file_rounded,
-            text: 'ui-attachment'.tr(),
-            label: 'ui-attachment'.tr(),
-            on: draft.files.isNotEmpty,
-            color: _color,
-            onTap: _files),
-        if (draft.isEdit)
-          UiRare(Icons.more_horiz_rounded,
-              label: 'ui-actions'.tr(), onTap: _more),
+        if (draft.original case final t?) ...[
+          if (!widget.fromLoan && ledger.loanOf(t) != null)
+            UiRare(Icons.person_rounded,
+                text: 'ui-to-loan'.tr(),
+                label: 'ui-to-loan'.tr(),
+                onTap: () => UiGo.loan(context, t.objectiveLoanFk!)),
+          if (t.paid && isRepeating(t))
+            UiRare(Icons.undo_rounded,
+                label: 'ui-undo-payment'.tr(), onTap: () => _undoPayment(t)),
+          UiRare(Icons.delete_outline_rounded,
+              label: 'ui-delete'.tr(), onTap: () => _delete(t)),
+        ],
       ],
       dock: _dock(ledger),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: _card(ledger),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: () {
+              final kinds = _kinds(ledger);
+              return UiSegments(
+                light: true,
+                labels: [for (final kind in kinds) _kindName(kind)],
+                index: kinds.indexOf(draft.kind),
+                color: _color,
+                onChanged: (i) => _setKind(ledger, kinds[i]),
+              );
+            }(),
           ),
-          const SizedBox(height: 10),
+          _face(ledger),
           if (!draft.isTransfer)
             AccountPicker(
               selected: draft.walletPk,
@@ -536,7 +670,7 @@ class _RecordPageState extends State<RecordPage> {
     if (account.walletPk != draft.walletPk || !draft.canSave(ledger)) {
       return null;
     }
-    final row = draft.rows(ledger).single;
+    final row = draft.rows(ledger).last;
     final old = draft.original;
     if (!row.paid) return null;
     return ledger.balanceOf(account.walletPk) +
@@ -546,78 +680,144 @@ class _RecordPageState extends State<RecordPage> {
             : 0);
   }
 
-  Widget _card(Ledger ledger) {
+  void _toCategories() => setState(() {
+        _choosing = _overForm = true;
+        // The list the category is in; the direction can differ from it.
+        final category = Ledger.read(context).categoriesByPk[draft.categoryPk];
+        _tab = draft.isTransfer ||
+                category == null ||
+                draft.categoryPk == balanceCorrectionCategoryPk
+            ? draft.kind
+            : category.income
+                ? RecordKind.income
+                : RecordKind.expense;
+      });
+
+  Widget _face(Ledger ledger) {
     final category = ledger.categoriesByPk[draft.categoryPk];
     final sub = ledger.categoriesByPk[draft.subcategoryPk];
     final transfer = draft.isTransfer;
-    final from = ledger.walletsByPk[draft.walletPk]?.name ?? '';
-    final to = ledger.walletsByPk[draft.toWalletPk]?.name ?? '';
+    String account(String? pk) => ledger.walletsByPk[pk]?.name ?? '';
     final amount = draft.amount(ledger);
-    final sum = ledger.money(amount, currency: draft.typedCurrency(ledger));
-    return RayCard(
-      tone: transfer ? UiTone.of(UiColors.lilac) : ledger.toneOf(category),
-      child: LayoutBuilder(
-        builder: (context, box) => ConstrainedBox(
-          constraints: BoxConstraints(
-              minHeight: (box.maxWidth + 36) / UiShape.cardRatio - 34),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              CardHead(
-                picture: transfer
-                    ? const UiIconDisc(
-                        icon: Icons.swap_vert_rounded,
-                        color: Color(0x8cffffff),
-                        size: 50)
-                    : CategoryDisc(sub ?? category,
-                        color: const Color(0x8cffffff), size: 50),
-                title: transfer ? '$from → $to' : category?.name ?? '',
-                detail: transfer
-                    ? 'ui-transfer'.tr()
-                    : sub?.name ??
-                        (draft.isIncome ? 'ui-income-one' : 'ui-expense').tr(),
-                onTap: () => setState(() {
-                  _choosing = true;
-                  _tab = draft.kind;
-                }),
-              ),
-              const SizedBox(height: 8),
-              UiPress(
-                onTap: _amount,
-                label: '${'ui-amount'.tr()}: $sum',
-                child: Opacity(
-                  opacity: amount > 0 ? 1 : .35,
-                  child: BigSumText(sum),
-                ),
-              ),
-              if (draft.isExchange(ledger) && amount > 0)
-                OtherSum(draft, onTap: () => _amount(other: true)),
-              const SizedBox(height: 8),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                UiChip(ledger.dayOf(draft.date),
-                    icon: Icons.calendar_today_rounded,
-                    color: Colors.white,
-                    onTap: _date),
-                if (!draft.isLoan || draft.loanPk != null)
-                  UiChip(
-                      draft.regularity == Regularity.once
-                          ? 'ui-once'.tr()
-                          : draft.every.label,
-                      icon: Icons.repeat_rounded,
-                      color: Colors.white,
-                      onTap: () => _open(editRegularity)),
-                if (!draft.isLoan && openGoals(ledger, draft).isNotEmpty)
-                  UiChip(ledger.goal(draft.goalPk)?.name ?? 'ui-goal'.tr(),
-                      icon: Icons.flag_rounded,
-                      color: Colors.white,
-                      onTap: () => _open(editGoal)),
-              ]),
-            ],
-          ),
-        ),
-      ),
+    return RecordFace(
+      picture: transfer
+          ? const UiIconDisc(
+              icon: Icons.swap_vert_rounded, color: UiColors.lilac, size: 50)
+          : CategoryDisc(sub ?? category, size: 50),
+      title: transfer
+          ? '${account(draft.walletPk)} → ${account(draft.toWalletPk)}'
+          : category?.name ?? '',
+      detail: transfer
+          ? 'ui-transfer'.tr()
+          : sub?.name ??
+              (draft.pair == null
+                  ? 'ui-category'.tr()
+                  : '${draft.isIncome ? '←' : '→'} ${account(draft.pair!.walletFk)}'),
+      onHead: _toCategories,
+      sum: ledger.money(amount, currency: draft.typedCurrency(ledger)),
+      empty: amount <= 0,
+      onSum: _amount,
+      under: transfer && amount > 0
+          ? OtherSum(draft,
+              color: Colors.white, onTap: () => _amount(other: true))
+          : null,
+      tags: _tags(ledger),
     );
+  }
+
+  static String _kindName(RecordKind kind) => switch (kind) {
+        RecordKind.expense => 'ui-expense',
+        RecordKind.income => 'ui-income-one',
+        RecordKind.transfer => 'ui-transfer',
+      }
+          .tr();
+
+  /// What is recorded: a stored one only changes its direction.
+  List<RecordKind> _kinds(Ledger ledger) => [
+        RecordKind.expense,
+        RecordKind.income,
+        if (!draft.isEdit && !draft.inLoan && ledger.accounts.length > 1)
+          RecordKind.transfer,
+      ];
+
+  /// Everything typed so far stays.
+  Future<void> _setKind(Ledger ledger, RecordKind kind) async {
+    if (draft.pair case final pair?) {
+      // Turning it back to what is stored needs no warning.
+      if ((kind == RecordKind.income) != draft.original!.income &&
+          !await _askToTurn(ledger, pair)) return;
+      if (!mounted) return;
+    }
+    setState(() {
+      if (kind == RecordKind.transfer) {
+        _choosing = _overForm = true;
+        _tab = kind;
+        return;
+      }
+      if (draft.isTransfer) draft.leaveTransfer(ledger);
+      final chosen = draft.categoryPk != null;
+      draft.setIncome(kind == RecordKind.income, chosen: chosen);
+      if (!chosen) {
+        _choosing = true;
+        _tab = kind;
+      }
+    });
+  }
+
+  /// A transfer leaves one account and reaches the other, so one side cannot be
+  /// turned around alone.
+  Future<bool> _askToTurn(Ledger ledger, Transaction pair) async {
+    final mine = ledger.walletsByPk[draft.walletPk]?.name ?? '';
+    final other = ledger.walletsByPk[pair.walletFk]?.name ?? '';
+    return await askUi(context,
+            title: 'ui-turn-transfer-q'.tr(),
+            message: 'ui-turn-transfer-about'
+                .tr(args: draft.isIncome ? [mine, other] : [other, mine]),
+            confirm: 'ui-change-both'.tr()) ==
+        true;
+  }
+
+  /// What is chosen is white, what is not is only an outline.
+  List<Widget> _tags(Ledger ledger) {
+    Widget tag(IconData icon, String text, VoidCallback onTap,
+            {bool on = true}) =>
+        UiChip(text, icon: icon, color: Colors.white, empty: !on, onTap: onTap);
+    final goal = ledger.goal(draft.goalPk);
+    final files = draft.files.length;
+    final category =
+        ledger.categoriesByPk[draft.subcategoryPk ?? draft.categoryPk];
+    return [
+      if (draft.isTransfer)
+        tag(Icons.category_rounded, category?.name ?? 'ui-category'.tr(),
+            _transferCategory,
+            on: category != null),
+      tag(Icons.calendar_today_rounded, ledger.dayOf(draft.date), _date),
+      tag(
+          Icons.repeat_rounded,
+          draft.repeats ? draft.every.label : typeName(draft.type),
+          () => _open(editType),
+          on: draft.type != null),
+      if (!draft.inLoan && openGoals(ledger, draft).isNotEmpty)
+        tag(Icons.flag_rounded, goal?.name ?? 'ui-goal'.tr(),
+            () => _open(editGoal),
+            on: goal != null),
+      if (!draft.isTransfer)
+        tag(
+            Icons.person_rounded,
+            draft.newLoanName ??
+                ledger.goal(draft.loanPk)?.name ??
+                draft.splits?.$2 ??
+                'ui-loan'.tr(),
+            () => _open(editLoan),
+            on: draft.inLoan),
+      tag(
+          Icons.attach_file_rounded,
+          files == 0
+              ? 'ui-attachment'.tr()
+              : uiCount('ui-attachments-n', files),
+          _files,
+          on: files > 0),
+    ];
   }
 
   Widget _dock(Ledger ledger) {
@@ -639,7 +839,8 @@ class _RecordPageState extends State<RecordPage> {
           'ui-try-again'.tr(),
         _Saving.no => !ready
             ? 'ui-enter-amount'.tr()
-            : (draft.isTransfer ? 'ui-do-transfer' : 'ui-save').tr(),
+            : (draft.isTransfer && !draft.isEdit ? 'ui-do-transfer' : 'ui-save')
+                .tr(),
       },
       onTap: _saving == _Saving.sending || _saving == _Saving.checking
           ? null
@@ -650,23 +851,55 @@ class _RecordPageState extends State<RecordPage> {
   }
 }
 
-/// Deletes after a question and offers to take it back.
+/// Deletes after a question and offers to take it back. A transfer that has
+/// happened may lose one side only; a planned one goes whole.
 Future<bool> deleteTransaction(BuildContext context, Transaction t) async {
   final ledger = Ledger.read(context);
   final account = ledger.walletsByPk[t.walletFk];
-  final sure = await askUi(
-    context,
-    title: 'ui-delete-one'.tr(args: [ledger.titleOf(t)]),
-    message: t.paid
-        ? 'ui-delete-balance'.tr(args: [
-            account?.name ?? '',
-            ledger.money(t.amount.abs(), currency: account?.currency)
-          ])
-        : 'ui-delete-about'.tr(),
-    confirm: 'ui-delete'.tr(),
-  );
-  if (sure != true || !context.mounted) return false;
   final pair = ledger.pairOf(t);
+  final asksSides = pair != null && t.paid && pair.paid;
+  // A loan without a sum of its own is its records. Without the last one there
+  // is no loan.
+  final loan = ledger.loanOf(t);
+  final emptied = loan != null &&
+          loan.amount == 0 &&
+          !ledger.transactions.any((x) =>
+              x.objectiveLoanFk == loan.objectivePk &&
+              x.transactionPk != t.transactionPk)
+      ? loan
+      : null;
+  // True: everything. False for a transfer: only this side.
+  final sure = asksSides
+      ? await askUi(
+          context,
+          title: 'ui-delete-sides-q'.tr(),
+          message: (ledger.isCorrection(pair)
+                  ? 'ui-delete-sides-about'
+                  : 'ui-delete-sides-category')
+              .tr(args: [
+            account?.name ?? '',
+            ledger.walletsByPk[pair.walletFk]?.name ?? '',
+            if (!ledger.isCorrection(pair)) ledger.categoryOf(pair)?.name ?? '',
+          ]),
+          confirm: 'ui-delete-both'.tr(),
+          alternative: 'ui-only-this'.tr(),
+        )
+      : await askUi(
+          context,
+          title: 'ui-delete-one'.tr(args: [ledger.titleOf(t)]),
+          message: [
+            t.paid
+                ? 'ui-delete-balance'.tr(args: [
+                    account?.name ?? '',
+                    ledger.money(t.amount.abs(), currency: account?.currency)
+                  ])
+                : 'ui-delete-about'.tr(),
+            if (emptied != null)
+              'ui-delete-last-record'.tr(args: [emptied.name]),
+          ].join(' '),
+          confirm: 'ui-delete'.tr(),
+        );
+  if (sure == null || !sure && !asksSides || !context.mounted) return false;
   final sides = [
     // The side another one points at comes back first.
     for (final side in [t, if (pair != null) pair])
@@ -675,34 +908,35 @@ Future<bool> deleteTransaction(BuildContext context, Transaction t) async {
       if (side.pairedTransactionFk != null) side,
   ];
   final root = Navigator.of(context).context;
-  return uiCommit(context, () => deleteWithSides([t]),
+  return uiCommit(
+      context,
+      () => database.transaction(() async {
+            await (sure ? deleteWithSides([t]) : deleteOneSide(t));
+            if (emptied != null) await database.deleteObjective(emptied);
+          }),
       done: 'ui-deleted'.tr(),
-      onUndo: () => uiCommit(root, () => restoreDeleted(sides)));
-}
-
-/// A correction has no form: it is kept or deleted.
-Future<void> askAboutCorrection(BuildContext context, Transaction t) async {
-  final ledger = Ledger.read(context);
-  final keep = await askUi(
-    context,
-    title: 'ui-correction'.tr(),
-    message: 'ui-correction-about'
-        .tr(args: ['${ledger.dayOf(t.dateCreated)}, ${ledger.moneyOf(t)}']),
-    confirm: 'ui-keep'.tr(),
-    alternative: 'ui-delete'.tr(),
-  );
-  if (keep != false || !context.mounted) return;
-  final root = Navigator.of(context).context;
-  await uiCommit(root, () => deleteWithSides([t]),
-      done: 'ui-deleted'.tr(),
-      onUndo: () => uiCommit(root, () => restoreDeleted([t])));
+      onUndo: () => uiCommit(
+          root,
+          () => database.transaction(() async {
+                if (emptied != null) {
+                  await saveObjective(emptied, isNew: true);
+                }
+                await restoreDeleted(sides);
+              })));
 }
 
 class CategoryGrid extends StatelessWidget {
   const CategoryGrid(
-      {super.key, required this.income, required this.onPick, this.except});
+      {super.key,
+      required this.income,
+      required this.onPick,
+      this.except,
+      this.corrections = false});
 
   final bool income;
+
+  /// Offers the category of transfers and corrections too, as the last one.
+  final bool corrections;
   final String? except;
   final ValueChanged<TransactionCategory> onPick;
 
@@ -713,12 +947,13 @@ class CategoryGrid extends StatelessWidget {
         .mainCategories(income: income)
         .where((c) => c.categoryPk != except)
         .toList();
-    if (categories.isEmpty) {
+    final correction = corrections ? ledger.correctionCategory : null;
+    if (categories.isEmpty && correction == null) {
       return UiAction('ui-new-category'.tr(),
           onTap: () => UiGo.newCategory(context, income: income));
     }
     return UiGrid(children: [
-      for (final c in categories)
+      for (final c in [...categories, if (correction != null) correction])
         () {
           final subs = ledger.subcategoriesOf(c).length;
           return UiTile(
@@ -736,7 +971,54 @@ class CategoryGrid extends StatelessWidget {
   }
 }
 
-/// The top of a card: what it is, and a tap to choose something else.
+/// The top of a form about one record: what it is, how much, and its tags.
+class RecordFace extends StatelessWidget {
+  const RecordFace({
+    super.key,
+    required this.picture,
+    required this.title,
+    required this.detail,
+    this.onHead,
+    required this.sum,
+    this.empty = false,
+    required this.onSum,
+    this.under,
+    required this.tags,
+  });
+
+  final Widget picture;
+  final String title, detail, sum;
+  final bool empty;
+  final VoidCallback? onHead;
+  final VoidCallback onSum;
+
+  /// A second sum below the first.
+  final Widget? under;
+  final List<Widget> tags;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CardHead(
+                picture: picture, title: title, detail: detail, onTap: onHead),
+            const SizedBox(height: 20),
+            UiPress(
+              onTap: onSum,
+              label: '${'ui-amount'.tr()}: $sum',
+              child: Opacity(opacity: empty ? .35 : 1, child: BigSumText(sum)),
+            ),
+            if (under != null) ...[const SizedBox(height: 8), under!],
+            const SizedBox(height: 20),
+            Wrap(spacing: 6, runSpacing: 6, children: tags),
+          ],
+        ),
+      );
+}
+
+/// What a record or a card is about, and a tap to choose something else.
 class CardHead extends StatelessWidget {
   const CardHead(
       {super.key,

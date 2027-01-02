@@ -10,9 +10,9 @@ import 'package:drift/drift.dart';
 // What the interface does to several rows at once. Every function is a single
 // command: it either happens whole or throws a WriteFailure and leaves nothing.
 
-/// The other side of a transfer. Only the stored link counts, never the time.
+/// The other side of a transfer. Only the stored link counts, never the time
+/// and not the category: a side may count as spending in one.
 Future<Transaction?> otherSide(Transaction transaction) async {
-  if (transaction.categoryFk != '0') return null;
   return (database.select(database.transactions)
         ..where((t) =>
             t.pairedTransactionFk.equals(transaction.transactionPk) |
@@ -122,9 +122,15 @@ Future<void> payDue(Transaction due, {String? walletPk, DateTime? on}) =>
       });
     });
 
+/// The first of a repeating payment is paid already, so only the next one is
+/// planned.
+Future<void> startRepeating(Transaction first) =>
+    database.transaction(() async => _settle([
+          for (final side in await _sides(first)) side.copyWith(paid: false)
+        ], (side) async => side.copyWith(paid: true)));
+
 /// Puts a payment back with the day it was due. Later ones stay as they are.
-Future<void> undoPayment(Transaction payment) =>
-    database.transaction(() async {
+Future<void> undoPayment(Transaction payment) => database.transaction(() async {
       for (final side in await _sides(payment)) {
         await database.createOrUpdateTransaction(side.copyWith(
           paid: false,
@@ -140,7 +146,39 @@ Future<void> skipDue(Transaction due) => database.transaction(() async =>
 Future<void> returnSkipped(Transaction skipped) =>
     database.transaction(() async {
       for (final side in await _sides(skipped)) {
-        await database.createOrUpdateTransaction(side.copyWith(skipPaid: false));
+        await database
+            .createOrUpdateTransaction(side.copyWith(skipPaid: false));
+      }
+    });
+
+/// The same transactions again, as of [now]. A transfer is copied whole. Nothing
+/// repeats in a copy, and files stay with the purchase they belong to.
+Future<void> duplicateWithSides(Iterable<Transaction> chosen, DateTime now) =>
+    database.transaction(() async {
+      final seen = <String>{};
+      for (final transaction in chosen) {
+        final sides = await _sides(transaction);
+        if (!sides.every((t) => seen.add(t.transactionPk))) continue;
+        final keys = {for (final t in sides) t.transactionPk: uuid.v4()};
+        // The side another one points at comes first.
+        sides.sort((a, b) => a.pairedTransactionFk == null ? -1 : 1);
+        for (final t in sides) {
+          final planned = isRepeating(t) ||
+              t.type == TransactionSpecialType.upcoming;
+          await database.createOrUpdateTransaction(t.copyWith(
+            transactionPk: keys[t.transactionPk],
+            pairedTransactionFk: Value(keys[t.pairedTransactionFk]),
+            dateCreated: now,
+            originalDateDue: Value(now),
+            type: planned ? const Value(null) : const Value.absent(),
+            paid: true,
+            skipPaid: false,
+            createdAnotherFutureTransaction: const Value(false),
+            periodLength: const Value(null),
+            reoccurrence: const Value(null),
+            endDate: const Value(null),
+          ));
+        }
       }
     });
 
@@ -151,6 +189,23 @@ Future<void> deleteWithSides(Iterable<Transaction> chosen) =>
       for (final transaction in chosen) {
         keys.addAll((await _sides(transaction)).map((t) => t.transactionPk));
       }
+      await _delete(keys);
+    });
+
+/// Deletes one side of a transfer. The other one keeps its account's balance as
+/// a correction. Neither points at the other any more, so bringing the deleted
+/// one back later cannot tie it to something that has become an expense.
+Future<void> deleteOneSide(Transaction side) => database.transaction(() async {
+      for (final t in await _sides(side)) {
+        if (t.pairedTransactionFk != null) {
+          await database.createOrUpdateTransaction(
+              t.copyWith(pairedTransactionFk: const Value(null)));
+        }
+      }
+      await _delete({side.transactionPk});
+    });
+
+Future<void> _delete(Set<String> keys) => database.transaction(() async {
       final files = await (database.select(database.attachments)
             ..where((a) => a.transactionFk.isIn(keys)))
           .get();
@@ -239,8 +294,8 @@ Future<void> archiveWallet(String walletPk) => database.transaction(() async {
           ArchivedWallet(walletPk: walletPk, archivedAt: DateTime.now()));
     });
 
-Future<void> unarchiveWallet(String walletPk) => database.transaction(() =>
-    (database.delete(database.archivedWallets)
+Future<void> unarchiveWallet(String walletPk) =>
+    database.transaction(() => (database.delete(database.archivedWallets)
           ..where((w) => w.walletPk.equals(walletPk)))
         .go());
 
@@ -356,7 +411,7 @@ Future<void> orderCategories(List<TransactionCategory> ordered) =>
     });
 
 /// Turns an expense category into income or back. Its money moves the other
-/// way, except loans: what is owed does not depend on a category.
+/// way, except loans and transfers: there a category decides nothing.
 Future<void> changeCategoryType(String categoryPk, {required bool income}) =>
     database.transaction(() async {
       final db = database;
@@ -372,7 +427,7 @@ Future<void> changeCategoryType(String categoryPk, {required bool income}) =>
       for (final t in await (db.select(db.transactions)
             ..where((t) => t.categoryFk.equals(categoryPk)))
           .get()) {
-        if (isLoanRecord(t)) continue;
+        if (isLoanRecord(t) || await otherSide(t) != null) continue;
         await db.createOrUpdateTransaction(
             t.copyWith(amount: -t.amount, income: !t.income));
       }
@@ -383,14 +438,24 @@ bool isLoanRecord(Transaction t) =>
     t.type == TransactionSpecialType.credit ||
     t.type == TransactionSpecialType.debt;
 
-/// Deletes a category with its transactions, or a subcategory without them.
+/// Deletes a category with its transactions, or a subcategory without them. A
+/// side of a transfer stays as a plain transfer: its money did move.
 /// Returns the files of deleted transactions.
 Future<List<String>> deleteCategoryWithAll(TransactionCategory category) =>
     database.transaction(() async {
       final db = database;
+      for (final t in await (db.select(db.transactions)
+            ..where((t) => t.categoryFk.equals(category.categoryPk)))
+          .get()) {
+        if (await otherSide(t) == null) continue;
+        await db.createOrUpdateTransaction(
+            t.copyWith(categoryFk: '0', subCategoryFk: const Value(null)));
+      }
       final files = await (db.select(db.attachments).join([
-        innerJoin(db.transactions,
-            db.transactions.transactionPk.equalsExp(db.attachments.transactionFk)),
+        innerJoin(
+            db.transactions,
+            db.transactions.transactionPk
+                .equalsExp(db.attachments.transactionFk)),
       ])
             ..where(db.transactions.categoryFk.equals(category.categoryPk)))
           .get();

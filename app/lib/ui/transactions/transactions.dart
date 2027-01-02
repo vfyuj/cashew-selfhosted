@@ -310,7 +310,7 @@ class _Days extends StatelessWidget {
       );
     }
     final dueSum = due.fold(0.0,
-        (sum, t) => ledger.pairOf(t) != null ? sum : sum + ledger.inMain(t));
+        (sum, t) => ledger.isPlainTransfer(t) ? sum : sum + ledger.inMain(t));
     final top = [
       if (this.top == _Top.all) _find(ledger),
       if (this.top != _Top.none) _Totals(month: month),

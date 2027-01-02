@@ -158,7 +158,7 @@ Future<void> addFromParams(Map<String, String> params,
             ..categoryPk = main?.categoryPk
             ..subcategoryPk = sub?.categoryPk
             ..title = title
-            ..date = date ?? draft.date
+            ..setDate(date ?? draft.date, Ledger.read(context).now)
             ..input = CalculatorInput.of(amount.abs(), decimals: 2);
         },
       ));

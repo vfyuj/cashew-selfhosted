@@ -16,8 +16,11 @@ Tables `Wallets` and `ArchivedWallets`. Screens in `app/lib/ui/accounts/`, comma
 - **Merging** moves the transactions, plans, goals and loans to another account and converts them to its
   currency. **Deleting** removes the transactions. Both ask first and say how many are affected.
 - **Fixing a balance** shows the current balance, the new one being typed and the difference. A switch
-  makes the new one negative. It adds a correction transaction in the reserved category `0`.
-- **A transfer** is two transactions in category `0` that point at each other through
+  makes the new one negative. It adds a transaction in category `0`, “Balance correction”. That category is an
+  ordinary tile, the last one when choosing, and its name and icon can be changed. It is in no total and
+  cannot be deleted. A transaction can leave it for another category, or go back, and the balance does
+  not move.
+- **A transfer** is two transactions, normally in category `0`, that point at each other through
   `pairedTransactionFk`. They are paid, changed and deleted together.
 
 ## Decimal places

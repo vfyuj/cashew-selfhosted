@@ -210,7 +210,7 @@ class GoalPage extends StatelessWidget {
         message: 'ui-delete-goal-about'.tr(),
         confirm: 'ui-delete'.tr());
     if (sure != true || !context.mounted) return;
-    await uiCommit(context, () => deleteGoal(line.goal),
+    await uiCommit(context, () => deleteObjective(line.goal),
         done: 'ui-deleted'.tr());
   }
 }
