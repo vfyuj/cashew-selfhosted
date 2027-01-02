@@ -3,15 +3,14 @@ import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/ledgerActions.dart';
 import 'package:cashew_selfhosted/struct/perUserViewSettings.dart';
 import 'package:cashew_selfhosted/struct/settings.dart';
+import 'package:cashew_selfhosted/ui/accounts/balance_sheet.dart';
 import 'package:cashew_selfhosted/ui/accounts/main_account.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
-import 'package:cashew_selfhosted/ui/parts/amount_sheet.dart';
 import 'package:cashew_selfhosted/ui/parts/menu.dart';
 import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/record/sheets.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
-import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 
@@ -82,21 +81,9 @@ Future<void> fixBalance(BuildContext context, TransactionWallet account) async {
   final ledger = Ledger.read(context), currency = account.currency ?? 'usd';
   final before = ledger.balanceOf(account.walletPk);
   final key = uuid.v4();
-  final answer = await askAmount(
-    context,
-    title: 'ui-balance-now'.tr(),
-    initial: before,
-    signed: true,
-    currency: currency,
-    color: UiTone.parse(account.colour).ink == Colors.white
-        ? UiColors.mint
-        : UiTone.parse(account.colour).color,
-    note: (now, _) => 'ui-difference'
-        .tr(args: [ledger.money(now - before, currency: currency, plus: true)]),
-    action: 'ui-save'.tr(),
-  );
-  if (answer == null || !context.mounted) return;
-  final difference = double.parse((answer.$1 - before).toStringAsFixed(10));
+  final now = await askBalance(context, account, before);
+  if (now == null || !context.mounted) return;
+  final difference = double.parse((now - before).toStringAsFixed(10));
   // What is shown rounded is not a difference.
   if (ledger.money(difference.abs(), currency: currency) ==
       ledger.money(0, currency: currency)) return;

@@ -308,6 +308,7 @@
   "ui-currency-hint": "Nome, código ou país",
   "ui-balance-now": "Agora na conta",
   "ui-difference": "Diferença {}",
+  "ui-negative-amount": "Quantia negativa",
   "ui-corrected": "Saldo corrigido",
   "ui-fix-balance": "Corrigir o saldo",
   "ui-edit-account": "Editar conta",

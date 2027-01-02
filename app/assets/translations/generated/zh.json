@@ -308,6 +308,7 @@
   "ui-currency-hint": "名称、代码或国家",
   "ui-balance-now": "账户现有金额",
   "ui-difference": "差额 {}",
+  "ui-negative-amount": "负数",
   "ui-corrected": "余额已更正",
   "ui-fix-balance": "更正余额",
   "ui-edit-account": "编辑账户",

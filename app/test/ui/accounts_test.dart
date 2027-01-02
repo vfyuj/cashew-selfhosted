@@ -76,6 +76,31 @@ void main() {
     expect(const CalculatorInput('').press('−').text, '');
   });
 
+  test('a typed sum changes its sign', () {
+    var x = const CalculatorInput('', signed: true).negated();
+    expect((x.text, x.isNegative, x.value()), ('−', true, 0));
+    x = x.press('5').press('0');
+    expect((x.value(), x.negated().value()), (-50, 50));
+    x = x.negated().press('+').press('5').negated();
+    expect((x.text, x.press('0').value()), ('−55', -550));
+  });
+
+  testWidgets('a balance is fixed next to the old one', (tester) async {
+    await showWithLedger(tester, const AccountPage('0'));
+    await tester.tap(find.text('1\u00a0863\u00a0€'));
+    await tester.pumpAndSettle();
+    expect(find.text('0\u00a0€'), findsOneWidget);
+    expect(find.text('−1\u00a0863\u00a0€'), findsOneWidget);
+    await tapText(tester, '5');
+    await tapText(tester, 'Отрицательная сумма');
+    expect(find.text('−5\u00a0€'), findsOneWidget);
+    expect(find.text('−1\u00a0868\u00a0€'), findsOneWidget);
+    await shoot(tester, 'Исправить баланс');
+    await tapText(tester, 'Отрицательная сумма');
+    expect(find.text('5\u00a0€'), findsOneWidget);
+    expect(find.text('−1\u00a0858\u00a0€'), findsOneWidget);
+  });
+
   testWidgets('an account shrinks into its header', (tester) async {
     await showWithLedger(tester, const AccountPage('0'));
     expect(find.text('1\u00a0863\u00a0€'), findsOneWidget);

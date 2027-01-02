@@ -1,5 +1,6 @@
 import 'package:cashew_selfhosted/ui/accounts/account_wide.dart';
 import 'package:cashew_selfhosted/ui/accounts/accounts_page.dart';
+import 'package:cashew_selfhosted/ui/parts/calculator.dart';
 import 'package:cashew_selfhosted/ui/parts/field.dart';
 import 'package:cashew_selfhosted/ui/parts/month_strip.dart';
 import 'package:cashew_selfhosted/ui/parts/wide.dart';
@@ -120,6 +121,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(RecordPage), findsNothing);
     expect(pageRight(tester), 1270);
+  });
+
+  testWidgets('a sheet comes up from the bottom', (tester) async {
+    await open(tester);
+    await go(tester, UiSection.accounts, account: '0');
+    await tester.tap(find.text('1\u00a0863\u00a0€').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final keypad = find.byType(UiKeypad);
+    final early = tester.getRect(keypad);
+    await tester.pumpAndSettle();
+    final late = tester.getRect(keypad);
+    expect(early.top, greaterThan(late.top));
+    expect((early.left, late.center.dx), (late.left, wide.width / 2));
+    expect(tester.getRect(find.byType(BottomSheet)).bottom, wide.height);
+    await shoot(tester, 'sheet', folder: 'wide');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(keypad, findsNothing);
   });
 
   testWidgets('what was typed is asked about before it goes', (tester) async {

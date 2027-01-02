@@ -309,6 +309,7 @@
   "ui-currency-hint": "Название, код или страна",
   "ui-balance-now": "Сколько сейчас на счёте",
   "ui-difference": "Разница {}",
+  "ui-negative-amount": "Отрицательная сумма",
   "ui-corrected": "Баланс исправлен",
   "ui-fix-balance": "Исправить баланс",
   "ui-edit-account": "Изменить счёт",

@@ -8,6 +8,7 @@ import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/ui/home/blocks.dart' show firstWeekday;
 import 'package:cashew_selfhosted/ui/home/home_settings.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
+import 'package:cashew_selfhosted/ui/parts/date_wheel.dart';
 import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/menu.dart';
 import 'package:cashew_selfhosted/ui/more/more.dart' show isAdmin;
@@ -121,7 +122,8 @@ class _UiSettingsState extends State<UiSettings> {
   }
 
   Future<void> _pickHour() async {
-    final chosen = await showTimePicker(context: context, initialTime: _hour);
+    final chosen = await pickUiTime(context,
+        title: 'ui-remind-when'.tr(), initial: _hour);
     if (chosen == null || !mounted) return;
     await _set('notificationHour', chosen.hour, redraw: false);
     await _set('notificationMinute', chosen.minute, redraw: false);

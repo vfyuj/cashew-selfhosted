@@ -83,11 +83,14 @@ void uiClose(BuildContext context) {
 
 /// Opens a nested screen over the black base. On a phone the page below leaves
 /// upwards and a sheet comes from the bottom. In a wide window the page makes
-/// room, the sheet comes from the right, and both can be used.
+/// room, the layer comes from the right, and both can be used.
 Route<T> uiLayerRoute<T>(WidgetBuilder builder) => _LayerRoute<T>(builder);
 
-/// What lies on the right side of a wide window.
-abstract class _SideRoute<T> extends PageRoute<T> {
+class _LayerRoute<T> extends PageRoute<T> {
+  _LayerRoute(this.builder);
+
+  final WidgetBuilder builder;
+
   @override
   bool get opaque => false;
   @override
@@ -98,12 +101,6 @@ abstract class _SideRoute<T> extends PageRoute<T> {
   String? get barrierLabel => null;
   @override
   Duration get transitionDuration => UiMotion.layer;
-}
-
-class _LayerRoute<T> extends _SideRoute<T> {
-  _LayerRoute(this.builder);
-
-  final WidgetBuilder builder;
 
   /// A sheet over this layer dims it and does not move it.
   @override
@@ -145,87 +142,6 @@ class _LayerRoute<T> extends _SideRoute<T> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The second sheet in a wide window: over the layer on the right.
-class _SideSheetRoute<T> extends _SideRoute<T> {
-  _SideSheetRoute(this.builder, {required this.dismissible});
-
-  final WidgetBuilder builder;
-  final bool dismissible;
-
-  @override
-  bool get barrierDismissible => dismissible;
-  @override
-  Duration get transitionDuration => UiMotion.sheet;
-
-  @override
-  Widget buildModalBarrier() => Builder(
-      builder: (context) => ModalBarrier(
-          dismissible: dismissible,
-          semanticsLabel:
-              MaterialLocalizations.of(context).modalBarrierDismissLabel));
-
-  @override
-  Widget buildPage(
-      BuildContext context, Animation<double> animation, Animation __) {
-    final media = MediaQuery.of(context), frame = UiFrame(media.size.width);
-    final coming = CurvedAnimation(
-        parent: MediaQuery.disableAnimationsOf(context)
-            ? kAlwaysCompleteAnimation
-            : animation,
-        curve: UiMotion.curve,
-        reverseCurve: UiMotion.curve.flipped);
-    final width = frame.wide ? frame.side : frame.width;
-    return Align(
-      alignment: Alignment.centerRight,
-      child: SizedBox(
-        width: width,
-        child: Stack(
-            alignment: Alignment.topCenter,
-            fit: StackFit.expand,
-            children: [
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: FadeTransition(
-                    opacity: coming,
-                    child: const ColoredBox(color: Color(0x99000000)),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(10, media.padding.top + 88, 10,
-                    10 + media.viewInsets.bottom),
-                child: SlideTransition(
-                  position: Tween(begin: const Offset(1.1, 0), end: Offset.zero)
-                      .animate(coming),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: MediaQuery(
-                      data: media.copyWith(
-                          size: Size(width, media.size.height),
-                          viewInsets: EdgeInsets.zero,
-                          padding: EdgeInsets.zero),
-                      child: UiPlaceScope(
-                        UiPlace.side,
-                        child: Theme(
-                          data: uiTheme(),
-                          child: Material(
-                            color: UiColors.sheet,
-                            borderRadius: BorderRadius.circular(36),
-                            clipBehavior: Clip.antiAlias,
-                            child: Builder(builder: builder),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ]),
       ),
     );
   }
@@ -446,15 +362,13 @@ class _Rising extends StatelessWidget {
 }
 
 /// The second sheet: a short question or a picker over the current screen,
-/// which dims behind it.
+/// which dims behind it. It comes up from the bottom at any width.
 Future<T?> showUiSheet<T>(
   BuildContext context, {
   String? title,
   required WidgetBuilder builder,
   bool dismissible = true,
 }) {
-  final wide =
-      MediaQuery.sizeOf(Navigator.of(context).context).width >= UiShape.wide;
   Widget content(BuildContext context) => SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
             16,
@@ -480,10 +394,6 @@ Future<T?> showUiSheet<T>(
           ],
         ),
       );
-  if (wide) {
-    return Navigator.of(context)
-        .push(_SideSheetRoute<T>(content, dismissible: dismissible));
-  }
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,

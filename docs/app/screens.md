@@ -27,7 +27,8 @@ result.
 - **Three layers.** A black base, a light page on it, and sheets over both. `UiGo.layer` opens a page,
   `showUiSheet` a sheet, `showUiMenu` a list of actions, `askUi` a question with consequences.
 - **A wide window** (from 1000 points) keeps the menu on the left. `UiPage` is the same widget on
-  both: a layer on a phone, a page beside the menu on a wide window.
+  both: a layer on a phone, a page beside the menu on a wide window. A layer opened from a page
+  stands on the right. A sheet comes up from the bottom at any width, in the middle of the window.
 - **Data** comes from `Ledger.of(context)` (`ui/ledger.dart`): one immutable picture of the household,
   rebuilt when a table or a setting changes. Totals, loans, goals and plans are worked out there once,
   so two screens cannot disagree.

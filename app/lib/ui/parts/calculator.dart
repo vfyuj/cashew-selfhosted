@@ -38,6 +38,21 @@ class CalculatorInput {
   bool get isExpression =>
       text.replaceFirst(RegExp('^−'), '').contains(RegExp('[$_operators]'));
 
+  /// A lone minus counts: the sum after it is still to be typed.
+  bool get isNegative => isExpression ? value() < 0 : text.startsWith('−');
+
+  /// The same sum on the other side of zero. An expression becomes its result.
+  CalculatorInput negated({int decimals = 2}) {
+    final plain = isExpression
+        ? CalculatorInput.of(value(decimals: decimals),
+                decimals: decimals, signed: true)
+            .text
+        : text;
+    return CalculatorInput(
+        plain.startsWith('−') ? plain.substring(1) : '−$plain',
+        signed: true);
+  }
+
   CalculatorInput press(String key, {int decimals = 2}) {
     final isOperator = _operators.contains(key);
     var x = replaceOnType && !isOperator && key != '⌫' ? '' : text;
