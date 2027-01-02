@@ -424,3 +424,57 @@ class UiGrip extends StatelessWidget {
         ),
       );
 }
+
+/// A rare action on the black base, above the sheet. Without [text] it is as
+/// wide as it is high.
+class UiRare extends StatelessWidget {
+  const UiRare(this.icon,
+      {super.key,
+      required this.label,
+      required this.onTap,
+      this.text,
+      this.on = false,
+      this.color = UiColors.mint});
+
+  final IconData icon;
+  final String label;
+  final String? text;
+  final bool on;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = on ? Colors.black : Colors.white;
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: UiPress(
+        onTap: onTap,
+        label: label,
+        selected: on ? true : null,
+        radius: UiShape.roundButton / 2,
+        child: Container(
+          height: UiShape.roundButton,
+          constraints: const BoxConstraints(minWidth: UiShape.roundButton),
+          padding: EdgeInsets.symmetric(horizontal: text == null ? 0 : 18),
+          decoration: BoxDecoration(
+            color: on ? color : UiColors.onBase,
+            borderRadius: BorderRadius.circular(UiShape.roundButton / 2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: text == null ? 24 : 20, color: ink),
+              if (text != null) ...[
+                const SizedBox(width: 8),
+                Text(text!, style: UiText.style(15, color: ink)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

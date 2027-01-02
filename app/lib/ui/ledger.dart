@@ -14,6 +14,9 @@ import 'package:flutter/material.dart';
 
 const nbsp = '\u00a0';
 
+/// The language on screen, for word forms chosen where there is no context.
+String uiLanguage = 'en';
+
 /// Everything the household has confirmed, as one value. Screens read it with
 /// `Ledger.of(context)` and compute what they show; nothing here writes.
 ///
@@ -179,6 +182,23 @@ class Ledger {
   TransactionCategory? categoryOf(Transaction t) => categoriesByPk[t.categoryFk];
   TransactionCategory? subcategoryOf(Transaction t) =>
       categoriesByPk[t.subCategoryFk];
+
+  /// What can be chosen: archived ones and the service category are not.
+  List<TransactionCategory> mainCategories({required bool income}) => [
+        for (final c in categories)
+          if (c.mainCategoryPk == null &&
+              c.income == income &&
+              c.categoryPk != balanceCorrectionCategoryPk &&
+              !archivedCategories.containsKey(c.categoryPk))
+            c
+      ];
+
+  List<TransactionCategory> subcategoriesOf(TransactionCategory main) => [
+        for (final c in categories)
+          if (c.mainCategoryPk == main.categoryPk &&
+              !archivedCategories.containsKey(c.categoryPk))
+            c
+      ];
 
   bool isCorrection(Transaction t) =>
       t.categoryFk == balanceCorrectionCategoryPk;
@@ -425,6 +445,7 @@ class _WatchLedgerState extends State<WatchLedger> {
   @override
   Widget build(BuildContext context) {
     final locale = context.locale.toString();
+    uiLanguage = locale;
     if (_ledger == null || _ledger!.locale != locale) {
       if (_wallets == null ||
           _categories == null ||

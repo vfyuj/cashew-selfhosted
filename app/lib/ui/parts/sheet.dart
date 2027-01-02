@@ -147,9 +147,21 @@ class UiLayer extends StatelessWidget {
             child: shown(Row(children: [
               UiRound(Icons.arrow_back_rounded,
                   label: "back".tr(), onTap: back),
-              const Spacer(),
-              for (final action in rare)
-                Padding(padding: const EdgeInsets.only(left: 6), child: action),
+              const SizedBox(width: 6),
+              // Long words in some languages make the actions smaller, not two
+              // lines high.
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Row(children: [
+                    for (final action in rare)
+                      Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: action),
+                  ]),
+                ),
+              ),
             ])),
           ),
           Expanded(

@@ -52,8 +52,9 @@ Future<void> showWithLedger(
   Size size = phone,
   String language = 'ru',
   double textScale = 1,
-}) =>
-    showUi(
+}) {
+  uiLanguage = language;
+  return showUi(
       tester,
       child,
       size: size,
@@ -63,3 +64,4 @@ Future<void> showWithLedger(
           ledger: ledger ?? demoLedger(russian: language == 'ru'),
           child: page!),
     );
+}

@@ -1,7 +1,8 @@
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart' show pushRoute;
 import 'package:cashew_selfhosted/pages/addObjectivePage.dart';
-import 'package:cashew_selfhosted/pages/addTransactionPage.dart';
+import 'package:cashew_selfhosted/pages/addCategoryPage.dart';
+import 'package:cashew_selfhosted/pages/addWalletPage.dart';
 import 'package:cashew_selfhosted/pages/creditDebtTransactionsPage.dart';
 import 'package:cashew_selfhosted/pages/editWalletsPage.dart';
 import 'package:cashew_selfhosted/pages/envelopeDetailsPage.dart';
@@ -12,12 +13,14 @@ import 'package:cashew_selfhosted/pages/walletTransactionsPage.dart';
 import 'package:cashew_selfhosted/struct/upcomingTransactionsFunctions.dart';
 import 'package:cashew_selfhosted/ui/home/home.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
+import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
+import 'package:cashew_selfhosted/ui/parts/menu.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
+import 'package:cashew_selfhosted/ui/record/record_page.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:cashew_selfhosted/widgets/navigationFramework.dart'
-    show AddMoreThingsPopup, navigatorKey, runAppStartup;
-import 'package:cashew_selfhosted/widgets/openBottomSheet.dart';
+    show navigatorKey, runAppStartup;
 import 'package:cashew_selfhosted/widgets/openPopup.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -34,14 +37,47 @@ abstract final class UiGo {
   static void account(BuildContext context, TransactionWallet account) =>
       _old(WalletTransactionsPage(wallet: account));
   static void accounts(BuildContext context) => _old(EditWalletsPage());
-  static void transaction(BuildContext context, Transaction t) =>
-      _old(AddTransactionPage(
-          transaction: t, routesToPopAfterDelete: RoutesToPopAfterDelete.One));
-  static void newTransaction(BuildContext context) =>
-      _old(AddTransactionPage(
-          routesToPopAfterDelete: RoutesToPopAfterDelete.None));
-  static void addMenu(BuildContext context) =>
-      openBottomSheet(navigatorKey.currentContext!, const AddMoreThingsPopup());
+  static void transaction(BuildContext context, Transaction t) {
+    final ledger = Ledger.read(context);
+    if (ledger.isCorrection(t) && ledger.pairOf(t) == null) {
+      askAboutCorrection(context, t);
+    } else {
+      _layer(context, RecordPage.edit(t));
+    }
+  }
+
+  static void newTransaction(BuildContext context, {String? account}) =>
+      _layer(context, RecordPage(account: account));
+  static void transfer(BuildContext context, String from, String to) =>
+      _layer(context, RecordPage(account: from, to: to));
+  static void newAccount(BuildContext context) => _old(AddWalletPage(
+      routesToPopAfterDelete: RoutesToPopAfterDelete.PreventDelete));
+  static void newCategory(BuildContext context, {required bool income}) =>
+      _old(AddCategoryPage(
+          initiallyIsExpense: !income,
+          routesToPopAfterDelete: RoutesToPopAfterDelete.PreventDelete));
+
+  /// What the long press of "plus" offers.
+  static void addMenu(BuildContext context) => showUiSheet<void>(
+        context,
+        title: 'ui-add'.tr(),
+        builder: (sheet) => UiGrid(children: [
+          for (final (name, icon, color, go) in [
+            ('ui-transaction', 'groceries', UiColors.mint, newTransaction),
+            ('ui-account', 'wallet', UiColors.lilac, newAccount),
+            ('ui-loan', 'dollar-coin', UiColors.peach, newLoan),
+          ])
+            UiTile(
+              name: name.tr(),
+              color: color,
+              picture: UiPicture(asset: '$icon.png', size: 38),
+              onTap: () {
+                Navigator.pop(sheet);
+                go(context);
+              },
+            ),
+        ]),
+      );
   static void envelope(
           BuildContext context, TransactionCategory c, DateTime month) =>
       _old(EnvelopeDetailsPage(category: c, month: month));
@@ -58,6 +94,8 @@ abstract final class UiGo {
       objectiveType: ObjectiveType.loan,
       routesToPopAfterDelete: RoutesToPopAfterDelete.One));
 
+  static void _layer(BuildContext context, Widget page) =>
+      Navigator.of(context).push(uiLayerRoute((_) => page));
   static void _old(Widget page) => pushRoute(navigatorKey.currentContext, page);
 }
 
