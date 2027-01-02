@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cashew_selfhosted/ui/ledger.dart';
+import 'package:cashew_selfhosted/ui/parts/calculator.dart';
+import 'package:cashew_selfhosted/ui/record/draft.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/defaultPreferences.dart';
@@ -232,5 +235,55 @@ void main() {
         }));
     expect(await saveOnlineSetting('homeBlocks', ['heatMap']), true);
     expect((await stored())['profile']['values']['homeBlocks'], ['heatMap']);
+  });
+
+  group('the record form', () {
+    Future<Ledger> ledger() async => Ledger(
+          now: DateTime.now(),
+          locale: 'en',
+          wallets: await database.select(database.wallets).get(),
+          categories: await database.select(database.categories).get(),
+          transactions: await database.select(database.transactions).get(),
+        );
+    Future<int> count() async =>
+        ((await stored())['tables']['transactions'] as List).length;
+
+    /// Loses the connection at [at], presses save again when told it was not
+    /// saved, and expects [rows] new rows on the server either way.
+    Future<void> once(RecordDraft form, Link at, int rows) async {
+      final before = await count();
+      link = at;
+      WriteLost? lost;
+      try {
+        await form.save(await ledger());
+      } on WriteLost catch (failure) {
+        lost = failure;
+      }
+      link = Link.up;
+      final saved =
+          await lost!.saved.timeout(const Duration(seconds: 15));
+      expect(saved, at == Link.losesAnswer);
+      await until(() => ledgerState.value == ConnectionStateLedger.ready);
+      // Pressed again even where the answer was "saved": still no copy.
+      await form.save(await ledger());
+      expect(await count(), before + rows);
+    }
+
+    RecordDraft form(RecordKind kind) => RecordDraft(
+        kind: kind, walletPk: '0', toWalletPk: 'w2', date: DateTime.now())
+      ..categoryPk = kind == RecordKind.transfer ? null : '1'
+      ..input = const CalculatorInput('7');
+
+    for (final at in [Link.losesAnswer, Link.down]) {
+      test('never saves twice: ${at.name}', () async {
+        final first = (await database.select(database.wallets).get()).first;
+        await database.createOrUpdateWallet(
+            first.copyWith(walletPk: 'w2', name: 'Second'));
+        await once(form(RecordKind.expense), at, 1);
+        await once(form(RecordKind.transfer), at, 2);
+        await once(
+            form(RecordKind.expense)..regularity = Regularity.repeating, at, 2);
+      });
+    }
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/theme.dart';
@@ -76,6 +78,21 @@ class UiTile extends StatelessWidget {
   final VoidCallback? onTap;
   final String? badge, badgeLabel;
 
+  /// Small enough for the longest word to stay whole.
+  TextStyle _fitting(BuildContext context) {
+    final style = UiText.style(14, height: 1.15);
+    final width = _ColumnWidth.of(context);
+    if (width == null) return style;
+    final words = TextPainter(
+      text: TextSpan(text: name.split(' ').join('\n'), style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final part = (width - 24.5) / words.width;
+    words.dispose();
+    return part >= 1 ? style : style.copyWith(fontSize: 14 * max(part, .6));
+  }
+
   @override
   Widget build(BuildContext context) => UiPress(
         onTap: onTap,
@@ -115,7 +132,7 @@ class UiTile extends StatelessWidget {
               Text(name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: UiText.style(14, height: 1.15)),
+                  style: _fitting(context)),
             ],
           ),
         ),
@@ -130,7 +147,10 @@ class UiGrid extends StatelessWidget {
   final int columns;
 
   @override
-  Widget build(BuildContext context) => Column(children: [
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => _ColumnWidth(
+          (box.maxWidth - 6 * (columns - 1)) / columns,
+          child: Column(children: [
         for (var i = 0; i < children.length; i += columns)
           Padding(
             padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
@@ -149,5 +169,19 @@ class UiGrid extends StatelessWidget {
               ),
             ),
           ),
-      ]);
+          ]),
+        ),
+      );
+}
+
+class _ColumnWidth extends InheritedWidget {
+  const _ColumnWidth(this.width, {required super.child});
+
+  final double width;
+
+  static double? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ColumnWidth>()?.width;
+
+  @override
+  bool updateShouldNotify(_ColumnWidth old) => old.width != width;
 }
