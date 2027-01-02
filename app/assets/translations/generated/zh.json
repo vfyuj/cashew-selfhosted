@@ -1598,5 +1598,17 @@
   "ui-delete-sub-about": "交易将保留在“{}”中，但不再有子类别。",
   "ui-no-categories": "这里还没有类别。",
   "ui-saved": "已保存",
-  "ui-nothing-found": "未找到任何内容。"
+  "ui-nothing-found": "未找到任何内容。",
+  "ui-plan-for": "{}，{}计划",
+  "ui-plan-received": "已收到 {}",
+  "ui-plan-over": "已超支 {}",
+  "ui-plan-left": "将剩余 {}",
+  "ui-change-plan": "修改计划",
+  "ui-plan-sum": "计划 {}",
+  "ui-of": "共 {}",
+  "ui-left-in-envelopes": "信封余额",
+  "ui-as-list": "{}：以列表显示",
+  "ui-as-deck": "{}：以卡片显示",
+  "ui-by-plan": "按计划",
+  "ui-in-month": "当月"
 }

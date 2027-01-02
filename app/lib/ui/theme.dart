@@ -157,6 +157,16 @@ abstract final class UiText {
   static final action = style(17, bold: true, height: 1.35);
 }
 
+double uiTextWidth(String text, TextStyle style) {
+  final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr)
+    ..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
+}
+
 ThemeData uiTheme() {
   const scheme = ColorScheme.light(
     primary: Colors.black,

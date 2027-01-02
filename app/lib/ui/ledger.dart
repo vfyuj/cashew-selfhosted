@@ -264,6 +264,10 @@ class Ledger {
         name.characters.skip(1).string;
   }
 
+  /// "January", or "January 2025" in another year.
+  String monthTitle(DateTime month) =>
+      '${monthName(month)}${month.year == now.year ? '' : ' ${month.year}'}';
+
   // --- Plans and spending ------------------------------------------------
 
   late final EnvelopePlan plan = buildEnvelopePlan(
@@ -299,6 +303,18 @@ class Ledger {
           .where((e) => e.key.$2 == income)
           .fold(0.0, (sum, e) => sum + e.value)
           .abs());
+
+  /// The envelopes of a month. An archived one shows while it was in use.
+  List<TransactionCategory> envelopesIn(DateTime month,
+          {required bool income}) =>
+      plan.categoriesFor(
+        income: income,
+        periodStart: month,
+        usedCategoryPks: {
+          for (final (pk, direction) in _month(month).keys)
+            if (direction == income) pk
+        },
+      );
 
   /// Transactions from [from] up to, not including, [to]; newest first.
   Iterable<Transaction> within(DateTime from, DateTime to) => transactions

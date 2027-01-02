@@ -2,8 +2,6 @@ import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/functions.dart' show pushRoute;
 import 'package:cashew_selfhosted/pages/addObjectivePage.dart';
 import 'package:cashew_selfhosted/pages/creditDebtTransactionsPage.dart';
-import 'package:cashew_selfhosted/pages/envelopeDetailsPage.dart';
-import 'package:cashew_selfhosted/pages/envelopesPage.dart';
 import 'package:cashew_selfhosted/pages/settingsPage.dart';
 import 'package:cashew_selfhosted/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:cashew_selfhosted/struct/upcomingTransactionsFunctions.dart';
@@ -12,6 +10,9 @@ import 'package:cashew_selfhosted/ui/accounts/account_page.dart';
 import 'package:cashew_selfhosted/ui/accounts/accounts_page.dart';
 import 'package:cashew_selfhosted/ui/categories/categories_page.dart';
 import 'package:cashew_selfhosted/ui/categories/category_form.dart';
+import 'package:cashew_selfhosted/ui/envelopes/envelope_page.dart';
+import 'package:cashew_selfhosted/ui/envelopes/envelopes.dart';
+import 'package:cashew_selfhosted/ui/envelopes/plan.dart';
 import 'package:cashew_selfhosted/ui/home/home.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
 import 'package:cashew_selfhosted/ui/parts/cards.dart';
@@ -95,11 +96,10 @@ abstract final class UiGo {
       );
   static void envelope(
           BuildContext context, TransactionCategory c, DateTime month) =>
-      _old(EnvelopeDetailsPage(category: c, month: month));
+      _layer(context, EnvelopePage(c.categoryPk, month));
   static void plan(
           BuildContext context, TransactionCategory c, DateTime month) =>
-      enterEnvelopeAmountPopup(
-          navigatorKey.currentContext!, c, month, Ledger.read(context).plan);
+      askPlan(context, c, month);
   static void due(BuildContext context, Transaction t) =>
       transaction(context, t);
   static void pay(BuildContext context, Transaction t) =>
@@ -172,8 +172,7 @@ class UiShellState extends State<UiShell> {
                 const UiHome(),
                 for (final (i, page) in [
                   const UiTransactions(),
-                  Theme(
-                      data: old, child: const EnvelopesPage(backButton: false)),
+                  const UiEnvelopes(),
                   Theme(data: old, child: const MoreActionsPage()),
                 ].indexed)
                   // Built on the first visit, then kept with its scroll place.

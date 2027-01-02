@@ -11,6 +11,17 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
+/// Where a deck let go at [f] comes to rest: a flick passes cards, and a slow
+/// pull needs only a part of the way. [speed] is in pixels a second.
+double deckTarget(double f, double from, double speed) {
+  final moved = f - from, v = speed / 1000;
+  return v.abs() > .35
+      ? (v > 0
+          ? (f + min(1.5, v * .5) - .5).ceilToDouble()
+          : (f + max(-1.5, v * .5) + .5).floorToDouble())
+      : f + (moved.abs() > .2 ? moved.sign * .3 : 0);
+}
+
 /// The home page's scroll view with the deck of account cards in it.
 ///
 /// One number, [_open], drives the whole deck: 0 is folded, 1 is the second
@@ -110,7 +121,7 @@ class _DeckScrollState extends State<DeckScroll>
   }
 
   void _dragEnd(DragEndDetails details) {
-    final speed = details.primaryVelocity ?? 0, v = speed / 1000, f = _f;
+    final speed = details.primaryVelocity ?? 0, f = _f;
     if (f == 0) {
       // The deck is folded and the finger was scrolling: pass the fling on.
       final position = _scroll.position;
@@ -119,13 +130,7 @@ class _DeckScrollState extends State<DeckScroll>
       }
       return;
     }
-    final moved = f - _from;
-    final target = v.abs() > .35
-        ? (v > 0
-            ? (f + min(1.5, v * .5) - .5).ceilToDouble()
-            : (f + max(-1.5, v * .5) + .5).floorToDouble())
-        : f + (moved.abs() > .2 ? moved.sign * .3 : 0);
-    _snap(target, speed / _step);
+    _snap(deckTarget(f, _from, speed), speed / _step);
   }
 
   void _dragCancel() {
@@ -302,16 +307,6 @@ class AccountCard extends StatelessWidget {
   final String balance;
   final double opened, visible;
 
-  static double _width(String text, TextStyle style) {
-    final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: TextDirection.ltr)
-      ..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
-
   @override
   Widget build(BuildContext context) {
     final tone = UiTone.parse(account.colour), t = opened;
@@ -327,14 +322,14 @@ class AccountCard extends StatelessWidget {
         painter: RayPainter(tone, radius: UiShape.accountRadius),
         child: LayoutBuilder(builder: (context, box) {
           final room = box.maxWidth;
-          final sumWidth = _width(balance, sum);
+          final sumWidth = uiTextWidth(balance, sum);
           // A long balance shrinks instead of leaving the card, and a long
           // name gives way to it.
           final big = min(1.0, (room - 48) / sumWidth);
           final small = min(.375, (room - 40) * .6 / sumWidth);
           final nameRoom = mix(
               max(40, room - 52 - sumWidth * small), room - 110, across);
-          final nameWidth = min(_width(account.name, name) + 1, nameRoom);
+          final nameWidth = min(uiTextWidth(account.name, name) + 1, nameRoom);
           Widget faded(Widget child) => visible >= 1
               ? child
               : Opacity(opacity: visible.clamp(0, 1), child: child);

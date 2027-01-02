@@ -2,7 +2,6 @@ import 'package:cashew_selfhosted/database/onlineProjection.dart';
 import 'package:cashew_selfhosted/database/tables.dart';
 import 'package:cashew_selfhosted/struct/databaseGlobal.dart';
 import 'package:cashew_selfhosted/struct/ledgerActions.dart';
-import 'package:cashew_selfhosted/struct/settings.dart';
 import 'package:cashew_selfhosted/ui/accounts/account_form.dart';
 import 'package:cashew_selfhosted/ui/accounts/account_page.dart';
 import 'package:cashew_selfhosted/ui/accounts/accounts_page.dart';

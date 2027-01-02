@@ -294,6 +294,19 @@ class Gauge {
   double get fill =>
       plan > 0 ? left.clamp(0, 1).toDouble() : (income && used > 0 ? 1 : 0);
 
+  Color get ink => over
+      ? UiColors.red
+      : idle
+          ? const Color(0x94000000)
+          : Colors.black;
+
+  /// A barely visible shadow: red below zero, green for more than planned.
+  Color? get glow => over
+      ? const Color(0x47e0262f)
+      : above
+          ? const Color(0x5212874a)
+          : null;
+
   String get percent => plan == 0
       ? '—'
       : over
@@ -333,26 +346,17 @@ class EnvelopeLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final ledger = Ledger.of(context);
     final gauge = Gauge(ledger, category, month);
-    final ink = gauge.over
-        ? UiColors.red
-        : gauge.idle
-            ? const Color(0x94000000)
-            : Colors.black;
     final planned = gauge.plan > 0;
     return ScaleLine(
       color: ledger.toneOf(category).color,
       fill: gauge.fill,
-      shadow: gauge.over
-          ? const Color(0x47e0262f)
-          : gauge.above
-              ? const Color(0x5212874a)
-              : null,
+      shadow: gauge.glow,
       onTap: onTap,
       label: '${category.name}. ${gauge.say(ledger)}',
       leading: CategoryDisc(category, color: Colors.white),
       title: category.name,
       subtitle: gauge.say(ledger),
-      ink: ink,
+      ink: gauge.ink,
       value: planned ? ledger.money(gauge.plan) : 'ui-set-plan'.tr(),
       valueDetail: planned ? gauge.percent : null,
       valueSize: planned ? 24 : 17,

@@ -1598,5 +1598,17 @@
   "ui-delete-sub-about": "Las transacciones se quedarán en «{}», sin subcategoría.",
   "ui-no-categories": "Aquí aún no hay categorías.",
   "ui-saved": "Guardado",
-  "ui-nothing-found": "No se encontró nada."
+  "ui-nothing-found": "No se encontró nada.",
+  "ui-plan-for": "{}, plan para {}",
+  "ui-plan-received": "Ya recibido: {}",
+  "ui-plan-over": "Ya te pasaste por {}",
+  "ui-plan-left": "Quedarán {}",
+  "ui-change-plan": "Cambiar plan",
+  "ui-plan-sum": "Plan {}",
+  "ui-of": "de {}",
+  "ui-left-in-envelopes": "Queda en los sobres",
+  "ui-as-list": "{}: mostrar como lista",
+  "ui-as-deck": "{}: mostrar como mazo",
+  "ui-by-plan": "Según el plan",
+  "ui-in-month": "En el mes"
 }

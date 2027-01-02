@@ -1677,5 +1677,17 @@
   "ui-delete-sub-about": "Transactions will stay in “{}”, without a subcategory.",
   "ui-no-categories": "No categories here yet.",
   "ui-saved": "Saved",
-  "ui-nothing-found": "Nothing found."
+  "ui-nothing-found": "Nothing found.",
+  "ui-plan-for": "{}, plan for {}",
+  "ui-plan-received": "Already received {}",
+  "ui-plan-over": "Already overspent by {}",
+  "ui-plan-left": "{} will be left",
+  "ui-change-plan": "Change plan",
+  "ui-plan-sum": "Plan {}",
+  "ui-of": "of {}",
+  "ui-left-in-envelopes": "Left in envelopes",
+  "ui-as-list": "{}: show as a list",
+  "ui-as-deck": "{}: show as a deck",
+  "ui-by-plan": "By plan",
+  "ui-in-month": "Over the month"
 }

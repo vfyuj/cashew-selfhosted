@@ -46,7 +46,7 @@ Each screen is also checked at a width of 360, with a large system font, with lo
 - [x] Recording a transaction
 - [x] Transactions
 - [x] Accounts and categories
-- [ ] Envelopes
+- [x] Envelopes
 - [ ] Loans, scheduled payments, reports, goals, splitting a bill
 - [ ] Management and sign-in
 - [ ] Wide screens
