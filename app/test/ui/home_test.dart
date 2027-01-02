@@ -3,13 +3,20 @@ import 'package:cashew_selfhosted/ui/home/blocks.dart';
 import 'package:cashew_selfhosted/ui/home/deck.dart';
 import 'package:cashew_selfhosted/ui/home/home.dart';
 import 'package:cashew_selfhosted/ui/home/home_settings.dart';
+import 'package:cashew_selfhosted/ui/goals/goals.dart';
 import 'package:cashew_selfhosted/ui/ledger.dart';
+import 'package:cashew_selfhosted/ui/loans/loan_page.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
+import 'package:cashew_selfhosted/ui/record/record_page.dart';
+import 'package:cashew_selfhosted/ui/scheduled/scheduled.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
+import 'package:cashew_selfhosted/ui/transactions/transactions.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/demo_household.dart';
 import 'support/demo_ledger.dart';
 import 'support/shots.dart';
 
@@ -27,7 +34,8 @@ void main() {
   setUp(() => demoSettings({'username': 'Анна'}));
 
   const all = [
-    'recent', 'envelopes', 'upcoming', 'cashFlow', 'loans', 'netWorth', 'heatMap' //
+    'recent', 'envelopes', 'upcoming', 'cashFlow', 'loans', 'netWorth',
+    'heatMap' //
   ];
 
   group('figures', () {
@@ -48,6 +56,114 @@ void main() {
       expect(ru.money(36.4), '36\u00a0€');
       expect(ru.money(117, currency: 'rsd'), '117,00\u00a0Дин.');
     });
+
+    test('a sum of another currency, in the primary one', () {
+      final ledger = demoLedger();
+      // 11 $ at 1.1 per euro, whatever the direction.
+      expect(ledger.inMainText(-11, 'usd'), '≈\u00a010\u00a0€');
+      expect(ledger.inMainText(11, 'eur'), isNull);
+      expect(ledger.inMainText(0, 'usd'), isNull);
+      expect(ledger.inMainText(11, 'zzz'), isNull, reason: 'it has no rate');
+    });
+
+    test('a converted sum shows nothing below half a US cent', () {
+      for (final (rate, text) in [
+        // One unit of the last digit is worth 1, 3 and 0.9 cents.
+        (1.0, '≈\u00a012,35\u00a0€'),
+        (3.38, '≈\u00a041,7\u00a0€'),
+        (111.0, '≈\u00a01\u00a0370\u00a0€'),
+        // 0.51 and 0.49 cents.
+        (.0000195, '≈\u00a00,0002407\u00a0€'),
+        (.0000205, '≈\u00a00,000253\u00a0€'),
+      ]) {
+        demoSettings({
+          'cachedCurrencyExchange': {'usd': 1.0, 'eur': rate},
+          'currencyDecimals': {'eur': 8},
+        });
+        expect(demoLedger().inMainText(12.345, 'usd'), text, reason: '$rate');
+      }
+      // A choice of fewer digits stays.
+      demoSettings({
+        'currencyDecimals': {'eur': 0}
+      });
+      expect(demoLedger().inMainText(12.345, 'usd'), '≈\u00a011\u00a0€');
+      expect(demoLedger().inMainText(.001, 'usd'), isNull);
+    });
+
+    test('a shared sign gets the code of its currency', () {
+      final demo = demoLedger(), usd = demo.walletsByPk['3']!;
+      expect(demo.money(5, currency: 'usd'), '5\u00a0\$');
+      expect(demo.signOf('cad'), 'CAD', reason: 'dollars are here already');
+      final both = Ledger(
+        now: demoNow,
+        locale: 'ru',
+        wallets: [
+          ...demo.walletsByPk.values,
+          usd.copyWith(walletPk: 'cad', currency: const Value('cad')),
+        ],
+        categories: const [],
+        transactions: const [],
+      );
+      expect(both.money(-5, currency: 'cad'), '−5\u00a0\$\u00a0CAD');
+      expect(both.money(5, currency: 'usd'), '5\u00a0\$\u00a0USD');
+      expect(both.signOf('usd'), 'USD');
+      expect(both.money(5), '5\u00a0€');
+    });
+
+    testWidgets('stands in every list except that of the account',
+        (tester) async {
+      final demo = demoLedger(), lunch = demo.recorded.first;
+      final ledger = Ledger(
+        now: demoNow,
+        locale: 'ru',
+        wallets: demo.walletsByPk.values.toList(),
+        categories: demo.categories,
+        transactions: [lunch.copyWith(walletFk: '3', amount: -11)],
+      );
+      const about = '≈\u00a010\u00a0€';
+      for (final (currency, found) in [
+        (null, findsOneWidget),
+        ('usd', findsNothing)
+      ]) {
+        await showWithLedger(
+            tester,
+            Scaffold(
+              body: Builder(
+                builder: (context) => ListView(
+                    children: dayBoxes(context, ledger.recorded,
+                        onTap: (_) {}, currency: currency)),
+              ),
+            ),
+            ledger: ledger);
+        expect(find.text(about), found);
+        expect(find.text('−11\u00a0\$'), findsWidgets);
+      }
+    });
+
+    for (final (name, scale) in [('узкий', 1.0), ('крупный', 1.6)]) {
+      testWidgets('fits wherever it stands: $name', (tester) async {
+        // The dollar account is the main one, so nearly every sum has it.
+        demoSettings({
+          'username': 'Анна',
+          'selectedWalletPk': '3',
+          'homeBlocks': ['recent', 'upcoming'],
+        });
+        for (final (i, page) in <Widget>[
+          const Scaffold(body: UiHome()),
+          const Scaffold(body: UiTransactions()),
+          const ScheduledPage(),
+          const LoanPage('l0'),
+          const GoalPage('g0'),
+          RecordPage.edit(demoLedger().recorded.first),
+        ].indexed) {
+          await showWithLedger(tester, page,
+              size: scale == 1 ? narrow : phone, textScale: scale);
+          expect(tester.takeException(), isNull);
+          expect(find.textContaining('≈'), findsWidgets);
+          await shoot(tester, 'В долларах $i $name');
+        }
+      });
+    }
 
     test('balances, totals and loans of the household', () {
       final ledger = demoLedger();
@@ -117,7 +233,14 @@ void main() {
     demoSettings({'username': 'Анна', 'homeBlocks': all});
     await showWithLedger(tester, shell(const UiHome()),
         size: const Size(390, 2500));
-    for (final text in ['Конверты', 'Предстоит', 'Денежный поток', 'Твои долги', 'Всего денег', 'Карта трат']) {
+    for (final text in [
+      'Конверты',
+      'Предстоит',
+      'Денежный поток',
+      'Твои долги',
+      'Всего денег',
+      'Карта трат'
+    ]) {
       expect(find.text(text), findsWidgets, reason: text);
     }
     await shoot(tester, 'Все блоки');

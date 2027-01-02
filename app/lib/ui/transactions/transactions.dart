@@ -397,6 +397,7 @@ List<Widget> dayBoxes(
                   detail?.call(t) ?? ledger.walletsByPk[t.walletFk]?.name ?? '',
               selected: selected.contains(t.transactionPk),
               fresh: freshTransactions.value.contains(t.transactionPk),
+              inMain: currency == null,
               onTap: () => onTap(t),
               onLongPress: onLongPress == null ? null : () => onLongPress(t),
             ),
@@ -425,7 +426,10 @@ List<Widget> skippedBox(BuildContext context, List<Transaction> skipped) {
         UiRow(
           leading: TransactionDisc(t),
           title: ledger.titleOf(t),
-          subtitle: '${ledger.dayOf(t.dateCreated)}, ${ledger.moneyOf(t)}',
+          subtitle: [
+            '${ledger.dayOf(t.dateCreated)}, ${ledger.moneyOf(t)}',
+            ledger.inMainText(t.amount, ledger.currencyOf(t.walletFk)) ?? ''
+          ].join(' ').trim(),
           trailing: UiChip('ui-return'.tr(),
               onTap: () => uiCommit(context, () => returnSkipped(t),
                   done: 'ui-returned'.tr())),

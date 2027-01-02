@@ -144,6 +144,12 @@ double getCurrencyExchangeRate(
   return 1;
 }
 
+/// Whether a sum in this currency can be converted at all. Without a rate the
+/// functions above count one for one.
+bool hasExchangeRate(String currency) =>
+    currency == 'usd' ||
+    appStateSettings["cachedCurrencyExchange"]?[currency] != null;
+
 double envelopeAmountToPrimaryCurrency(
     AllWallets allWallets, CategoryEnvelope envelope) {
   return envelope.amount *

@@ -507,7 +507,7 @@ class _AmountFormState extends State<_AmountForm> {
             locale: ledger.locale, decimalDigits: 4)
         .format(value)
         .replaceFirst(RegExp(r'[.,]?0+$'), '');
-    return '1$nbsp${Ledger.symbolOf(one)} = $number$nbsp${Ledger.symbolOf(many)}';
+    return '1$nbsp${ledger.signOf(one)} = $number$nbsp${ledger.signOf(many)}';
   }
 
   @override
@@ -524,7 +524,7 @@ class _AmountFormState extends State<_AmountForm> {
             children: [
               for (final target in [false, true])
                 UiChip(
-                  Ledger.symbolOf(ledger
+                  ledger.signOf(ledger
                       .currencyOf(target ? draft.toWalletPk! : draft.walletPk)),
                   selected: draft.typedInTarget == target,
                   onTap: () =>

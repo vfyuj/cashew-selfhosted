@@ -9,7 +9,6 @@ import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/ui/parts/rows.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
-import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -69,8 +68,8 @@ class LogPage extends StatefulWidget {
 
 class _LogPageState extends State<LogPage> {
   late final _removedAt = widget.removedAt ??
-      database.select(database.deletedTransactions).watch().map((rows) =>
-          {for (final row in rows) row.transactionPk: row.deletedAt});
+      database.select(database.deletedTransactions).watch().map(
+          (rows) => {for (final row in rows) row.transactionPk: row.deletedAt});
 
   Future<void> _return(LogLine line) async {
     final ledger = Ledger.read(context);
@@ -97,8 +96,8 @@ class _LogPageState extends State<LogPage> {
         stream: _removedAt,
         builder: (context, snapshot) {
           final ledger = Ledger.of(context);
-          final lines = logLines(ledger, snapshot.data ?? const {},
-              deletedTransaction);
+          final lines =
+              logLines(ledger, snapshot.data ?? const {}, deletedTransaction);
           return UiLayer(
             title: 'ui-log'.tr(),
             child: lines.isEmpty
@@ -119,8 +118,7 @@ class _LogPageState extends State<LogPage> {
                           DateFormat.Hm(ledger.locale).format(line.time),
                         ].join(', '),
                         trailing: line.deleted.isEmpty
-                            ? Text(ledger.moneyOf(line.transaction),
-                                style: UiText.bodyBold)
+                            ? TransactionSum(line.transaction)
                             : UiChip('ui-return'.tr(),
                                 onTap: () => _return(line)),
                         onTap: line.deleted.isEmpty

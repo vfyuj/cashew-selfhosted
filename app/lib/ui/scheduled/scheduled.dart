@@ -143,7 +143,10 @@ class _ScheduledPageState extends State<ScheduledPage> {
               key: ValueKey(t.transactionPk),
               leading: TransactionDisc(t),
               title: ledger.titleOf(t),
-              subtitle: '${ledger.dayOf(t.dateCreated)}, ${ledger.moneyOf(t)}',
+              subtitle: [
+                '${ledger.dayOf(t.dateCreated)}, ${ledger.moneyOf(t)}',
+                ledger.inMainText(t.amount, ledger.currencyOf(t.walletFk)) ?? ''
+              ].join(' ').trim(),
               trailing: UiChip('ui-return'.tr(),
                   onTap: () => uiCommit(context, () => returnSkipped(t),
                       done: 'ui-returned'.tr())),

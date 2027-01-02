@@ -342,7 +342,7 @@ class _FilterFormState extends State<FilterForm> {
                   ),
                 ]),
                 _title(
-                    '${'ui-amount'.tr()}, ${Ledger.symbolOf(ledger.mainCurrency)}'),
+                    '${'ui-amount'.tr()}, ${ledger.signOf(ledger.mainCurrency)}'),
                 Row(children: [
                   for (final (i, (hint, text)) in [
                     ('ui-from-sum'.tr(), _min),

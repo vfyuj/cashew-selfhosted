@@ -8,6 +8,7 @@ import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/parts/form.dart';
 import 'package:cashew_selfhosted/ui/parts/menu.dart';
 import 'package:cashew_selfhosted/ui/parts/notice.dart';
+import 'package:cashew_selfhosted/ui/parts/rows.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/record/record_page.dart'
     show CardHead, deleteTransaction;
@@ -92,6 +93,7 @@ class LoanPage extends StatelessWidget {
                               bold: true, height: 1.1, tracking: -.045)),
                     ),
                   ),
+                  if (!line.closed) InMain(line.left, line.currency),
                   ScaleText(
                     '${(line.lent ? 'ui-came-back' : 'ui-paid-back').tr()} '
                     '${money(line.back)}',
@@ -118,7 +120,7 @@ class LoanPage extends StatelessWidget {
                     ? (line.lent ? 'ui-lent' : 'ui-borrowed').tr()
                     : ledger.loanWord(t),
                 subtitle: ledger.dayOf(t.dateCreated),
-                trailing: Text(ledger.moneyOf(t), style: UiText.bodyBold),
+                trailing: TransactionSum(t),
                 onTap: () => UiGo.transaction(context, t, fromLoan: true),
               ),
           ]),

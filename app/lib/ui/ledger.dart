@@ -165,10 +165,45 @@ class Ledger {
   static String symbolOf(String currency) =>
       (currenciesJSON[currency]?['Symbol'] as String?) ?? currency.toUpperCase();
 
+  late final Set<String> _currencies = {
+    for (final w in walletsByPk.values) w.currency ?? 'usd'
+  };
+
+  /// Two dozen currencies are written "$". Here another account has the same
+  /// sign in another currency, so the sign alone is not enough.
+  bool _sharesSign(String currency) => _currencies
+      .any((c) => c != currency && symbolOf(c) == symbolOf(currency));
+
+  /// A currency on its own: its sign, or its code when the sign is shared.
+  String signOf(String currency) =>
+      _sharesSign(currency) ? currency.toUpperCase() : symbolOf(currency);
+
+  /// `≈ 920 €`: a sum of another currency in the primary one, at today's rate
+  /// like every total. Null when there is nothing to add.
+  String? inMainText(double amount, String currency) {
+    if (currency == mainCurrency ||
+        !hasExchangeRate(currency) ||
+        !hasExchangeRate(mainCurrency)) return null;
+    final digits = _roughDigits(mainCurrency);
+    final sum = double.parse(convert(amount.abs(), currency, mainCurrency)
+        .toStringAsFixed(digits));
+    return sum == 0 ? null : '≈$nbsp${money(sum, digits: digits)}';
+  }
+
+  /// A converted sum is only about right, so its last digit is never worth less
+  /// than half a US cent, whatever the currency shows elsewhere.
+  int _roughDigits(String currency) {
+    final halfCent = convert(.005, 'usd', currency);
+    return min(digitsOf(currency), max(0, (-log(halfCent) / ln10).floor()));
+  }
+
   /// `1 863 €`, `−36,40 €`. Digits after the point appear only when needed,
-  /// unless the person asked for them always.
-  String money(double amount, {String? currency, bool plus = false}) {
-    final code = currency ?? mainCurrency, digits = digitsOf(code);
+  /// unless the person asked for them always. A shared sign gets the code of
+  /// the currency: `5 $ CAD`.
+  String money(double amount,
+      {String? currency, bool plus = false, int? digits}) {
+    final code = currency ?? mainCurrency;
+    digits ??= digitsOf(code);
     final value = double.parse(amount.toStringAsFixed(digits));
     final shown =
         value % 1 != 0 || appStateSettings['alwaysShowDecimals'] == true
@@ -184,7 +219,8 @@ class Ledger {
       text = '$symbol$nbsp${text.substring(symbol.length).trimLeft()}';
     }
     return '${value < 0 ? '−' : plus && value > 0 ? '+' : ''}'
-        '${text.replaceAll(RegExp('[ \u202f]'), nbsp)}';
+        '${text.replaceAll(RegExp('[ \u202f]'), nbsp)}'
+        '${_sharesSign(code) ? '$nbsp${code.toUpperCase()}' : ''}';
   }
 
   String moneyOf(Transaction t, {bool plus = true}) =>

@@ -171,7 +171,7 @@ class _CsvPageState extends State<CsvPage> {
         'ui-csv-new-categories'.tr(args: [fresh.categories.join(', ')]),
       if (fresh.accounts.isNotEmpty)
         'ui-csv-new-accounts'.tr(args: [
-          Ledger.symbolOf(ledger.mainCurrency),
+          ledger.signOf(ledger.mainCurrency),
           fresh.accounts.join(', ')
         ]),
     ];

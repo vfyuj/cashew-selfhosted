@@ -208,7 +208,7 @@ class _AccountFormState extends State<AccountForm> {
             UiRow(
               title: 'ui-currency'.tr(),
               trailing: Text(
-                  '${currencyName(_currency)}, ${Ledger.symbolOf(_currency)}',
+                  '${currencyName(_currency)}, ${ledger.signOf(_currency)}',
                   style: UiText.style(15, color: UiColors.muted)),
               onTap: _pickCurrency,
             ),

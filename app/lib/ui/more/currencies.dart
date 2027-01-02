@@ -50,7 +50,7 @@ class _CurrenciesPageState extends State<CurrenciesPage> {
   Future<void> _ownRate(String code) async {
     final ledger = Ledger.read(context), main = ledger.mainCurrency;
     final text = await askText(context,
-        title: 'ui-for-one'.tr(args: [Ledger.symbolOf(main)]),
+        title: 'ui-for-one'.tr(args: [ledger.signOf(main)]),
         hint: rateText(ledger, ledger.convert(1, main, code)),
         action: 'ui-save'.tr(),
         exact: true,
@@ -101,7 +101,7 @@ class _CurrenciesPageState extends State<CurrenciesPage> {
         ]),
         if (others.isNotEmpty)
           UiBox(
-            title: 'ui-for-one'.tr(args: [Ledger.symbolOf(main)]),
+            title: 'ui-for-one'.tr(args: [ledger.signOf(main)]),
             trailing: at == null ? null : ledger.dayOf(at),
             children: [
               for (final code in others)

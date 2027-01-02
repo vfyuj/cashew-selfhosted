@@ -6,6 +6,54 @@ import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 
+/// What a transaction moved and, when its account is in another currency, about
+/// how much that is in the primary one.
+class TransactionSum extends StatelessWidget {
+  const TransactionSum(this.transaction,
+      {super.key, this.signed = true, this.inMain = true});
+
+  final Transaction transaction;
+  final bool signed;
+
+  /// Off where everything stands in the currency of one account.
+  final bool inMain;
+
+  @override
+  Widget build(BuildContext context) {
+    final ledger = Ledger.of(context), t = transaction;
+    final currency = ledger.currencyOf(t.walletFk);
+    final sum = Text(
+        ledger.money(signed ? t.amount : t.amount.abs(),
+            currency: currency, plus: signed),
+        style: UiText.bodyBold);
+    final about = inMain ? ledger.inMainText(t.amount, currency) : null;
+    return about == null
+        ? sum
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [sum, Text(about, style: UiText.small)],
+          );
+  }
+}
+
+/// The same sum in the primary currency, under a large figure on a card.
+class InMain extends StatelessWidget {
+  const InMain(this.amount, this.currency, {super.key});
+
+  final double amount;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final about = Ledger.of(context).inMainText(amount, currency);
+    return about == null
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(bottom: 8), child: UiCaption(about));
+  }
+}
+
 /// The picture of what a transaction was for.
 class TransactionDisc extends StatelessWidget {
   const TransactionDisc(this.transaction, {super.key, this.size = 46});
@@ -51,6 +99,7 @@ class TransactionRow extends StatelessWidget {
     this.onLongPress,
     this.selected = false,
     this.fresh = false,
+    this.inMain = true,
   });
 
   final Transaction transaction;
@@ -62,6 +111,9 @@ class TransactionRow extends StatelessWidget {
 
   /// Just saved: the row glows for a moment.
   final bool fresh;
+
+  /// See [TransactionSum.inMain].
+  final bool inMain;
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +162,7 @@ class TransactionRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Text(ledger.moneyOf(t), style: UiText.bodyBold),
+        TransactionSum(t, inMain: inMain),
       ]),
     );
     if (fresh && !MediaQuery.disableAnimationsOf(context)) {
@@ -164,12 +216,7 @@ class DueRow extends StatelessWidget {
     final ledger = Ledger.of(context), t = transaction;
     final day = ledger.dayOf(t.dateCreated);
     final isTransfer = ledger.pairOf(t) != null;
-    final sum = Text(
-        isTransfer
-            ? ledger.money(t.amount.abs(),
-                currency: ledger.currencyOf(t.walletFk))
-            : ledger.moneyOf(t),
-        style: UiText.bodyBold);
+    final sum = TransactionSum(t, signed: !isTransfer);
     final button = onPay == null
         ? null
         : UiChip(

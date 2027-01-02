@@ -18,7 +18,7 @@ class AmountDisplay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ledger = Ledger.of(context);
-    final symbol = Ledger.symbolOf(currency);
+    final symbol = ledger.signOf(currency);
     final text = input.text;
     final shown = input.isExpression
         ? text
@@ -108,7 +108,7 @@ Future<(double, String)?> askAmount(
                 runSpacing: 6,
                 children: [
                   for (final c in currencies)
-                    UiChip(Ledger.symbolOf(c),
+                    UiChip(ledger.signOf(c),
                         selected: c == chosen,
                         onTap: () => setState(() {
                               final value = input.value(decimals: decimals());

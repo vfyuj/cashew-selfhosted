@@ -720,7 +720,9 @@ class _RecordPageState extends State<RecordPage> {
       under: transfer && amount > 0
           ? OtherSum(draft,
               color: Colors.white, onTap: () => _amount(other: true))
-          : null,
+          : transfer
+              ? null
+              : InMain(amount, draft.typedCurrency(ledger)),
       tags: _tags(ledger),
     );
   }

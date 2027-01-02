@@ -161,6 +161,7 @@ class GoalPage extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: BigSum(money(line.done), size: 62),
                   ),
+                  InMain(line.done, line.currency),
                   ScaleText(
                     line.reached ? '' : '${'ui-left'.tr()} ${money(line.left)}',
                     'ui-of'.tr(args: [money(line.total)]),

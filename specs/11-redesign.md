@@ -8,7 +8,7 @@ The interface is rebuilt in `app/lib/ui/` and the old one is removed. The househ
 2. **Three layers.** A black base, a light page with rounded bottom corners, and sheets that come up over the base. Four destinations at the bottom: Home, Transactions, Envelopes, More.
 3. **One light theme.** No dark theme, accent colours, Material You, font, contrast or keypad layout settings. The palette is black, white, lilac, mint and peach; red marks overspending, destructive results and errors. Values live in `app/lib/ui/theme.dart`. Accounts are the exception: see [account colours](#account-colours).
 4. **Accounts first.** Home opens with a deck of account cards. The other blocks are switched on and ordered per person, separately for phones and wide screens.
-5. **The primary account is the first one.** It is chosen explicitly and its currency is used for every total. Opening an account in another currency converts nothing. Releasing it returns it to its earlier place.
+5. **The primary account is the first one.** It is chosen explicitly and its currency is used for every total. Opening an account in another currency converts nothing. Releasing it returns it to its earlier place. Sums in other currencies carry a small caption in the primary one, except on the page of an account, which stays in its own currency.
 6. **A title is the note.** Notes merge into the title as `title — note`, without truncation. Attachments become records of their own instead of links inside text.
 7. **Budgets are removed.** Goals stay and follow the look of loans. Envelopes remain the only monthly plan.
 8. **Accounts can be archived**, for the whole household, like categories.
