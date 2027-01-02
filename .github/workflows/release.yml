@@ -1,8 +1,8 @@
 name: Release
 
-# Deliberately tag-driven, not push-driven: `ci.yml` and `build-apk.yml` already
-# cover every push, and publishing a container image and a signed APK is a
-# decision, not a side effect of merging. Cut one with:
+# Deliberately tag-driven, not push-driven: `ci.yml` already covers every push,
+# and publishing a container image is a decision, not a side effect of merging.
+# Cut one with:
 #
 #   git tag v1.0.0-beta.22 && git push origin v1.0.0-beta.22
 #
@@ -45,100 +45,6 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-
-  apk:
-    name: Signed release APK
-    needs: verify-version
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      # AGP 8 requires JDK 17. The runner's default has moved before; pinning it
-      # keeps a release build from silently depending on the image's default.
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.44.0"
-          channel: "stable"
-          cache: true
-
-      # A missing secret must stop the release. app/android/app/build.gradle
-      # falls back to the Android *debug* key when key.properties is absent, so
-      # without this check a misconfigured repo would publish a debug-signed
-      # APK that looks fine and can never be upgraded by a properly signed one.
-      - name: Require signing secrets
-        env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: |
-          missing=""
-          [ -n "$KEYSTORE" ]       || missing="$missing ANDROID_KEYSTORE_BASE64"
-          [ -n "$STORE_PASSWORD" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD"
-          [ -n "$KEY_PASSWORD" ]   || missing="$missing ANDROID_KEY_PASSWORD"
-          [ -n "$KEY_ALIAS" ]      || missing="$missing ANDROID_KEY_ALIAS"
-          if [ -n "$missing" ]; then
-            echo "::error::Missing repository secret(s):$missing — see specs/09-releases.md"
-            exit 1
-          fi
-
-      - name: Write keystore and key.properties
-        env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: |
-          set -euo pipefail
-          echo "$KEYSTORE" | base64 --decode > app/android/app/keystore.jks
-          # storeFile is resolved relative to app/android/app by build.gradle's
-          # `file(...)`. Both files are gitignored; they exist only on the runner.
-          cat > app/android/key.properties <<EOF
-          storeFile=keystore.jks
-          storePassword=$STORE_PASSWORD
-          keyAlias=$KEY_ALIAS
-          keyPassword=$KEY_PASSWORD
-          EOF
-
-      - run: flutter pub get
-        working-directory: app
-
-      - run: flutter build apk --release
-        working-directory: app
-
-      # Proves the signing config was actually picked up. A debug-signed APK
-      # reports CN=Android Debug here, which is the exact failure this release
-      # process exists to prevent, so treat it as fatal rather than cosmetic.
-      - name: Verify the APK is not debug-signed
-        run: |
-          set -euo pipefail
-          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          certs=$("$apksigner" verify --print-certs app/build/app/outputs/flutter-apk/app-release.apk)
-          echo "$certs"
-          if echo "$certs" | grep -q "CN=Android Debug"; then
-            echo "::error::APK is signed with the Android debug key — signing config was not applied."
-            exit 1
-          fi
-
-      - name: Name the APK after the version
-        run: |
-          mv app/build/app/outputs/flutter-apk/app-release.apk \
-             "cashew-selfhosted-${{ needs.verify-version.outputs.version }}.apk"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-apk
-          path: cashew-selfhosted-*.apk
-          retention-days: 7
-
-      - name: Remove signing material
-        if: always()
-        run: rm -f app/android/key.properties app/android/app/keystore.jks
 
   # Both architectures are published so the image runs wherever the server is,
   # without anything being compiled there (flutter build web wants 3-4 GB of
@@ -232,15 +138,11 @@ jobs:
 
   publish:
     name: GitHub Release
-    needs: [verify-version, apk, merge]
+    needs: [verify-version, merge]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-apk
       - uses: softprops/action-gh-release@v2
         with:
-          files: cashew-selfhosted-*.apk
           generate_release_notes: true
           # Every 1.0.0-beta.N is a pre-release by definition; only the eventual
           # 1.0.0 is not. See specs/07-versioning.md.
@@ -268,6 +170,6 @@ jobs:
 
             Upgrading an existing folder: `docker compose pull && docker compose up -d`.
 
-            The APK below is sideloadable and signed with this project's release
-            key. Full install notes are in `README.md`; `DEPLOYMENT.md` is the
-            server runbook (DNS, reverse proxy, redeploys).
+            Open the server's address and install the page as an app: there is no
+            separate Android or iOS build. `DEPLOYMENT.md` is the server runbook
+            (DNS, reverse proxy, redeploys).

@@ -117,8 +117,8 @@ Stage docs carry the authoritative checkboxes; this is the map.
 | Accounts, first-run setup wizard, admin provisioning | shipped | `specs/05-*` |
 | Online ledger and personal profiles | implemented, production migration pending | [online ledger](specs/01-online-ledger.md), [personal views](specs/06-shared-household-data.md) |
 | Stage 4 shared household data — datasets, per-user views | shipped; personal budgets withdrawn in 1.2.0 | `specs/06-*` |
-| Releases — signed APK, multi-arch GHCR image, tag workflow | working | `specs/09-*` |
-| Redesign 3.0.0 — own interface, format v49, no budgets | built; rehearsal on real data, acceptance and release pending | `specs/11-*`, `docs/app/screens.md` |
+| Releases — multi-arch GHCR image, tag workflow, no APK since 3.0.0 | working | `specs/09-*` |
+| Redesign 3.0.0 — own interface, format v49, no budgets | released; the owner's rehearsal and acceptance pending | `specs/11-*`, `docs/app/screens.md` |
 | Envelopes (monthly plan per category) | shipped | `backlog/BL-001`, `docs/app/envelopes.md` |
 | First connection | Authenticated setup replaces the older onboarding flow | [accounts](specs/05-accounts-and-admin.md) |
 | Fork-owned translations + in-app editor | shipped | `backlog/BL-007` |

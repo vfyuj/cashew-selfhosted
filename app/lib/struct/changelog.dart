@@ -14,6 +14,20 @@ const upstreamBaseVersion = '5.4.3';
 /// change worth interrupting someone for gets a section: a version without one
 /// shows nothing on start. See specs/07-versioning.md.
 const _source = """
+    < 3.0.0
+    ## changelog-3-0-0-look-title
+    changelog-3-0-0-look-body
+    ## changelog-3-0-0-budgets-title
+    changelog-3-0-0-budgets-body
+    ## changelog-3-0-0-form-title
+    changelog-3-0-0-form-body
+    ## changelog-3-0-0-archive-title
+    changelog-3-0-0-archive-body
+    ## changelog-3-0-0-notes-title
+    changelog-3-0-0-notes-body
+    ## changelog-3-0-0-android-title
+    changelog-3-0-0-android-body
+
     < 2.4.0
     ## changelog-2-4-0-archive-title
     changelog-2-4-0-archive-body

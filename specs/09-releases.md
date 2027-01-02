@@ -1,12 +1,12 @@
 # Releases
 
-**Status:** implemented 2026-08-11, and exercised since — every release from `v1.0.0-beta.21` through `v1.4.1` has shipped through it. The four signing secrets are configured, releases carry a signed APK (~86 MB), and the GHCR package is public: an unauthenticated manifest fetch for `ghcr.io/vfyuj/cashew-selfhosted:1.4.1` returns 200.
+**Status:** every release since `v1.0.0-beta.21` has shipped through this workflow. Since 3.0.0 a release is a container image only: the app is installed from the browser, and no APK is built ([decision 12](11-redesign.md#decisions)). The sections on signing and the Android toolchain below describe releases up to 2.4.0. They stay for the case that an Android build returns. The GHCR package is public.
 
 Not every version becomes a tag. `1.0.2`, `1.1.1` and `1.4.0` were all developed and left untagged, and the next release simply carried their changelog sections alongside its own — which is what the changelog's "every section newer than the version you last launched" rule already does, so nothing special is needed.
 
 ## Shipping the online build
 
-Keep the Web client, API and Android release compatible. The [image](../Dockerfile) also builds `migrate_ledger` and `ledger_backup`. The [CI workflow](../.github/workflows/ci.yml) resolves server dependencies before Flutter tests because the integration suite starts a disposable Dart server.
+Keep the Web client and API compatible. The [image](../Dockerfile) also builds `migrate_ledger` and `ledger_backup`. The [CI workflow](../.github/workflows/ci.yml) resolves server dependencies before Flutter tests because the integration suite starts a disposable Dart server.
 
 An upgrade from the earlier client requires [export and reconciliation before cutover](../docs/server/ledger.md#moving-an-existing-household). Include the warning in the release notes. Once a dataset has a ledger, older clients cannot publish to its legacy feed. The operational checks in [the recovery spec](10-backups-and-recovery.md#acceptance) remain separate from the historical release workflow checks below.
 
@@ -22,10 +22,9 @@ A git tag `v<version>`, matching `version:` in `app/pubspec.yaml` with the `+bui
 
 | Artifact | Where |
 |---|---|
-| `cashew-selfhosted-<version>.apk`, signed with the release key | GitHub Release asset |
 | `ghcr.io/vfyuj/cashew-selfhosted:<version>` and `:latest`, linux/amd64 + linux/arm64 | GHCR |
 
-Nothing else publishes. Pushes to `main` still only run `ci.yml` and `build-apk.yml`, which is deliberate: publishing is a decision, not a side effect of merging.
+Nothing else publishes. Pushes to `main` only run `ci.yml`, which is deliberate: publishing is a decision, not a side effect of merging.
 
 ```bash
 git tag v1.0.0-beta.22 && git push origin v1.0.0-beta.22
