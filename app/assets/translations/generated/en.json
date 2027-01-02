@@ -35,6 +35,7 @@
   "language": "Language",
   "verify-identity": "Please verify your identity.",
   "custom-color": "Custom Color",
+  "enter-color-code": "Enter Color Code",
   "default-category-dining": "Dining",
   "default-category-groceries": "Groceries",
   "default-category-shopping": "Shopping",

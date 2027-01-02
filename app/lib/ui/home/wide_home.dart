@@ -74,7 +74,7 @@ class _SmallCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = UiTone.parse(account.colour);
+    final tone = Ledger.of(context).accountTone(account);
     return UiPress(
       radius: UiShape.accountRadius,
       onTap: () => UiGo.account(context, account),

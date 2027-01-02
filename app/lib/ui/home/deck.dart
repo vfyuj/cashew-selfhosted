@@ -308,7 +308,7 @@ class AccountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = UiTone.parse(account.colour), t = opened;
+    final tone = Ledger.of(context).accountTone(account), t = opened;
     double mix(double from, double to, [double? k]) =>
         lerpDouble(from, to, k ?? t)!;
     final name = UiText.style(16, color: tone.ink, height: 1);

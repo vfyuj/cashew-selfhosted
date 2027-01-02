@@ -66,6 +66,44 @@ void main() {
     expect(UiTone.parse('nonsense').color, UiColors.lilac);
   });
 
+  testWidgets('a colour can be typed as a code', (tester) async {
+    Color? picked;
+    await showUi(
+      tester,
+      Builder(
+        builder: (context) => UiAction('open', onTap: () async {
+          picked = await pickCustomColor(context,
+              initial: UiColors.lilac, name: 'Food', icon: const SizedBox());
+        }),
+      ),
+    );
+    Future<Color?> type(String text, String shown) async {
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text('ECDCF5'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pumpAndSettle();
+      expect(find.text(shown), findsOneWidget);
+      await tester.ensureVisible(find.byType(UiAction).last);
+      await tester.tap(find.byType(UiAction).last);
+      await tester.pumpAndSettle();
+      return picked;
+    }
+
+    expect(await type('#a9d3ca', 'A9D3CA'), const Color(0xffa9d3ca));
+    expect(await type('0xFFfddfb3', 'FDDFB3'), const Color(0xfffddfb3));
+    // A dark code is kept exactly; only its look is softened.
+    expect(await type('000080', '000080'), const Color(0xff000080));
+    // An unfinished code changes nothing.
+    expect(await type('12z', '12'), UiColors.lilac);
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Slider), const Offset(60, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('ECDCF5'), findsNothing);
+  });
+
   test('only the last emoji is taken from the keyboard', () {
     expect(lastEmoji('abc'), null);
     expect(lastEmoji('a🍕b👩‍🚀c'), '👩‍🚀');

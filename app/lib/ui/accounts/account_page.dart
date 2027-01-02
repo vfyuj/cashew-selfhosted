@@ -165,7 +165,7 @@ class _CardHeader extends SliverPersistentHeaderDelegate {
     final c = shrunk / (height - low);
     double mix(double a, double b) => lerpDouble(a, b, c)!;
     double gone(double speed) => (1 - c * speed).clamp(0.0, 1.0);
-    final tone = UiTone.parse(account.colour);
+    final tone = Ledger.of(context).accountTone(account);
     return ColoredBox(
       color: UiColors.page,
       child: Padding(
@@ -173,7 +173,7 @@ class _CardHeader extends SliverPersistentHeaderDelegate {
         // The card keeps the shape of a bank card, so its type keeps its size.
         child: MediaQuery.withNoTextScaling(
           child: CustomPaint(
-            painter: RayPainter(tone, strength: .55 * gone(1.4)),
+            painter: RayPainter(tone, strength: gone(1.4)),
             child: LayoutBuilder(builder: (context, box) {
               final sum = UiText.style(62,
                   bold: true, height: 1.1, tracking: -.04, color: tone.ink);
@@ -237,7 +237,7 @@ class _CardHeader extends SliverPersistentHeaderDelegate {
   }
 
   Widget _star(BuildContext context) {
-    final ink = UiTone.parse(account.colour).ink;
+    final ink = Ledger.of(context).accountTone(account).ink;
     final pinned = appStateSettings['mainWalletPlace'] != null;
     final icon = SizedBox.square(
       dimension: 48,

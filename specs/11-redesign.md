@@ -6,7 +6,7 @@ The interface is rebuilt in `app/lib/ui/` and the old one is removed. The househ
 
 1. **Minimal first.** Every screen shows one main action. Rare actions sit at the top, explanations only where an action has consequences.
 2. **Three layers.** A black base, a light page with rounded bottom corners, and sheets that come up over the base. Four destinations at the bottom: Home, Transactions, Envelopes, More.
-3. **One light theme.** No dark theme, accent colours, Material You, font, contrast or keypad layout settings. The palette is black, white, lilac, mint and peach; red marks overspending, destructive results and errors. Values live in `app/lib/ui/theme.dart`.
+3. **One light theme.** No dark theme, accent colours, Material You, font, contrast or keypad layout settings. The palette is black, white, lilac, mint and peach; red marks overspending, destructive results and errors. Values live in `app/lib/ui/theme.dart`. Accounts are the exception: see [account colours](#account-colours).
 4. **Accounts first.** Home opens with a deck of account cards. The other blocks are switched on and ordered per person, separately for phones and wide screens.
 5. **The primary account is the first one.** It is chosen explicitly and its currency is used for every total. Opening an account in another currency converts nothing. Releasing it returns it to its earlier place.
 6. **A title is the note.** Notes merge into the title as `title — note`, without truncation. Attachments become records of their own instead of links inside text.
@@ -17,6 +17,30 @@ The interface is rebuilt in `app/lib/ui/` and the old one is removed. The househ
 11. **Decimal places belong to a currency** and to a person. The default follows the exchange rate.
 12. **Web app only.** Releases no longer include an APK. Functions that work only on Android stay in the code but are not offered where they do nothing.
 13. **A failed save never closes a form.** The form waits, and the app finds out whether the command was recorded before repeating it.
+
+## Account colours
+
+- **The main account is always black.** Its own colour stays in the upper ray, and the lower one is almost white. Any other account is drawn in its colour.
+- **The ready-made account colours follow banks**, so that a card can look like the one in the wallet. Brand colours of large European and American banks were collected and close shades merged into fourteen. These are shown as they are, not softened. The codes came mostly from third-party lists, so they are approximate on purpose.
+- **Categories and goals offer the fourteen colours of the original Cashew.** Their cards show them softened, because black text and pictures lie on top. Loans have no colour to choose: it shows the direction.
+- **The colours scroll sideways**, and the custom colour is the last one on the right.
+
+| Colour | Banks it stands for |
+|---|---|
+| Black | Revolut |
+| Red | Santander, HSBC, Bank of America, Wells Fargo, UniCredit |
+| Coral | Monzo |
+| Orange | ING |
+| Yellow | Raiffeisen |
+| Lime | Wise |
+| Green | OTP, TD Bank |
+| Dark green | Lloyds, BNP Paribas |
+| Teal | N26, Starling |
+| Sky blue | Barclays |
+| Blue | Chase, Erste |
+| Navy | Bank of America, Deutsche Bank, BBVA, Capital One |
+| Purple | NatWest |
+| Pink | Klarna |
 
 ## Rules this replaces
 

@@ -33,7 +33,7 @@ class _GoalFormState extends State<GoalForm> {
   late UiIconChoice _icon =
       (asset: _old?.iconName ?? 'target.png', emoji: _old?.emojiIconName);
   late Color _color =
-      _old == null ? UiColors.mint : UiTone.parse(_old!.colour).color;
+      _old == null ? UiColors.goal : uiColor(_old!.colour);
   late double _total = _old?.amount.abs() ?? 0;
   late bool _income = _old?.income ?? true;
   late DateTime? _end = _old?.endDate;
@@ -93,7 +93,7 @@ class _GoalFormState extends State<GoalForm> {
         currency,
         for (final w in ledger.accounts) ledger.currencyOf(w.walletPk)
       }.toList(),
-      color: _color,
+      color: UiTone.of(_color).color,
     );
     if (answer == null || !mounted) return;
     _edit(() {

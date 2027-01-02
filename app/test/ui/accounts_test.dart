@@ -14,6 +14,7 @@ import 'package:cashew_selfhosted/ui/accounts/main_account.dart';
 import 'package:cashew_selfhosted/ui/categories/categories_page.dart';
 import 'package:cashew_selfhosted/ui/categories/category_form.dart';
 import 'package:cashew_selfhosted/ui/parts/calculator.dart';
+import 'package:cashew_selfhosted/ui/parts/cards.dart';
 import 'package:cashew_selfhosted/ui/parts/controls.dart';
 import 'package:cashew_selfhosted/ui/record/record_page.dart';
 import 'package:drift/drift.dart' show ApplyInterceptor, Value;
@@ -137,6 +138,18 @@ void main() {
   testWidgets('categories and the form of one', (tester) async {
     await showWithLedger(tester, const CategoriesPage());
     await shoot(tester, 'Категории');
+    final ledger = demoLedger();
+    for (final c in ledger.mainCategories(income: false)) {
+      final row =
+          find.ancestor(of: find.text(c.name), matching: find.byType(UiRow));
+      final count =
+          ledger.transactions.where((t) => t.categoryFk == c.categoryPk).length;
+      expect(
+          find.descendant(
+              of: row, matching: find.textContaining(RegExp('^$count транз'))),
+          findsOneWidget,
+          reason: c.name);
+    }
     await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
     await tester.pumpAndSettle();
     await shoot(tester, 'Меню категории');

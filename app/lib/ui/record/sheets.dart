@@ -99,7 +99,7 @@ class AccountStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ledger = Ledger.of(context);
-    final tone = UiTone.parse(account.colour);
+    final tone = ledger.accountTone(account);
     return UiPress(
       onTap: onTap,
       radius: radius,
@@ -107,8 +107,7 @@ class AccountStrip extends StatelessWidget {
         constraints: BoxConstraints(minHeight: height),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         decoration: BoxDecoration(
-          color:
-              tone.ink == Colors.white ? const Color(0xff3a3a3a) : tone.color,
+          color: tone.onBase,
           borderRadius: BorderRadius.circular(radius),
         ),
         child: Row(children: [

@@ -27,9 +27,32 @@ abstract final class UiColors {
   static const faint = Color(0xff8a8a8a);
   static const divider = Color(0xffececec);
 
-  /// The five ready-made colours of an account or a category.
-  static const swatches = [lilac, mint, peach, deepLilac, deepMint];
-  static const accountSwatches = [dark, accountLilac, mint, peach, lilac];
+  /// The ready-made colours of a category or a goal, the same fourteen as in
+  /// the original Cashew. Cards show them softened, see [UiTone.of].
+  static const swatches = [
+    Color(0xff66bb6a),
+    Color(0xff26a69a),
+    Color(0xff26c6da),
+    Color(0xff42a5f5),
+    Color(0xff3f51b5),
+    Color(0xff7e57c2),
+    Color(0xffab47bc),
+    Color(0xffef5350),
+    Color(0xffffa726),
+    Color(0xffffee58),
+    Color(0xffff7043),
+    Color(0xff8d6e63),
+    Color(0xffbdbdbd),
+    Color(0xff78909c),
+  ];
+  static const category = Color(0xff7e57c2), goal = Color(0xff26a69a);
+
+  /// The ready-made colours of an account. Each stands for the brand colours
+  /// of several European and American banks: specs/11-redesign.md.
+  static final accountSwatches = [
+    for (final tone in UiTone.banks.values) tone.color
+  ];
+  static const account = Color(0xff1f6fd6);
 }
 
 /// A card colour with the two shades its rays are drawn in.
@@ -39,7 +62,52 @@ class UiTone {
 
   final Color color, ray, lightRay, ink;
 
+  /// Bank colours are shown as they are, not softened: the card has to look
+  /// like the one in the wallet. The rays must also be visible on [asMain].
+  static const banks = {
+    0xff191c1f: UiTone(Color(0xff191c1f), Color(0xff555b62), Color(0xff8f969d),
+        Colors.white),
+    0xffe0101e: UiTone(Color(0xffe0101e), Color(0xfff0525b), Color(0xffff9a9f),
+        Colors.white),
+    0xffff6f61:
+        UiTone(Color(0xffff6f61), Color(0xffe8503f), Color(0xffffa99f)),
+    0xffff6f0f:
+        UiTone(Color(0xffff6f0f), Color(0xffe05a00), Color(0xffffa763)),
+    0xfffee600:
+        UiTone(Color(0xfffee600), Color(0xffe8c600), Color(0xfffff38a)),
+    0xff9fe870:
+        UiTone(Color(0xff9fe870), Color(0xff7ccb4b), Color(0xffcdf5b0)),
+    0xff53b33c:
+        UiTone(Color(0xff53b33c), Color(0xff3b9127), Color(0xff95d782)),
+    0xff007a53: UiTone(Color(0xff007a53), Color(0xff2fa57c), Color(0xff5fbb9a),
+        Colors.white),
+    0xff14b8ac:
+        UiTone(Color(0xff14b8ac), Color(0xff0e9389), Color(0xff78ded5)),
+    0xff00aeef:
+        UiTone(Color(0xff00aeef), Color(0xff008cc7), Color(0xff7ad6f8)),
+    0xff1f6fd6: UiTone(Color(0xff1f6fd6), Color(0xff5c9bef), Color(0xff86b4f4),
+        Colors.white),
+    0xff0b2f7a: UiTone(Color(0xff0b2f7a), Color(0xff3f66be), Color(0xff8faae6),
+        Colors.white),
+    0xff5a2a82: UiTone(Color(0xff5a2a82), Color(0xff8b59b8), Color(0xffc09edf),
+        Colors.white),
+    0xffffa8cd:
+        UiTone(Color(0xffffa8cd), Color(0xfff27fb0), Color(0xffffd1e4)),
+  };
+
+  /// The card of the main account: black, with the upper ray of its own colour
+  /// and the lower one almost white.
+  UiTone get asMain => UiTone(UiColors.dark, ray,
+      Color.lerp(lightRay, Colors.white, .75)!, Colors.white);
+
+  /// Black and grey would be lost on the black base without a lighter shade.
+  Color get onBase =>
+      ink == Colors.white && HSLColor.fromColor(color).saturation < .2
+          ? const Color(0xff3a3a3a)
+          : color;
+
   static const _known = {
+    ...banks,
     0xffecdcf5: UiTone(UiColors.lilac, Color(0xffd2b5e3), Color(0xfff7effb)),
     0xffcde5e0: UiTone(UiColors.mint, Color(0xffa3cdc4), Color(0xffe4f2ef)),
     0xfffddfb3: UiTone(UiColors.peach, Color(0xfff6c582), Color(0xfffeeed5)),
@@ -73,12 +141,7 @@ class UiTone {
   }
 
   /// Reads the hex string the database stores. Null means "no colour chosen".
-  factory UiTone.parse(String? stored, [Color fallback = UiColors.lilac]) {
-    final digits = stored?.replaceFirst(RegExp('^(#|0x)'), '');
-    final value = digits == null ? null : int.tryParse(digits, radix: 16);
-    if (value == null) return UiTone.of(fallback);
-    return UiTone.of(Color(digits!.length == 6 ? 0xff000000 | value : value));
-  }
+  factory UiTone.parse(String? stored) => UiTone.of(uiColor(stored));
 
   @override
   bool operator ==(Object other) =>
@@ -201,6 +264,14 @@ ThemeData uiTheme() {
       ),
     ),
   );
+}
+
+/// A stored colour exactly as it was chosen. Draw it through [UiTone].
+Color uiColor(String? stored) {
+  final digits = stored?.replaceFirst(RegExp('^(#|0x)'), '');
+  final value = digits == null ? null : int.tryParse(digits, radix: 16);
+  if (value == null) return UiColors.lilac;
+  return Color(digits!.length == 6 ? 0xff000000 | value : value);
 }
 
 /// A colour the way the database stores it.

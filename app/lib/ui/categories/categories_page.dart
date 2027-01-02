@@ -122,10 +122,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
                   child: UiRow(
                     leading: CategoryDisc(c),
                     title: c.name,
-                    subtitle: switch (ledger.subcategoriesOf(c).length) {
-                      0 => null,
-                      final n => uiCount('ui-subcategories-n', n),
-                    },
+                    subtitle: _count(ledger, c),
                     onTap: () => UiGo.category(context, c),
                   ),
                 ),
@@ -138,6 +135,9 @@ class _CategoriesPageState extends State<CategoriesPage> {
       ],
     );
   }
+
+  String _count(Ledger ledger, TransactionCategory c) =>
+      uiCount('ui-n-transactions', ledger.transactionsIn(c.categoryPk));
 
   bool _isArchived(Ledger ledger, TransactionCategory c) =>
       c.mainCategoryPk == null &&
@@ -155,6 +155,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
                 UiRow(
                   leading: CategoryDisc(c),
                   title: c.name,
+                  subtitle: _count(ledger, c),
                   trailing: UiChip('ui-return'.tr(), onTap: () {
                     Navigator.pop(sheet);
                     returnCategory(context, c);

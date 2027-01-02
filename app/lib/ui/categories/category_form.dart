@@ -12,6 +12,7 @@ import 'package:cashew_selfhosted/ui/parts/menu.dart';
 import 'package:cashew_selfhosted/ui/parts/notice.dart';
 import 'package:cashew_selfhosted/ui/parts/rows.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
+import 'package:cashew_selfhosted/ui/record/draft.dart' show uiCount;
 import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
@@ -56,7 +57,7 @@ class _CategoryFormState extends State<CategoryForm> {
     emoji: _old?.emojiIconName
   );
   late Color _color =
-      _old == null ? UiColors.lilac : UiTone.parse(_old!.colour).color;
+      _old == null ? UiColors.category : uiColor(_old!.colour);
   late bool _income = widget.income;
   late final List<SubDraft> _subs;
   final _removed = <TransactionCategory>[];
@@ -98,7 +99,7 @@ class _CategoryFormState extends State<CategoryForm> {
       if (row != null) await db.deleteCategory(row.categoryPk);
     }
     final name = _name.text.trim();
-    final colour = _old != null && UiTone.parse(_old!.colour).color == _color
+    final colour = _old != null && uiColor(_old!.colour) == _color
         ? _old!.colour
         : uiHex(_color);
     await db.createOrUpdateCategory((_old ??
@@ -182,7 +183,7 @@ class _CategoryFormState extends State<CategoryForm> {
         title: 'ui-icon'.tr(),
         builder: (sheet) => IconGrid(
           value: _icon,
-          color: _color,
+          color: UiTone.of(_color).color,
           onChanged: (icon) {
             _edit(() => _icon = icon);
             Navigator.pop(sheet);
@@ -207,7 +208,10 @@ class _CategoryFormState extends State<CategoryForm> {
       context,
       title: (sub == null ? 'ui-new-subcategory' : 'ui-subcategory').tr(),
       builder: (_) =>
-          SubcategoryForm(sub: sub, color: _color, canMerge: others.isNotEmpty),
+          SubcategoryForm(
+              sub: sub,
+              color: UiTone.of(_color).color,
+              canMerge: others.isNotEmpty),
     );
     if (result == null || !mounted) return;
     if (result is SubDraft) {
@@ -367,6 +371,10 @@ class _CategoryFormState extends State<CategoryForm> {
                       child: UiRow(
                           leading: _disc(sub),
                           title: sub.name,
+                          subtitle: sub.stored == null
+                              ? null
+                              : uiCount('ui-n-transactions',
+                                  ledger.transactionsIn(sub.key)),
                           onTap: () => _openSub(sub)),
                     ),
                     UiGrip(i),
@@ -391,7 +399,10 @@ class _CategoryFormState extends State<CategoryForm> {
   }
 
   Widget _disc(SubDraft sub) =>
-      UiIconDisc(asset: sub.icon.asset, emoji: sub.icon.emoji, color: _color);
+      UiIconDisc(
+      asset: sub.icon.asset,
+      emoji: sub.icon.emoji,
+      color: UiTone.of(_color).color);
 
   /// The front of the envelope. The name is typed right on it.
   Widget _face() => CustomPaint(

@@ -10,7 +10,6 @@ import 'package:cashew_selfhosted/ui/parts/rows.dart';
 import 'package:cashew_selfhosted/ui/parts/sheet.dart';
 import 'package:cashew_selfhosted/ui/shell.dart';
 import 'package:cashew_selfhosted/ui/parts/wide.dart';
-import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 
@@ -21,7 +20,8 @@ class AccountDisc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => UiIconDisc(
-      asset: account.iconName, color: UiTone.parse(account.colour).color);
+      asset: account.iconName,
+      color: Ledger.of(context).accountTone(account).color);
 }
 
 /// All accounts in this person's order.

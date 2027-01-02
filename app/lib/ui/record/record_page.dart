@@ -829,7 +829,7 @@ class AccountPicker extends StatelessWidget {
   }
 
   Widget _card(Ledger ledger, TransactionWallet account) {
-    final tone = UiTone.parse(account.colour);
+    final tone = ledger.accountTone(account);
     final on = account.walletPk == selected;
     final after = balanceOf?.call(account);
     return UiPress(
@@ -849,7 +849,9 @@ class AccountPicker extends StatelessWidget {
               )
             : null,
         child: CustomPaint(
-          painter: RayPainter(tone, radius: 16, strength: .5),
+          // The white sum of a dark card lies on the light ray.
+          painter: RayPainter(tone,
+              radius: 16, strength: tone.ink == Colors.white ? .35 : .5),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
             child: Column(

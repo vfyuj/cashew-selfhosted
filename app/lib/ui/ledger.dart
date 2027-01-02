@@ -213,6 +213,19 @@ class Ledger {
             c
       ];
 
+  late final Map<String, int> _counts = () {
+    final counts = <String, int>{};
+    for (final t in transactions) {
+      for (final pk in [t.categoryFk, t.subCategoryFk]) {
+        if (pk != null) counts[pk] = (counts[pk] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }();
+
+  /// How many transactions a category or a subcategory holds, planned ones too.
+  int transactionsIn(String categoryPk) => _counts[categoryPk] ?? 0;
+
   bool isCorrection(Transaction t) =>
       t.categoryFk == balanceCorrectionCategoryPk;
 
@@ -245,6 +258,11 @@ class Ledger {
   UiTone toneOf(TransactionCategory? category) {
     final main = categoriesByPk[category?.mainCategoryPk] ?? category;
     return UiTone.parse(main?.colour);
+  }
+
+  UiTone accountTone(TransactionWallet account) {
+    final tone = UiTone.parse(account.colour);
+    return account.walletPk == mainWalletPk ? tone.asMain : tone;
   }
 
   String dayOf(DateTime date) {

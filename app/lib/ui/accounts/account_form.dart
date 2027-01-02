@@ -34,7 +34,7 @@ class _AccountFormState extends State<AccountForm> {
     ..addListener(() => setState(() {}));
   late String _icon = _old?.iconName ?? 'wallet.png';
   late Color _color =
-      _old == null ? UiColors.lilac : UiTone.parse(_old!.colour).color;
+      _old == null ? UiColors.account : uiColor(_old!.colour);
   late String _currency = _old?.currency ?? Ledger.read(context).mainCurrency;
   double _start = 0;
   bool _recolored = false;
@@ -86,13 +86,18 @@ class _AccountFormState extends State<AccountForm> {
     if (saved && mounted) uiClose(context);
   }
 
+  Color get _light {
+    final tone = UiTone.of(_color);
+    return tone.ink == Colors.white ? UiColors.mint : tone.color;
+  }
+
   Future<void> _pickIcon() => showUiSheet<void>(
         context,
         title: 'ui-icon'.tr(),
         builder: (sheet) => IconGrid(
           value: (asset: _icon, emoji: null),
           emoji: false,
-          color: _color == UiColors.dark ? UiColors.mint : _color,
+          color: _light,
           onChanged: (icon) {
             setState(() => _icon = icon.asset!);
             Navigator.pop(sheet);
@@ -141,7 +146,9 @@ class _AccountFormState extends State<AccountForm> {
   Widget _form(
       BuildContext context, VoidCallback back, TransactionWallet? account) {
     final ledger = Ledger.of(context);
-    final tone = UiTone.of(_color), white = tone.ink == Colors.white;
+    final own = UiTone.of(_color);
+    final tone = account?.walletPk == ledger.mainWalletPk ? own.asMain : own;
+    final white = tone.ink == Colors.white;
     return UiLayer(
       onBack: back,
       rare: [
@@ -162,6 +169,8 @@ class _AccountFormState extends State<AccountForm> {
             child: LayoutBuilder(
               builder: (context, box) => RayCard(
                 tone: tone,
+                // As on the home page.
+                strength: 1,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                       minHeight: box.maxWidth / UiShape.cardRatio - 34),
@@ -180,7 +189,7 @@ class _AccountFormState extends State<AccountForm> {
                         maxLines: 1,
                         ink: tone.ink,
                         color: white
-                            ? const Color(0x2effffff)
+                            ? const Color(0x8c000000)
                             : const Color(0x80ffffff),
                       ),
                     ],

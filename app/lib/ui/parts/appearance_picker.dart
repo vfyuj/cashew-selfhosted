@@ -8,9 +8,11 @@ import 'package:cashew_selfhosted/ui/theme.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-/// Five ready colours and a sixth dot for a custom one.
-class ColorDots extends StatelessWidget {
+/// The ready colours in one line that scrolls, and at its far right a dot for a
+/// custom one. Opens with the chosen colour in view.
+class ColorDots extends StatefulWidget {
   const ColorDots(
       {super.key,
       required this.value,
@@ -24,23 +26,54 @@ class ColorDots extends StatelessWidget {
   final VoidCallback onCustom;
 
   @override
+  State<ColorDots> createState() => _ColorDotsState();
+}
+
+class _ColorDotsState extends State<ColorDots> {
+  static const _size = 52.0, _gap = 6.0, _side = 12.0;
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final at = widget.colors.indexOf(widget.value);
+      final left = _side +
+          (at < 0 ? widget.colors.length : at) * (_size + _gap) +
+          _size / 2;
+      final position = _scroll.position;
+      _scroll.jumpTo((left - position.viewportDimension / 2)
+          .clamp(0, position.maxScrollExtent));
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final custom = !colors.contains(value);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+    final value = widget.value, custom = !widget.colors.contains(value);
+    return SingleChildScrollView(
+      controller: _scroll,
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(_side, 16, _side, 8),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        spacing: _gap,
         children: [
-          for (final (i, color) in colors.indexed)
+          for (final (i, color) in widget.colors.indexed)
             _dot(
                 '${"color".tr()} ${i + 1}',
                 color == value,
-                () => onChanged(color),
+                () => widget.onChanged(color),
                 BoxDecoration(color: color, shape: BoxShape.circle)),
           _dot(
             "custom-color".tr(),
             custom,
-            onCustom,
+            widget.onCustom,
             const BoxDecoration(
               shape: BoxShape.circle,
               gradient: SweepGradient(colors: [
@@ -70,8 +103,8 @@ class ColorDots extends StatelessWidget {
         radius: 30,
         onTap: onTap,
         child: Container(
-          width: 52,
-          height: 52,
+          width: _size,
+          height: _size,
           padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
@@ -90,8 +123,9 @@ class ColorDots extends StatelessWidget {
       );
 }
 
-/// Hue on the slider, saturation and lightness on the field. Dark colours are
-/// not offered: black text has to stay readable on them.
+/// Hue on the slider, saturation and lightness on the field, or a typed code.
+/// The field offers no dark colours: black text has to stay readable on them.
+/// A typed dark code is kept as it is and shown the way [UiTone] draws it.
 Future<Color?> pickCustomColor(BuildContext context,
         {required Color initial, required String name, required Widget icon}) =>
     showUiSheet<Color>(context,
@@ -112,17 +146,40 @@ class _CustomColor extends StatefulWidget {
 
 class _CustomColorState extends State<_CustomColor> {
   static const lightest = .92, darkest = .65;
-  late HSLColor _hsl = () {
-    final source = HSLColor.fromColor(widget.initial);
-    return source.withLightness(source.lightness.clamp(darkest, lightest));
-  }();
+  late Color _color = widget.initial;
+  late HSLColor _hsl = _onField(_color);
+  late final _code = TextEditingController(text: _codeOf(_color));
 
-  void _pick(Offset at, Size size) => setState(() {
-        _hsl = _hsl
-            .withSaturation((at.dx / size.width).clamp(0, 1))
-            .withLightness(lightest -
-                (at.dy / size.height).clamp(0, 1) * (lightest - darkest));
+  static HSLColor _onField(Color color) {
+    final shown = HSLColor.fromColor(UiTone.of(color).color);
+    return shown.withLightness(shown.lightness.clamp(darkest, lightest));
+  }
+
+  static String _codeOf(Color color) => uiHex(color).substring(4).toUpperCase();
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  void _set(HSLColor hsl) => setState(() {
+        _hsl = hsl;
+        _color = hsl.toColor();
+        _code.text = _codeOf(_color);
       });
+
+  void _pick(Offset at, Size size) =>
+      _set(_hsl.withSaturation((at.dx / size.width).clamp(0, 1)).withLightness(
+          lightest - (at.dy / size.height).clamp(0, 1) * (lightest - darkest)));
+
+  void _typed(String code) {
+    if (code.length != 6) return;
+    setState(() {
+      _color = Color(0xff000000 | int.parse(code, radix: 16));
+      _hsl = _onField(_color);
+    });
+  }
 
   @override
   Widget build(BuildContext context) => Column(
@@ -133,7 +190,8 @@ class _CustomColorState extends State<_CustomColor> {
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-                color: _hsl.toColor(), borderRadius: BorderRadius.circular(24)),
+                color: UiTone.of(_color).color,
+                borderRadius: BorderRadius.circular(24)),
             child: Row(children: [
               widget.icon,
               const SizedBox(width: 12),
@@ -141,7 +199,8 @@ class _CustomColorState extends State<_CustomColor> {
                 child: Text(widget.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: UiText.style(20, bold: true)),
+                    style: UiText.style(20,
+                        bold: true, color: UiTone.of(_color).ink)),
               ),
             ]),
           ),
@@ -174,14 +233,59 @@ class _CustomColorState extends State<_CustomColor> {
             child: Slider(
               max: 359,
               value: _hsl.hue.clamp(0, 359),
-              onChanged: (hue) => setState(() => _hsl = _hsl.withHue(hue)),
+              onChanged: (hue) => _set(_hsl.withHue(hue)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Semantics(
+            label: "enter-color-code".tr(),
+            child: TextField(
+              controller: _code,
+              onChanged: _typed,
+              style: UiText.row,
+              autocorrect: false,
+              enableSuggestions: false,
+              inputFormatters: [ColorCodeFormatter()],
+              decoration: InputDecoration(
+                hintText: "enter-color-code".tr(),
+                prefixIcon:
+                    const Icon(Icons.numbers_rounded, color: UiColors.muted),
+              ),
             ),
           ),
           const SizedBox(height: 14),
-          UiAction("done".tr(),
-              onTap: () => Navigator.pop(context, _hsl.toColor())),
+          UiAction("done".tr(), onTap: () => Navigator.pop(context, _color)),
         ],
       );
+}
+
+/// Keeps the six digits of a colour code. A pasted code may come with "#", or
+/// with "0x" and the opacity in front.
+class ColorCodeFormatter extends TextInputFormatter {
+  static String _digits(String text) {
+    final digits = text
+        .trim()
+        .replaceFirst(RegExp('^(#|0x)', caseSensitive: false), '')
+        .replaceAll(RegExp('[^0-9a-fA-F]'), '')
+        .toUpperCase();
+    return RegExp(r'^\s*0x', caseSensitive: false).hasMatch(text) &&
+            digits.length == 8
+        ? digits.substring(2)
+        : digits;
+  }
+
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    final all = _digits(newValue.text);
+    final text = all.substring(0, min(6, all.length));
+    final end = newValue.selection.end;
+    final caret = end < 0 || end >= newValue.text.length
+        ? text.length
+        : min(text.length, _digits(newValue.text.substring(0, end)).length);
+    return TextEditingValue(
+        text: text, selection: TextSelection.collapsed(offset: caret));
+  }
 }
 
 class _FieldPainter extends CustomPainter {
